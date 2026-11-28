@@ -1,0 +1,11 @@
+('OK', 'REVOKE')
+rerun ('OK', 'COMMIT')
+dml delete after rerun (expect False): ('OK', [(False,)])
+('OK', 'ALTER TABLE')
+rerun after old-dump ('OK', 'COMMIT')
+owner now ('OK', [('lawdesk_owner',)])
+dml delete after old-dump transfer (rights re-granted?): ('OK', [(True,)])
+operator login ('OK', 'DO')
+    select 1 from lawdesk.app_user limit 1 => 42501
+    create temp table z(a int) => 42501
+    set role lawdesk_owner => 42501

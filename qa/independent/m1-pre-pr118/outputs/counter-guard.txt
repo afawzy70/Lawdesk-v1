@@ -1,0 +1,17 @@
+!!! select year,last_number from lawdesk.case_reference_counter => [(2026, 5)]
+!!! update lawdesk.case_reference_counter set last_number=last_number+1 where year=2026 => UPDATE 1
+    update lawdesk.case_reference_counter set last_number=last_number+2 where year=2026 => ('23514', 'the case reference counter only moves forward by one')
+    update lawdesk.case_reference_counter set last_number=1 where year=2026 => ('23514', 'the case reference counter only moves forward by one')
+    update lawdesk.case_reference_counter set last_number=last_number-1 where year=2026 => ('23514', 'the case reference counter only moves forward by one')
+    update lawdesk.case_reference_counter set year=2030 where year=2026 => ('23514', 'the case reference counter only moves forward by one')
+    delete from lawdesk.case_reference_counter where year=2026 => ('23514', 'the case reference counter only moves forward by one')
+!!! insert into lawdesk.case_reference_counter(year,last_number) values (2027,1) => INSERT 0 1
+    insert into lawdesk.case_reference_counter(year,last_number) values (2028,500) => ('23514', 'the case reference counter only moves forward by one')
+    insert into lawdesk.case_reference_counter(year,last_number) values (2026,1) on conflict (year) do u => ('23514', 'the case reference counter only moves forward by one')
+!!! insert into lawdesk.case_reference_counter(year,last_number) values (2026,1) on conflict (year) do u => INSERT 0 1
+    merge into lawdesk.case_reference_counter c using (select 2026 y) s on c.year=s.y when matched then  => ('23514', 'the case reference counter only moves forward by one')
+    truncate lawdesk.case_reference_counter => ('42501', 'permission denied for table case_reference_counter')
+!!! update lawdesk.case_reference_counter set last_number=last_number+1 where year=2026 returning last_n => [(8,)]
+!!! with x as (update lawdesk.case_reference_counter set last_number=last_number+1 where year=2026 retur => [(1,)]
+OWNER repair: ('OK', 'UPDATE 1')
+postgres delete: ('OK', 'DELETE 0')

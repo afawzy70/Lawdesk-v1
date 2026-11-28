@@ -1,0 +1,34 @@
+    db owned by app => caught: privilege audit failed: role lawdesk_app is a member of pg_database_owner; lawdesk_app may create schemas or t
+!!! col UPDATE on flyway hist => MISSED (audit passed)
+!!! col INSERT on flyway hist to dml => MISSED (audit passed)
+!!! default acl TRUNCATE for dml => MISSED (audit passed)
+!!! default acl app as grantor-role => MISSED (audit passed)
+    db-specific stored setting => caught: privilege audit failed: role lawdesk_app has the stored setting search_path=public
+    role-wide stored extra => caught: privilege audit failed: role lawdesk_app has the stored setting statement_timeout=0
+    legal login => caught: privilege audit failed: role lawdesk_legal must not log in
+    operator extra member of dml-owner-like => caught: privilege audit failed: role evil is a member of lawdesk_owner; evil may create objects in a schema; evil hold
+    SECDEF fn exec by public => caught: privilege audit failed: SECURITY DEFINER function sd is executable by the runtime
+    SECDEF fn exec by public (revoked from public, granted none) => caught: privilege audit failed: function sd is owned by postgres
+    fn owned by app => caught: privilege audit failed: function f9 is owned by lawdesk_app; a runtime role owns an object (lawdesk_app)
+    event trigger => setup err function lawdesk.case_reference_counter_guard must return type event_trigger
+!!! table with RLS bypass not an issue: policy none => MISSED (audit passed)
+!!! trigger disabled on counter => MISSED (audit passed)
+!!! counter trigger dropped => MISSED (audit passed)
+    public schema CREATE for public => caught: privilege audit failed: lawdesk_app may create objects in a schema; lawdesk_legal may create objects in a sche
+    lawdesk_app granted TEMPORARY via PUBLIC => caught: privilege audit failed: lawdesk_app may create schemas or temporary tables; lawdesk_legal may create schemas o
+    dml member of pg_read_all_data => caught: privilege audit failed: role lawdesk_dml is a member of pg_read_all_data; role lawdesk_legal is a member of pg
+    app can SET ROLE owner => caught: privilege audit failed: role lawdesk_app is a member of lawdesk_owner; lawdesk_app may create objects in a sch
+    owner superuser => caught: privilege audit failed: role lawdesk_owner has a power attribute
+    view owned by app => caught: privilege audit failed: relation vv is owned by lawdesk_app; type vv is owned by lawdesk_app; type _vv is owne
+!!! seq grant option => MISSED (audit passed)
+    dml has UPDATE on history => caught: privilege audit failed: lawdesk_app may write the migration history; lawdesk_legal may write the migration his
+!!! foreign data wrapper usage => MISSED (audit passed)
+    type owned by app => caught: privilege audit failed: type ty is owned by lawdesk_app; type _ty is owned by lawdesk_app; a runtime role owns
+    large object owned by app => caught: privilege audit failed: a runtime role owns an object (lawdesk_app)
+!!! lang usage plpython-like: language grant => MISSED (audit passed)
+!!! tablespace create => MISSED (audit passed)
+    default privs for role app => caught: privilege audit failed: a runtime role owns an object (lawdesk_app)
+    sequence owned by app => caught: privilege audit failed: relation sq is owned by lawdesk_app; a runtime role owns an object (lawdesk_app)
+    app owns an object in public => caught: privilege audit failed: a runtime role owns an object (lawdesk_app)
+    schema ACL app CREATE via grant => caught: privilege audit failed: lawdesk_app may create objects in a schema
+    extension in lawdesk schema untracked => caught: privilege audit failed: function gin_extract_query_trgm is owned by postgres; function gin_extract_value_trgm 
