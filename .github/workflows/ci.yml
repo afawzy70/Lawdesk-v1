@@ -350,6 +350,28 @@ jobs:
           env "${host_env[@]}" "$home/releases/$LAWDESK_TAG/deploy/scripts/deploy.sh" "$LAWDESK_TAG"
           [ "$(owner)" = lawdesk_owner ]
           cat "$home/state/history.log"
+      - name: Operator preflight against a running installation from before the split (branch only)
+        run: |
+          docker compose -p lawdesk-staging -f deploy/compose.yaml down -v
+          home=$RUNNER_TEMP/preflight
+          previous=$(git rev-parse origin/develop)
+          mkdir -p "$home/releases/$previous" "$home/state" "$home/backups"
+          git archive "$previous" deploy | tar -x -C "$home/releases/$previous"
+          if ! docker image inspect "$LAWDESK_REGISTRY/backend:$previous" > /dev/null 2>&1; then
+            mkdir -p "$home/src" && git archive "$previous" backend frontend | tar -x -C "$home/src"
+            docker build -f "$home/src/backend/Dockerfile" --label "org.opencontainers.image.revision=$previous" -t "$LAWDESK_REGISTRY/backend:$previous" "$home/src/backend"
+            docker build -f "$home/src/frontend/Dockerfile" --label "org.opencontainers.image.revision=$previous" -t "$LAWDESK_REGISTRY/web:$previous" "$home/src/frontend"
+          fi
+          cp -r deploy/secrets "$home/secrets"
+          touch "$home/staging.env"
+          env LAWDESK_IMAGE_SOURCE=local "LAWDESK_STATE_DIR=$home/state" "LAWDESK_RELEASES_DIR=$home/releases" \
+              "LAWDESK_ENV_FILE=$home/staging.env" "LAWDESK_SECRETS_DIR=$home/secrets" \
+              "$home/releases/$previous/deploy/scripts/deploy.sh" "$previous"
+          status=0
+          python3 -I tools/db-split/uat_preflight.py --home "$home" --report-dir "$home/report" || status=$?
+          cat "$home"/report/*.json
+          docker ps -a --format '{{.Names}} {{.Status}}'
+          exit $status
       - name: Stack logs
         if: always()
         run: docker compose -p lawdesk-staging -f deploy/compose.yaml logs --no-color --tail 200

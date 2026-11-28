@@ -171,7 +171,7 @@ class Backend:
 
 class Client:
     def __init__(self, backend):
-        self.base = "http://127.0.0.1:%d" % backend.port
+        self.base = getattr(backend, "base", None) or "http://127.0.0.1:%d" % backend.port
         self.cookies = {}
 
     def call(self, method, path, body=None, raw=None, content_type="application/json"):
@@ -224,11 +224,11 @@ def signed_in(backend, report, username, password, new_password):
     return client
 
 
-def workflow(backend, report, n):
+def workflow(backend, report, n, admin_name="admin"):
     """The existing product, through its API: cases, proceedings, judgments, deadlines, documents, tasks, search, reports, jobs,
     permissions. `n` makes every created value unique, and the case list must keep every case of earlier phases."""
     tag = backend.tag
-    admin = signed_in(backend, report, "admin", ADMIN_PASSWORD, NEW_PASSWORD)
+    admin = signed_in(backend, report, admin_name, ADMIN_PASSWORD, NEW_PASSWORD)
     failures, calls = [], []
 
     def ok(method, path, body=None, expect=(200, 201, 204), **kw):
