@@ -1,10 +1,14 @@
 # M1-pre — handoff to the independent QA session
 
-**Target:** PR #118 (draft), branch `feature/LD-R6-m1-pre-db-ownership`. Implementation commits: `f05d32e` (failing tests), `c3b52ca` (implementation), `ad7de40` (rehearsal fix), `0e728e4` (audit refuses stored settings), then this evidence (documents only). **Review the PR head**; its SHA is given with the request.
+**Target:** PR #118 (draft), branch `feature/LD-R6-m1-pre-db-ownership`. **Code to review: `11954b76652cafb5b49635b96895f0c4bba67001`** (the commits after it change documents only). Base: `develop` `92822792dbb31c0246380d1ba3046bbd6b51d341`. Implementation commits: `f05d32e` (failing tests), `c3b52ca` (implementation), `ad7de40` (rehearsal fix), `9401ca8` (audit refuses stored settings), `11954b7` (evidence).
 
-**Known open item:** the subject of `0e728e4` is one character over the repository limit, so the "Repository policy" gate fails for this history (evidence README). Rewording it will change the commit SHAs of `0e728e4` and the evidence commit but not any file content. Base: `develop` `92822792`.
+**History correction (owner-approved, 2026-11-28):** the subject of the former `0e728e4` exceeded 72 characters. It was reworded and its descendant replayed: `0e728e4 → 9401ca8`, `575a13c → 11954b7`; both trees are identical to the originals (`git range-diff`: one subject line differs). The complete repository-policy gate was then run on every commit of `base..head` exactly as the pull-request job runs it (tooling and deploy tests, layout, branch flow, commit messages, actionlint, shellcheck): all pass. CI run `46183105268` on `11954b7`: all six gates green, develop guard and deploy skipped. GitHub's own pull-request event is skipped while the PR is a draft.
 
-**Ask:** an independent verdict on the nine acceptance criteria of your `M1-PRE-HANDOFF.md`, on the real migrations and scripts (not the M0 probe). The author approves nothing. Please do not merge: merging deploys to UAT.
+**Owner's provisional decisions:** `lawdesk_legal` as `NOLOGIN` is accepted for M1-pre only and must not be enabled for legal operations without an approved design; individual operator logins are deferred until D-09; all R6 legal gates and policies stay disabled.
+
+**Owner's deployment authorisation (2026-11-28) and the state of its gates:** a controlled UAT release of M1-pre is authorised only after every gate passes, **including this independent review**. Not yet passed: a backup of the real staging database, its restore and rehearsal in an isolated environment, and the read-only ownership inspection (all need an operator with Docker access; tool: `tools/db-split/uat_preflight.py` on branch `chore/LD-050-uat-preflight`, not part of this PR). The release running on staging was read from `GET /api/v1/release` on 2026-11-28: `92822792…`.
+
+**Ask:** an independent verdict on the nine acceptance criteria of your `M1-PRE-HANDOFF.md`, on the real migrations and scripts (not the M0 probe). The author approves nothing. Please do not merge: merging deploys to UAT. If your verdict is a pass, the repository's procedure (`docs/delivery/DEVELOP-PROTECTION.md`) expects a `QA-VERDICT: PASS <40-character head SHA>` line from QA on the pull request; give it only for what you actually accept, and say which gates it does not cover.
 
 | # | Criterion | Author's claim | Where to check |
 |---|---|---|---|
