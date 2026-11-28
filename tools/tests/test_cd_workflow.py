@@ -214,6 +214,16 @@ class DeployWorkflowTest(unittest.TestCase):
         rollback = next(s for s in steps(self.cd) if s.get("name", "").startswith("Roll back"))
         self.assertIn("failure()", rollback["if"])
 
+    def test_the_evidence_is_published_whether_the_deployment_succeeded_or_not(self):
+        names = [step.get("name", "") for step in steps(self.cd)]
+        evidence = next(s for s in steps(self.cd) if s.get("name") == "Publish the deployment evidence")
+        self.assertIn("always()", evidence["if"])
+        self.assertIn("/BEGIN LAWDESK EVIDENCE/,/END LAWDESK EVIDENCE/p", evidence["run"])
+        self.assertIn("GITHUB_STEP_SUMMARY", evidence["run"])
+        self.assertLess(names.index("Publish the deployment evidence"), len(names) - 1, "the credential removal stays last")
+        upload = next(s for s in steps(self.cd) if "upload-artifact" in s.get("uses", ""))
+        self.assertIs(True, upload["continue-on-error"], "a full artifact quota never turns a good deployment into a failure")
+
     def test_deployment_result_is_recorded_in_the_job_summary(self):
         self.assertIn("GITHUB_STEP_SUMMARY", CD.read_text(encoding="utf-8"))
 

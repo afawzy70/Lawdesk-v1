@@ -25,6 +25,8 @@ release_env=(
     "LAWDESK_ENV_FILE=$home/staging.env"
     "LAWDESK_BACKUP_DIR=$home/backups"
     "LAWDESK_SECRETS_DIR=$home/secrets"
+    # The drill's release is broken on purpose: it must get as far as starting, so the rehearsal would defeat the drill.
+    "LAWDESK_PREFLIGHT=off"
 )
 
 echo "drill: running release $current; building the broken drill release $drill"

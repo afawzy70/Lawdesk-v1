@@ -23,9 +23,16 @@ SHA_C = "c" * 40
 FAKE_DOCKER = textwrap.dedent("""\
     #!/bin/sh
     # Records each call with the release tag it saw; fails on demand.
-    echo "LAWDESK_TAG=${LAWDESK_TAG:-} $*" | tr '\n' ' ' >> "$FAKE_DOCKER_LOG"
+    # SQL piped to psql: remember which provisioning scripts it was (each starts with "-- lawdesk-sql: <name>").
+    sql=""
+    case "$*" in *" exec -T db psql "*) stdin=$(cat); sql=" SQL=[$(printf '%s\\n' "$stdin" | sed -n 's/^-- lawdesk-sql: //p' | tr '\\n' ' ')]" ;; esac
+    echo "LAWDESK_TAG=${LAWDESK_TAG:-} $*$sql" | tr '\n' ' ' >> "$FAKE_DOCKER_LOG"
     echo >> "$FAKE_DOCKER_LOG"
     case "$*" in
+      *" images -q backend") echo "img-${LAWDESK_TAG:-}" ;;
+      "image inspect "*img-*)
+        for last in "$@"; do :; done
+        if [ "${last#img-}" = "${FAKE_RUNNING_WRONG_TAG:-none}" ]; then echo "0000000000000000000000000000000000000000"; else echo "${last#img-}"; fi ;;
       "image inspect "*)
         case "$*" in *":${FAKE_MISSING_IMAGE_TAG:-none}"*) exit 1 ;; esac
         # With a format, answer the revision label: the image's own tag unless told otherwise.
@@ -35,9 +42,21 @@ FAKE_DOCKER = textwrap.dedent("""\
         esac ;;
       *" up "*) [ "${LAWDESK_TAG:-}" = "${FAKE_FAIL_UP_TAG:-none}" ] && exit 1 ;;
       *" exec -T db pg_dump "*) [ -n "${FAKE_FAIL_DUMP:-}" ] && exit 1; echo "DUMP-OF-${LAWDESK_TAG:-}" ;;
-      *" exec -T db psql "*) cat > /dev/null; [ "${LAWDESK_TAG:-}" = "${FAKE_FAIL_ROLE_TAG:-none}" ] && exit 1 ;;
+      *" exec -T db psql "*)
+        [ "${LAWDESK_TAG:-}" = "${FAKE_FAIL_ROLE_TAG:-none}" ] && exit 1
+        case "$stdin" in *"lawdesk-sql: audit"*) [ "${LAWDESK_TAG:-}" = "${FAKE_FAIL_AUDIT_TAG:-none}" ] && exit 1 ;; esac ;;
+      *" run --rm "*" migrate"*) [ -n "${FAKE_MIGRATE_OUTPUT:-}" ] && echo "$FAKE_MIGRATE_OUTPUT"; [ "${LAWDESK_TAG:-}" = "${FAKE_FAIL_MIGRATE_TAG:-none}" ] && exit 1 ;;
       *" exec "*) [ "${LAWDESK_TAG:-}" = "${FAKE_FAIL_SMOKE_TAG:-none}" ] && exit 1 ;;
     esac
+    exit 0
+    """)
+
+
+# Stands in for `python3 -I deploy/preflight/preflight.py ...`: records the call and how far the deployment had got.
+FAKE_PYTHON = textwrap.dedent("""\
+    #!/bin/sh
+    echo "docker_calls_before=$(wc -l < "$FAKE_DOCKER_LOG" | tr -d ' ') $*" >> "$FAKE_PREFLIGHT_LOG"
+    case " $* " in *" --release ${FAKE_FAIL_PREFLIGHT_TAG:-none} "*) exit 1 ;; esac
     exit 0
     """)
 
@@ -53,12 +72,18 @@ class DeployScriptTestCase(unittest.TestCase):
         docker = bin_dir / "docker"
         docker.write_text(FAKE_DOCKER, encoding="utf-8")
         docker.chmod(docker.stat().st_mode | stat.S_IEXEC)
+        python = bin_dir / "python3"
+        python.write_text(FAKE_PYTHON, encoding="utf-8")
+        python.chmod(python.stat().st_mode | stat.S_IEXEC)
+        self.preflight_log = root / "preflight.log"
+        self.preflight_log.touch()
         self.docker_log = root / "docker.log"
         self.docker_log.touch()
         self.env = {
             "PATH": f"{bin_dir}:/usr/bin:/bin",
             "HOME": str(root),
             "FAKE_DOCKER_LOG": str(self.docker_log),
+            "FAKE_PREFLIGHT_LOG": str(self.preflight_log),
             "LAWDESK_STATE_DIR": str(self.state),
             "LAWDESK_REGISTRY": "ghcr.io/example/lawdesk",
         }
@@ -135,6 +160,85 @@ class SuccessfulDeployTest(DeployScriptTestCase):
         self.assertEqual(SHA_A, self.previous())
 
 
+class SplitOwnershipDeployTest(DeployScriptTestCase):
+    """M1-pre: provision, migrate as the owner, audit, and only then start the backend."""
+
+    def steps(self, tag, calls=None):
+        steps = []
+        for call in (self.calls() if calls is None else calls):
+            if call.startswith(f"LAWDESK_TAG={tag}") and " SQL=[" in call:
+                steps.append("sql " + call.split(" SQL=[", 1)[1].split("]")[0].strip())
+            elif call.startswith(f"LAWDESK_TAG={tag}") and " run --rm" in call:
+                steps.append("migrate")
+            elif call.startswith(f"LAWDESK_TAG={tag}") and " up " in call:
+                steps.append("up db" if call.rstrip().endswith(" db") else "up all")
+        return steps
+
+    def test_the_order_is_database_provision_migrate_ownership_audit_stack(self):
+        result = self.run_script(DEPLOY, SHA_A)
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(["up db", "sql database roles ownership passwords", "migrate", "sql ownership", "sql audit", "up all"],
+                         self.steps(SHA_A))
+
+    def test_a_failed_migration_never_starts_the_new_backend(self):
+        self.run_script(DEPLOY, SHA_A)
+
+        result = self.run_script(DEPLOY, SHA_B, FAKE_FAIL_MIGRATE_TAG=SHA_B)
+
+        self.assertEqual(1, result.returncode)
+        self.assertNotIn("up all", self.steps(SHA_B))
+        self.assertEqual(SHA_A, self.current())
+
+    def test_a_failed_privilege_audit_fails_the_deployment_before_smoke(self):
+        self.run_script(DEPLOY, SHA_A)
+
+        result = self.run_script(DEPLOY, SHA_B, FAKE_FAIL_AUDIT_TAG=SHA_B)
+
+        self.assertEqual(1, result.returncode)
+        self.assertNotIn("up all", self.steps(SHA_B))
+        self.assertEqual(SHA_A, self.current())
+        self.assertIn(f"rolled back to {SHA_A}", self.history())
+
+    def test_an_audit_finding_during_a_rollback_is_reported_and_does_not_block_recovery(self):
+        self.run_script(DEPLOY, SHA_A)
+        before = len(self.calls())
+
+        result = self.run_script(DEPLOY, SHA_B, FAKE_FAIL_UP_TAG=SHA_B, FAKE_FAIL_AUDIT_TAG=SHA_A)
+
+        self.assertEqual(1, result.returncode)
+        self.assertIn("up all", self.steps(SHA_A, self.calls()[before:]))
+        self.assertIn(f"rolled back to {SHA_A}", self.history())
+        self.assertIn("privilege audit reported findings", self.history())
+
+    def test_rolling_back_to_a_release_without_the_split_uses_its_own_role_script(self):
+        releases = Path(self.tmp.name) / "releases"
+        old = releases / SHA_A / "deploy"
+        (old / "postgres").mkdir(parents=True)
+        (old / "compose.yaml").write_text("name: lawdesk-staging\n", encoding="utf-8")
+        (old / "postgres" / "app-role.sql").write_text("-- lawdesk-sql: legacy-app-role\n", encoding="utf-8")
+        self.env["LAWDESK_RELEASES_DIR"] = str(releases)
+        self.run_script(DEPLOY, SHA_A)
+        before = len(self.calls())
+
+        self.run_script(DEPLOY, SHA_B, FAKE_FAIL_UP_TAG=SHA_B)
+
+        self.assertEqual(["up db", "sql legacy-app-role", "up all"], self.steps(SHA_A, self.calls()[before:]))
+
+    def test_the_owner_password_is_generated_once_and_never_printed(self):
+        secrets = Path(self.tmp.name) / "secrets"
+        secrets.mkdir(mode=0o700)
+
+        first = self.run_script(DEPLOY, SHA_A, LAWDESK_SECRETS_DIR=str(secrets))
+        password = (secrets / "db_owner_password.txt").read_text(encoding="utf-8")
+        self.run_script(DEPLOY, SHA_B, LAWDESK_SECRETS_DIR=str(secrets))
+
+        self.assertRegex(password, r"^[0-9a-f]{48,}\n$")
+        self.assertEqual(password, (secrets / "db_owner_password.txt").read_text(encoding="utf-8"))
+        self.assertEqual(0o644, (secrets / "db_owner_password.txt").stat().st_mode & 0o777)
+        self.assertNotIn(password.strip(), first.stdout + first.stderr + self.history())
+
+
 class DatabaseRoleTest(DeployScriptTestCase):
     """Contabo first install: the init script that creates lawdesk_app was not readable by the postgres user (release
     unpacked under umask 027), so the database came up healthy without the role and the backend restarted forever.
@@ -142,16 +246,6 @@ class DatabaseRoleTest(DeployScriptTestCase):
 
     def starts(self, tag):
         return [c for c in self.calls() if c.startswith(f"LAWDESK_TAG={tag}") and (" up " in c or " exec -T db psql" in c)]
-
-    def test_database_starts_first_then_the_role_is_ensured_then_the_stack(self):
-        result = self.run_script(DEPLOY, SHA_A)
-
-        self.assertEqual(0, result.returncode, result.stderr)
-        steps = self.starts(SHA_A)
-        self.assertEqual(3, len(steps), steps)
-        self.assertIn(" up -d --wait --wait-timeout 240 db", steps[0])
-        self.assertIn(" exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d postgres", steps[1])
-        self.assertRegex(steps[2], r" up -d --wait --wait-timeout 240\s*$")
 
     def test_failed_role_setup_fails_the_release_and_rolls_back(self):
         self.run_script(DEPLOY, SHA_A)
@@ -469,6 +563,102 @@ class ReleaseDirectoriesTest(DeployScriptTestCase):
         self.run_script(DEPLOY, SHA_A, LAWDESK_ENV_FILE=str(env_file))
 
         self.assertTrue(all(f"--env-file {env_file}" in c for c in self.calls()), self.calls())
+
+
+class PreflightGateTest(DeployScriptTestCase):
+    """M1-pre: before anything touches a running installation, the release is rehearsed on a fresh backup of its database."""
+
+    def setUp(self):
+        super().setUp()
+        self.backups = Path(self.tmp.name) / "backups"
+        self.env["LAWDESK_BACKUP_DIR"] = str(self.backups)
+
+    def preflights(self):
+        return self.preflight_log.read_text(encoding="utf-8").splitlines()
+
+    def test_an_upgrade_is_rehearsed_before_the_stack_is_touched(self):
+        self.run_script(DEPLOY, SHA_A)
+        self.assertEqual([], self.preflights(), "a first installation has no database to protect")
+        before = len(self.calls())
+
+        result = self.run_script(DEPLOY, SHA_B)
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(1, len(self.preflights()))
+        call = self.preflights()[0]
+        for expected in ["preflight/preflight.py", f"--release {SHA_B}", f"--current {SHA_A}", "--project lawdesk-staging",
+                         "--registry ghcr.io/example/lawdesk", f"--backup-dir {self.backups}",
+                         f"--report-dir {self.state}/preflight"]:
+            self.assertIn(expected, call)
+        done_before = int(call.split("docker_calls_before=")[1].split()[0])
+        self.assertFalse(any(" up " in c or "pg_dump" in c or " exec -T db psql" in c for c in self.calls()[before:done_before]),
+                         "nothing is started, dumped or changed before the rehearsal has passed")
+        self.assertTrue(any("pg_dump" in c for c in self.calls()[done_before:]), "the recovery backup is still taken afterwards")
+
+    def test_a_failed_preflight_changes_nothing_and_keeps_the_running_release(self):
+        self.run_script(DEPLOY, SHA_A)
+        before = len(self.calls())
+
+        result = self.run_script(DEPLOY, SHA_B, FAKE_FAIL_PREFLIGHT_TAG=SHA_B)
+
+        self.assertEqual(1, result.returncode)
+        self.assertEqual(SHA_A, self.current())
+        self.assertEqual([], [c for c in self.calls()[before:] if " up " in c or " run " in c or " exec " in c or "pg_dump" in c])
+        self.assertIn(f"refused {SHA_B}: preflight failed; {SHA_A} keeps running", self.history())
+        self.assertNotIn(f"failed {SHA_B}", self.history(), "nothing was started, so there is nothing to roll back")
+
+    def test_neither_a_redeploy_nor_a_rollback_waits_for_a_rehearsal(self):
+        self.run_script(DEPLOY, SHA_A)
+        self.run_script(DEPLOY, SHA_B)
+        self.run_script(DEPLOY, SHA_B)
+        self.assertEqual(1, len(self.preflights()))
+
+        self.assertEqual(0, self.run_script(ROLLBACK, FAKE_FAIL_PREFLIGHT_TAG=SHA_A).returncode)
+        self.assertEqual(1, len(self.preflights()))
+
+    def test_the_automatic_rollback_is_never_blocked_by_a_rehearsal(self):
+        self.run_script(DEPLOY, SHA_A)
+
+        result = self.run_script(DEPLOY, SHA_B, FAKE_FAIL_UP_TAG=SHA_B, FAKE_FAIL_PREFLIGHT_TAG=SHA_A)
+
+        self.assertEqual(1, result.returncode)
+        self.assertIn(f"rolled back to {SHA_A}", self.history())
+        self.assertEqual(1, len(self.preflights()))
+
+    def test_only_an_explicit_switch_skips_it_and_the_log_says_so(self):
+        self.run_script(DEPLOY, SHA_A)
+
+        result = self.run_script(DEPLOY, SHA_B, LAWDESK_PREFLIGHT="off")
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual([], self.preflights())
+        self.assertIn(f"preflight skipped for {SHA_B}", self.history())
+
+    def test_the_gate_never_passes_the_switch(self):
+        gate = (DEPLOY_DIR / "host" / "lawdesk-deploy-gate").read_text(encoding="utf-8")
+        self.assertNotIn("LAWDESK_PREFLIGHT", gate)
+        self.assertIn('"LAWDESK_BACKUP_DIR=$home/backups"', gate, "the rehearsal needs the backup directory the gate sets")
+
+
+class RunningReleaseTest(DeployScriptTestCase):
+    def test_a_backend_that_does_not_run_the_released_image_fails_the_deployment(self):
+        self.assertEqual(0, self.run_script(DEPLOY, SHA_A, LAWDESK_IMAGE_SOURCE="local").returncode)
+
+        result = self.run_script(DEPLOY, SHA_B, LAWDESK_IMAGE_SOURCE="local", FAKE_RUNNING_WRONG_TAG=SHA_B)
+
+        self.assertEqual(1, result.returncode)
+        self.assertIn("runs revision", result.stderr)
+        self.assertEqual(SHA_A, self.current())
+        self.assertIn(f"rolled back to {SHA_A}", self.history())
+
+
+class MigrationOutputTest(DeployScriptTestCase):
+    def test_the_migration_job_output_stays_on_the_host(self):
+        # The deployment output is published by CI (a public repository); a failed migration can quote row values.
+        result = self.run_script(DEPLOY, SHA_A, FAKE_MIGRATE_OUTPUT="Detail: Key (name)=(private-value) exists")
+
+        self.assertNotIn("private-value", result.stdout + result.stderr)
+        self.assertIn("private-value", (self.state / f"migrate-{SHA_A}.log").read_text(encoding="utf-8"))
 
 
 class SafetyTest(DeployScriptTestCase):
