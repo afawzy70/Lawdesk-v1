@@ -338,7 +338,31 @@ jobs:
               select 'UP-' || n, 'upgrade rehearsal ' || n, 'CIVIL', date '2026-01-01', gen_random_uuid(), gen_random_uuid() from generate_series(1, 500) n"
           before=$(owner)
           digest > "$home/before.txt"
-          env "${host_env[@]}" "$home/releases/$LAWDESK_TAG/deploy/scripts/deploy.sh" "$LAWDESK_TAG"
+          # A release whose migration job fails: the rehearsal on a backup must refuse it with nothing changed.
+          broken=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+          printf 'FROM %s\nENTRYPOINT ["false"]\n' "$LAWDESK_REGISTRY/backend:$LAWDESK_TAG" |
+            docker build --label "org.opencontainers.image.revision=$broken" -t "$LAWDESK_REGISTRY/backend:$broken" -
+          printf 'FROM %s\n' "$LAWDESK_REGISTRY/web:$LAWDESK_TAG" |
+            docker build --label "org.opencontainers.image.revision=$broken" -t "$LAWDESK_REGISTRY/web:$broken" -
+          mkdir -p "$home/releases/$broken" && cp -r "$home/releases/$LAWDESK_TAG/deploy" "$home/releases/$broken/"
+          flyway() { db "select max(version::int) from lawdesk.flyway_schema_history where success"; }
+          head_before=$(flyway)
+          status=0
+          env "${host_env[@]}" "$home/releases/$broken/deploy/scripts/deploy.sh" "$broken" > "$home/broken.log" 2>&1 || status=$?
+          cat "$home/broken.log"
+          [ "$status" = 1 ]
+          grep -q "refused $broken: preflight failed" "$home/state/history.log"
+          [ "$(owner)" = lawdesk_app ]
+          [ "$(flyway)" = "$head_before" ]
+          grep -qx "$previous" "$home/state/current-release"
+          docker image rm -f "$LAWDESK_REGISTRY/backend:$broken" "$LAWDESK_REGISTRY/web:$broken" > /dev/null
+          [ -z "$(docker ps -aq --filter name=lawdesk-rehearsal-)" ]
+          status=0
+          env "${host_env[@]}" "$home/releases/$LAWDESK_TAG/deploy/scripts/deploy.sh" "$LAWDESK_TAG" > "$home/upgrade.log" 2>&1 || status=$?
+          cat "$home/upgrade.log"
+          [ "$status" = 0 ]
+          grep -q "preflight release=$LAWDESK_TAG running=$previous result=PASS" "$home/upgrade.log"
+          grep -q "verified the running backend: revision $LAWDESK_TAG" "$home/state/history.log"
           digest > "$home/after.txt"
           echo "schema owner: $before -> $(owner)"
           diff "$home/before.txt" "$home/after.txt"
@@ -406,6 +430,41 @@ jobs:
           # "uat": merged pull requests deploy without a QA verdict (owner decision 2026-10-23); unset: strict QA.
           POLICY: ${{ vars.LAWDESK_DEVELOP_POLICY || 'qa' }}
         run: python3 tools/develop_guard.py --sha "$SHA" --before "$BEFORE" --forced "$FORCED" --policy "$POLICY"
+
+  notify-qa:
+    name: Notify QA
+    # After a staging deployment: a note on the merged pull request, so independent QA knows what to test. No checkout and
+    # no secret; the token may only write that comment.
+    needs: [deploy-staging]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && needs.deploy-staging.result == 'success'
+    runs-on: ${{ vars.LAWDESK_CI_RUNNER == 'self-hosted' && fromJSON('["self-hosted","Linux","X64"]') || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Comment on the merged pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          STAGING_URL: ${{ vars.LAWDESK_STAGING_URL }}
+        run: |
+          pr=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0].number // empty')
+          if [[ -z $pr ]]; then
+            echo "no merged pull request for $SHA"
+            exit 0
+          fi
+          {
+            echo "### Ready for independent QA on staging"
+            echo
+            echo "- deployed commit: \`$SHA\` (confirm with the authenticated \`GET /api/v1/release\`)"
+            echo "- URL: $STAGING_URL"
+            echo "- deployment run and evidence (preflight, migration, audit, release verification): $RUN_URL"
+            echo
+            echo "Posted by the pipeline; it is not a QA verdict."
+          } | gh pr comment "$pr" --repo "$REPO" --body-file -
 
   deploy-staging:
     name: Deploy staging

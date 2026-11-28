@@ -18,7 +18,6 @@ usage: compat_drill.py --pg-bin DIR --client-bin DIR --previous-jar JAR --curren
 Exit 0 only if every check passes.
 """
 import argparse
-import datetime
 import hashlib
 import json
 import os
@@ -37,35 +36,14 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 SQL = REPO / "deploy" / "postgres"
-PDF = (b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj "
-       b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 10 10]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n")
-ADMIN_PASSWORD = "Drill-Admin-" + uuid.uuid4().hex[:12]
-NEW_PASSWORD = "Drill-Changed-" + uuid.uuid4().hex[:12]
-USER_PASSWORD = "Drill-User-" + uuid.uuid4().hex[:12]
-
-
-class Failed(Exception):
-    pass
+sys.path.insert(0, str(REPO / "deploy" / "preflight"))
+from workflow import ADMIN_PASSWORD, NEW_PASSWORD, Client, Failed, Report, signed_in, workflow  # noqa: E402
 
 
 def free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
-
-
-class Report:
-    def __init__(self):
-        self.checks, self.facts = [], {}
-
-    def check(self, name, ok, detail=""):
-        self.checks.append({"check": name, "ok": bool(ok), "detail": str(detail)[:600]})
-        print(("PASS " if ok else "FAIL ") + name + ("" if ok else "  -> " + str(detail)[:600]), flush=True)
-
-    def require(self, name, ok, detail=""):
-        self.check(name, ok, detail)
-        if not ok:
-            raise Failed(name)
 
 
 class Cluster:
@@ -167,123 +145,6 @@ class Backend:
         text = self.log.read_text(errors="replace")
         return [line[:300] for line in text.splitlines()
                 if re.search(r"(?i)permission denied|must be owner|SQLState: 42501|insufficient_privilege", line)]
-
-
-class Client:
-    def __init__(self, backend):
-        self.base = "http://127.0.0.1:%d" % backend.port
-        self.cookies = {}
-
-    def call(self, method, path, body=None, raw=None, content_type="application/json"):
-        data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-        request = urllib.request.Request(self.base + path, data=data, method=method)
-        if data is not None:
-            request.add_header("Content-Type", content_type)
-        if self.cookies:
-            request.add_header("Cookie", "; ".join("%s=%s" % kv for kv in self.cookies.items()))
-        if "XSRF-TOKEN" in self.cookies:
-            request.add_header("X-XSRF-TOKEN", self.cookies["XSRF-TOKEN"])
-        try:
-            response = urllib.request.urlopen(request, timeout=60)
-        except urllib.error.HTTPError as e:
-            response = e
-        for header in response.headers.get_all("Set-Cookie") or []:
-            name, _, value = header.split(";", 1)[0].partition("=")
-            if value:
-                self.cookies[name] = value
-            else:
-                self.cookies.pop(name, None)
-        payload = response.read()
-        try:
-            return response.status, json.loads(payload) if payload else None
-        except ValueError:
-            return response.status, payload
-
-    def login(self, username, password):
-        self.call("GET", "/api/v1/auth/csrf")
-        status, me = self.call("POST", "/api/v1/auth/login", {"login": username, "password": password})
-        self.call("GET", "/api/v1/auth/csrf")
-        return status, me
-
-
-def signed_in(backend, report, username, password, new_password):
-    """Signs in, completing a forced password change on the first use of an account."""
-    client = Client(backend)
-    status, me = client.login(username, password)
-    if status != 200:
-        client = Client(backend)
-        status, me = client.login(username, new_password)
-        report.require("%s: %s signs in" % (backend.tag, username), status == 200, (status, me))
-        return client
-    if me.get("mustChangePassword"):
-        status, body = client.call("POST", "/api/v1/me/password", {"currentPassword": password, "newPassword": new_password})
-        report.require("%s: %s changes the temporary password" % (backend.tag, username), status < 300, (status, body))
-        client = Client(backend)
-        status, me = client.login(username, new_password)
-    report.require("%s: %s signs in" % (backend.tag, username), status == 200, (status, me))
-    return client
-
-
-def workflow(backend, report, n):
-    """The existing product, through its API: cases, proceedings, judgments, deadlines, documents, tasks, search, reports, jobs,
-    permissions. `n` makes every created value unique, and the case list must keep every case of earlier phases."""
-    tag = backend.tag
-    admin = signed_in(backend, report, "admin", ADMIN_PASSWORD, NEW_PASSWORD)
-    failures, calls = [], []
-
-    def ok(method, path, body=None, expect=(200, 201, 204), **kw):
-        calls.append(path)
-        status, payload = admin.call(method, path, body, **kw)
-        if status not in expect:
-            failures.append("%s %s -> %s %s" % (method, path, status, str(payload)[:200]))
-        return payload if isinstance(payload, (dict, list)) else {}
-
-    me = ok("GET", "/api/v1/me")
-    before = ok("GET", "/api/v1/cases?size=100").get("totalItems", -1)
-    court = ok("POST", "/api/v1/courts", {"code": "DRILL%d" % n, "nameAr": "محكمة %d" % n, "nameEn": "Drill court %d" % n,
-                                          "level": "FIRST_INSTANCE"})
-    case = ok("POST", "/api/v1/cases", {"title": "قضية تمرين %d" % n, "caseType": "CIVIL", "openedOn": "2026-01-10"})
-    ok("POST", "/api/v1/cases", {"title": "external ref %d" % n, "caseType": "CIVIL", "openedOn": "2026-01-10", "referenceNo": "EXT-%d" % n})
-    cid = case.get("id")
-    ok("PUT", "/api/v1/cases/%s" % cid, {"title": "قضية معدلة %d" % n, "caseType": "CIVIL", "openedOn": "2026-01-10",
-                                           "version": case.get("version", 0)})
-    proceeding = ok("POST", "/api/v1/cases/%s/proceedings" % cid, {"stage": "FIRST_INSTANCE", "courtId": court.get("id"),
-                    "courtCaseNumber": str(100 + n), "courtCaseYear": 2026, "filingDate": "2026-01-12"})
-    judgment = ok("POST", "/api/v1/proceedings/%s/judgment" % proceeding.get("id"),
-                  {"judgmentDate": "2026-02-01", "outcome": "AGAINST", "summary": "drill"})
-    deadline = ok("POST", "/api/v1/cases/%s/deadlines" % cid, {"sourceType": "JUDGMENT", "sourceId": judgment.get("id"),
-                  "dueOn": "2026-03-01", "action": "appeal"})
-    ok("PUT", "/api/v1/judgments/%s/appeal-deadline" % judgment.get("id"), {"deadlineId": deadline.get("id")})
-    ok("POST", "/api/v1/tasks", {"title": "drill task %d" % n, "caseId": cid, "assigneeId": me.get("id"), "dueDate": (datetime.date.today() + datetime.timedelta(days=30)).isoformat()})
-    boundary = "drill" + uuid.uuid4().hex
-    multipart = (("--%s\r\nContent-Disposition: form-data; name=\"file\"; filename=\"d%d.pdf\"\r\nContent-Type: application/pdf\r\n\r\n"
-                  % (boundary, n)).encode() + PDF + ("\r\n--%s--\r\n" % boundary).encode())
-    document = ok("POST", "/api/v1/cases/%s/documents" % cid, raw=multipart, content_type="multipart/form-data; boundary=" + boundary)
-    if document.get("id"):
-        ok("POST", "/api/v1/documents/%s/withdraw" % document["id"], {"version": document.get("version", 0), "reason": "drill"})
-        ok("POST", "/api/v1/documents/%s/permanent-deletion" % document["id"], {"reason": "drill purge"})
-    for path in ("/api/v1/cases/%s" % cid, "/api/v1/cases/%s/judgments" % cid, "/api/v1/deadlines?size=5", "/api/v1/search?q=drill",
-                 "/api/v1/reports/dashboard", "/api/v1/reports/indicators", "/api/v1/reports/cases/export?format=csv",
-                 "/api/v1/tasks?overdue=true", "/api/v1/users", "/api/v1/roles"):
-        ok("GET", path)
-    # background jobs, run now (their schedules also run in the process)
-    ok("POST", "/api/v1/deadlines/reminders/run")
-    ok("POST", "/api/v1/follow-up/run")
-    after = ok("GET", "/api/v1/cases?size=100").get("totalItems", -1)
-
-    # permissions: a user without administration rights is still refused, and sees what the role allows
-    username = "drill.staff%d" % n
-    ok("POST", "/api/v1/users", {"username": username, "email": "%s@lawdesk.invalid" % username, "displayName": "Drill staff",
-                                  "locale": "ar", "roles": ["LEGAL_STAFF"], "temporaryPassword": USER_PASSWORD})
-    staff = signed_in(backend, report, username, USER_PASSWORD, NEW_PASSWORD)
-    status_users, _ = staff.call("GET", "/api/v1/users")
-    status_cases, _ = staff.call("GET", "/api/v1/cases")
-    if (status_users, status_cases) != (403, 200):
-        failures.append("permissions: staff GET users=%s cases=%s" % (status_users, status_cases))
-    time.sleep(2)
-    report.check("%s: %d API calls of the existing product succeed" % (tag, len(calls)), not failures, "; ".join(failures))
-    report.check("%s: every earlier case is still listed (%s -> %s)" % (tag, before, after), after == before + 2, (before, after))
-    report.check("%s: no permission error in the backend log" % tag, not backend.permission_errors(), backend.permission_errors()[:5])
 
 
 def migrate_job(args, cluster, jar, report, label, extra=None):

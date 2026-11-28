@@ -26,7 +26,17 @@ the deploy script.
 | `lawdesk_legal` | **no** | reserved for a later milestone; no password exists |
 | `lawdesk_operator` | **no** (group) | reserved; holds no privilege; person logins are added by hand (`postgres/operator-login.sql`), none by default |
 
-`deploy.sh` runs, in this order: `database.sql` → `roles.sql` → `ownership.sql` → `passwords.sql`, the `migrate` job,
+**Rehearsal before anything changes.** For every release that replaces a running one, `deploy.sh` first runs
+`preflight/preflight.py` (as the account that deploys; the gate needs no change): it reads the running installation,
+takes a backup, restores it into a throw-away database on a network with no route out, runs the release's own ownership
+scripts and migrations there, compares every existing row and column (`preflight/expected-data-changes.txt` names the
+tables a release is meant to change), drives the API, starts the running release on the migrated copy (so a rollback is
+known to work) and restores a backup of the result. Any failure refuses the deployment with nothing changed. Then the
+recovery backup is taken and the release is applied; afterwards the running backend image must carry the released
+commit. A rollback is never rehearsed; `LAWDESK_PREFLIGHT=off` exists for `host/rollback-drill.sh` only. Reports stay
+on the host (`state/preflight/`); only verdicts, versions and hashes are published, because the repository is public.
+
+`deploy.sh` then runs, in this order: `database.sql` → `roles.sql` → `ownership.sql` → `passwords.sql`, the `migrate` job,
 `ownership.sql` again, `audit.sql`, and only then starts the backend and web. A failure before the last step leaves the
 running release serving. All scripts are idempotent. On an existing installation `ownership.sql` transfers every object
 owned by `lawdesk_app` to `lawdesk_owner` in one transaction (20 s lock timeout); nothing in the data changes. The owner's

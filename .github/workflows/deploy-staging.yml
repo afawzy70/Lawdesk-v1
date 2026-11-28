@@ -178,6 +178,34 @@ jobs:
           "$RUNNER_TEMP/gate" "rollback" || true
           "$RUNNER_TEMP/gate" "status" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Publish the deployment evidence
+        # Public repository: only what deploy.sh and the preflight print for publication (verdicts, versions, hashes).
+        if: always() && steps.release.outputs.skip == 'false'
+        env:
+          DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
+        run: |
+          log="$RUNNER_TEMP/deploy.log"
+          touch "$log"
+          {
+            echo "LawDesk staging deployment evidence"
+            echo "release: $SHA"
+            echo "deploy step: $DEPLOY_OUTCOME"
+            echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            sed -n '/BEGIN LAWDESK EVIDENCE/,/END LAWDESK EVIDENCE/p' "$log"
+            grep -E 'Successfully (validated|applied)|Migrating schema|privilege audit|verified the running backend|backed up database|refused|failed|rolled back|deployed [0-9a-f]{40}' "$log" |
+              grep -v '^ok ' | tail -n 40 || true
+          } > "$RUNNER_TEMP/evidence.txt"
+          { echo '#### Evidence'; echo '```'; cat "$RUNNER_TEMP/evidence.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the evidence file
+        if: always() && steps.release.outputs.skip == 'false'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staging-deployment-evidence
+          path: ${{ runner.temp }}/evidence.txt
+          retention-days: 30
+
       - name: Remove the gate credentials
         if: always()
         run: |

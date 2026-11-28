@@ -160,6 +160,26 @@ class RequiredGatesTest(unittest.TestCase):
         checkout = next(s for s in job["steps"] if "actions/checkout" in s.get("uses", ""))
         self.assertEqual(0, checkout["with"]["fetch-depth"])
 
+    def test_stack_gate_proves_the_preflight_refuses_a_bad_release_before_anything_changes(self):
+        run = next(s for s in self.jobs["stack"]["steps"] if s.get("name", "").startswith("Upgrade from the currently deployed release"))["run"]
+        refused = run.index("refused $broken: preflight failed")
+        upgrade = run.index('"$home/releases/$LAWDESK_TAG/deploy/scripts/deploy.sh" "$LAWDESK_TAG"')
+        self.assertLess(refused, upgrade, "the refusal is shown on the untouched installation")
+        self.assertIn('[ "$(owner)" = lawdesk_app ]', run[:upgrade])
+        self.assertIn("result=PASS", run, "the real upgrade must have passed its rehearsal")
+
+    def test_qa_is_told_about_a_staging_release_by_a_job_that_holds_no_secret(self):
+        job = self.jobs["notify-qa"]
+        self.assertEqual(["deploy-staging"], job["needs"])
+        self.assertIn("github.event_name == 'push'", job["if"])
+        self.assertIn("github.ref == 'refs/heads/develop'", job["if"])
+        self.assertEqual({"contents": "read", "pull-requests": "write"}, job["permissions"])
+        self.assertNotIn("secrets.", str(job))
+        self.assertFalse(any("uses" in step for step in job["steps"]), "no checkout: no repository code runs with that token")
+        script = run_commands(job)
+        self.assertNotIn("${{", script)
+        self.assertNotIn("QA-VERDICT", script, "the developer pipeline never writes a verdict")
+
     def test_stack_gate_requires_readiness_to_detect_a_database_outage_within_five_seconds(self):
         # Owner decision 2026-10-23: the first readiness probe after the database stops answers 503 in under 5 s.
         commands = run_commands(self.jobs["stack"])
@@ -191,7 +211,7 @@ RUNS_ON = ("${{ vars.LAWDESK_CI_RUNNER == 'self-hosted' && fromJSON('[\"self-hos
 class HybridRunnerTest(unittest.TestCase):
     """Owner decision 2026-10-25: GitHub-hosted by default, the Contabo runner as a switchable alternative."""
 
-    CI_JOBS = ["policy", "backend", "backend-postgres-image", "frontend", "stack", "secrets", "develop-guard"]
+    CI_JOBS = ["policy", "backend", "backend-postgres-image", "frontend", "stack", "secrets", "develop-guard", "notify-qa"]
 
     def test_every_ci_job_takes_its_runner_from_the_one_switch(self):
         jobs = load_workflow()["jobs"]

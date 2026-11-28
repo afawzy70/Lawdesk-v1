@@ -11,7 +11,8 @@
 #                         previous release with its own compose file
 #   LAWDESK_ENV_FILE      optional compose --env-file (default deploy/staging.env when present)
 #   LAWDESK_BACKUP_DIR    optional; the database is dumped there before a new release starts (newest 10 kept)
-#   LAWDESK_ROLLBACK      set by rollback.sh: privilege audit findings are logged, not fatal
+#   LAWDESK_ROLLBACK      set by rollback.sh: privilege audit findings are logged, not fatal and nothing is rehearsed
+#   LAWDESK_PREFLIGHT     "off" skips the pre-deployment rehearsal (rollback-drill.sh only; the gate never sets it)
 # Exit codes: 0 deployed, 1 failed (rolled back when possible), 2 usage, 3 another deployment running,
 # 4 failed and the rollback failed too. Every docker call is scoped to the lawdesk-staging project.
 set -euo pipefail
@@ -89,13 +90,55 @@ run_sql() {
     cat "$@" | LAWDESK_TAG=$tag "${compose[@]}" exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d "$database" -q
 }
 
+# The migration job. Its output stays on the host: this script's output is published by CI, and a failed migration can
+# quote row values. Only Flyway's progress lines are repeated.
+migrate() {
+    local tag=$1 output=$state_dir/migrate-$1.log status=0
+    (umask 077 && LAWDESK_TAG=$tag timeout --foreground 600 "${compose[@]}" run --rm -T migrate > "$output" 2>&1) || status=$?
+    grep -oE '(Successfully (validated|applied)[^"]*|Migrating schema[^"]*|Schema [^"]* is up to date[^"]*)' "$output" || true
+    if [[ $status != 0 ]]; then
+        echo "deploy: the migration job failed (exit $status); details on the host in $output" >&2
+    fi
+    return "$status"
+}
+
+# The backend that is now running must be the image built from the released commit, whatever its tag says.
+verify_running() {
+    local image revision
+    [[ $image_source == local ]] || return 0
+    image=$(LAWDESK_TAG=$1 "${compose[@]}" images -q backend) || return 1
+    revision=$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image") || return 1
+    if [[ $revision != "$1" ]]; then
+        echo "deploy: the running backend runs revision '$revision', not $1" >&2
+        return 1
+    fi
+    log "verified the running backend: revision $1"
+}
+
+# M1-pre: before anything touches a running installation, the release is rehearsed on a fresh backup of its database
+# (deploy/preflight). A failure refuses the deployment with nothing changed. Never during a rollback.
+preflight() {
+    if [[ -z $backup_dir || -z $current || $release == "$current" || -n ${LAWDESK_ROLLBACK:-} ]]; then
+        return 0
+    fi
+    if [[ ${LAWDESK_PREFLIGHT:-on} == off ]]; then
+        log "preflight skipped for $release: LAWDESK_PREFLIGHT=off"
+        return 0
+    fi
+    compose_for "$release"
+    # SIGTERM at the limit lets the rehearsal remove its containers; SIGKILL only if it then hangs.
+    timeout --foreground --kill-after=120 1200 python3 -I "$deploy_dir/preflight/preflight.py" --release "$release" \
+        --current "$current" --project lawdesk-staging --registry "$LAWDESK_REGISTRY" --sql-dir "$compose_dir/postgres" \
+        --backup-dir "$backup_dir" --report-dir "$state_dir/preflight"
+}
+
 # Separated ownership (M1-pre): roles and ownership, migrations as the owner, then the privilege audit; only then may the
 # backend start. The running backend is untouched until the final `up`, so a failure here leaves it serving.
 # During a rollback an audit finding is reported but does not keep staging down.
 prepare_split_database() {
     local tag=$1 mode=$2 sql=$compose_dir/postgres
     run_sql "$tag" postgres "$sql/database.sql" "$sql/roles.sql" "$sql/ownership.sql" "$sql/passwords.sql" &&
-        LAWDESK_TAG=$tag timeout --foreground 600 "${compose[@]}" run --rm -T migrate &&
+        migrate "$tag" &&
         run_sql "$tag" lawdesk "$sql/ownership.sql" || return 1
     if ! run_sql "$tag" lawdesk "$sql/audit.sql"; then
         if [[ $mode != rollback ]]; then
@@ -130,6 +173,7 @@ start_release() {
         run_sql "$1" postgres "$role_sql" || return 1
     fi
     LAWDESK_TAG=$1 "${compose[@]}" up -d --wait --wait-timeout 240 &&
+        verify_running "$1" &&
         LAWDESK_TAG=$1 LAWDESK_ENV_FILE=$env_file "$smoke"
 }
 
@@ -173,6 +217,15 @@ if [[ $image_source == local ]] && ! local_images_match "$release"; then
     log "refused $release: its images are not built on this host with revision $release"
     exit 1
 fi
+if [[ $image_source == registry && -n $current && $release != "$current" && -z ${LAWDESK_ROLLBACK:-} && -n $backup_dir ]]; then
+    compose_for "$release"
+    LAWDESK_TAG=$release "${compose[@]}" pull backend || { log "refused $release: its backend image cannot be pulled"; exit 1; }
+fi
+if ! preflight; then
+    log "refused $release: preflight failed; $current keeps running"
+    exit 1
+fi
+# The recovery point: taken after the rehearsal, immediately before anything changes.
 if [[ -n $backup_dir && -n $current ]] && ! backup_database "$current"; then
     log "refused $release: database backup failed; $current keeps running"
     exit 1

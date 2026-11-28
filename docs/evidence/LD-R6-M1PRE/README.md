@@ -18,6 +18,9 @@ Two choices differ from, or narrow, the handoff and are for QA and the owner to 
 1. `lawdesk_legal` cannot log in: nothing uses it before M1, and a live unused credential in the backend would only add exposure.
 2. "Per-person operator logins" are provided as a script and tested with a synthetic login; who the persons are is D-09 (pending).
 
+## Pipeline (added after the QA-reviewed head)
+`deploy.sh` rehearses every upgrade on a fresh backup of the running database before touching it (`deploy/preflight/`), verifies the running image afterwards; `deploy-staging.yml` publishes the evidence; `ci.yml` tells QA on the merged pull request. The installed root-owned gate is unchanged. The CI stack job proves on real images that a release with a failing migration is refused with nothing changed, and that the real upgrade passes its rehearsal. See `OWNER-AUTHORIZATION.md` for the authorization and the open QA findings.
+
 ## Test results
 * Failing first (`before-*.txt`, commit `f05d32e`): against today's deployment the runtime role could disable and drop triggers, replace a guard function, drop and truncate tables, write the migration history, and owned the schema.
 * After (`after-tests.txt`; final audit change re-run separately): backend `verify` 1439 tests, 0 failures, 5 skipped (Tesseract not installed on this machine); database tests 15/15; `deploy/tests` 170; `tools/tests` 182.

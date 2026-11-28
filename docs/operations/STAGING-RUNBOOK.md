@@ -225,15 +225,14 @@ never the current or previous release: `docker image rm lawdesk-local/backend:<o
 
 ## Database ownership (M1-pre; read `deploy/README.md` "Database ownership" first)
 
+A normal deployment needs no manual step: the pipeline rehearses it on a backup of the real database and refuses it if
+anything fails (`deploy/README.md`). Evidence is in the workflow run summary; details in `state/preflight/` on the host.
+
 **The first deployment that carries it changes the shared database** (ownership transfer) and recreates the `db`
 container (a new secret is mounted; the volume is kept), so expect a short interruption. Before merging it:
 
-1. Owner approval and an agreed window (merging into `develop` deploys automatically).
-2. Take the read-only inventory and keep it:
-   `docker compose -p lawdesk-staging -f <current release>/deploy/compose.yaml exec -T db psql -U postgres -d lawdesk < inspect-ownership.sql`
-3. Rehearse on a restored copy of the latest backup (`tools/db-split/compat_drill.py` covers the synthetic case; the
-   copy of real data is not yet rehearsed).
-4. Confirm a current backup exists and is readable (`pg_restore --list`).
+1. Owner approval (merging into `develop` deploys automatically).
+2. Nothing else by hand: inspection, backup, restore, rehearsal and verification are done by the deployment itself.
 
 After it: `lawdesk-deploy-gate status`, then `audit.sql`. If the new release fails, `deploy.sh` rolls back to the running
 release by itself; the transfer stays in place and the old release works on it.
