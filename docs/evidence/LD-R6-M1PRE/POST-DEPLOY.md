@@ -84,3 +84,7 @@ From the log: `db` recreated 21:22:29, healthy 21:22:40; old backend replaced 21
 * The stored password of the `qa.admin` account is rejected (4 attempts by the developer, then stopped; lockout is 5). Admin-only functions were not smoke-tested.
 * Rollback: `lawdesk-deploy-gate rollback` returns to `92822792`, which was exercised on the migrated copy of this database during the preflight. Never restore a backup over newer writes without the owner.
 * Destructive tests only on an isolated restored copy.
+
+## After QA's post-deployment review (`f91f556`: accept with conditions, partial; no P0/P1)
+* Interruption, stated precisely: from recreating `db` (21:22:29) to a healthy web container (21:24:44) is **2 min 15 s**; the owner had been told about 25 s. The rehearsal took **649 s of its 1200 s limit** (M1PRE-QA-010, 011). Reported to the owner.
+* Open conditions: (1) a read-only owner listing of the real database: `owner-listing.sql` in this folder, run by an operator; (2) a read-only login for QA, given by the owner; (4) keep the backup `20261128T212223Z-92822792….dump` until the owner closes M1-pre (note: deploy.sh keeps only the newest ten `*.dump` files).
