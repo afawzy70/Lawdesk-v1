@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.lawdesk.api.BusinessRuleException;
 import com.lawdesk.api.ConflictException;
+import com.lawdesk.courts.CircuitLinks;
 import com.lawdesk.courts.Court;
 import com.lawdesk.security.ActorRef;
 import com.lawdesk.security.CurrentActor;
@@ -38,16 +39,19 @@ class ProceedingService {
     private final JudgmentRepository judgments;
     private final SpecialDecisionRepository decisions;
     private final CurrentActor currentActor;
+    private final CircuitLinks circuits;
     /** QAD-032: records of other modules dated against the filing date (Phase 5 hearings, expert referrals). */
     private final List<ProceedingDependentDates> dependents;
 
     ProceedingService(JudicialRecords records, ProceedingRepository proceedings, JudgmentRepository judgments,
-            SpecialDecisionRepository decisions, CurrentActor currentActor, List<ProceedingDependentDates> dependents) {
+            SpecialDecisionRepository decisions, CurrentActor currentActor, CircuitLinks circuits,
+            List<ProceedingDependentDates> dependents) {
         this.records = records;
         this.proceedings = proceedings;
         this.judgments = judgments;
         this.decisions = decisions;
         this.currentActor = currentActor;
+        this.circuits = circuits;
         this.dependents = dependents;
     }
 
@@ -58,8 +62,9 @@ class ProceedingService {
         Set<UUID> judged = judgments.findByProceedingIdIn(ordered.stream().map(Proceeding::getId).toList()).stream()
                 .map(Judgment::getProceedingId).collect(Collectors.toSet());
         Map<UUID, Court> courts = new HashMap<>();
+        Map<UUID, CircuitLinks.CircuitSummary> chosen = circuits.findAll(ordered.stream().map(Proceeding::getId).toList());
         return JudicialRecords.page(ordered, pageable).map(p -> ProceedingRequests.Response.of(p,
-                courts.computeIfAbsent(p.getCourtId(), records::court), judged.contains(p.getId())));
+                courts.computeIfAbsent(p.getCourtId(), records::court), judged.contains(p.getId()), chosen.get(p.getId())));
     }
 
     @Transactional(readOnly = true)
@@ -76,6 +81,8 @@ class ProceedingService {
             throw new BusinessRuleException(Rules.COURT_INACTIVE, "court " + court.getCode() + " is deactivated");
         }
         requireLevel(request.stage(), court);
+        CircuitLinks.CircuitSummary circuit = request.circuitId() == null ? null
+                : circuits.requireUsable(request.circuitId(), court.getId());
         Optional<Judgment> parentJudgment = checkParent(caseId, request.stage(), request.parentProceedingId());
         requireFiledAfter(parentJudgment, request.filingDate());
 
@@ -83,9 +90,12 @@ class ProceedingService {
                 JudicialRecords.now());
         place(proceeding, request.courtId(), request.courtCaseNumber(), request.courtCaseYear(), request.filingDate());
         Proceeding stored = store(proceeding);
+        if (circuit != null) {
+            circuits.set(stored.getId(), circuit.id(), actor.id());
+        }
         records.recordEvent(caseId, PROCEEDING_RECORDED, "%s proceeding %s at court %s".formatted(
                 label(stored.getStage()), stored.numberAndYear(), court.getCode()));
-        return ProceedingRequests.Response.of(stored, court, false);
+        return ProceedingRequests.Response.of(stored, court, false, circuit);
     }
 
     @Transactional
@@ -119,14 +129,49 @@ class ProceedingService {
             records.lockedProceeding(proceeding.getParentProceedingId());
             requireFiledAfter(judgments.findByProceedingId(proceeding.getParentProceedingId()), request.filingDate());
         }
+        CircuitLinks.CircuitSummary circuit = chooseCircuit(id, court, request, actor);
         place(proceeding, request.courtId(), request.courtCaseNumber(), request.courtCaseYear(), request.filingDate());
         proceeding.touch(actor, JudicialRecords.now());
-        return ProceedingRequests.Response.of(store(proceeding), court, own.isPresent());
+        return ProceedingRequests.Response.of(store(proceeding), court, own.isPresent(), circuit);
     }
 
     private ProceedingRequests.Response respond(Proceeding p) {
         return ProceedingRequests.Response.of(p, records.court(p.getCourtId()),
-                judgments.existsByProceedingId(p.getId()));
+                judgments.existsByProceedingId(p.getId()), circuits.find(p.getId()).orElse(null));
+    }
+
+    /**
+     * LD-060: the circuit after an update. No field keeps the recorded circuit, but never one of another court; a new
+     * one must belong to the court and be active; {@code clearCircuit} removes it. Returns what is recorded afterwards.
+     */
+    private CircuitLinks.CircuitSummary chooseCircuit(UUID id, Court court, ProceedingRequests.Update request,
+            ActorRef actor) {
+        boolean clear = Boolean.TRUE.equals(request.clearCircuit());
+        if (clear && request.circuitId() != null) {
+            throw new com.lawdesk.api.FieldErrorException("clearCircuit", "AssertFalse");
+        }
+        Optional<CircuitLinks.CircuitSummary> current = circuits.find(id);
+        if (clear) {
+            circuits.clear(id);
+            return null;
+        }
+        if (request.circuitId() == null) {
+            if (current.isPresent() && !current.get().courtId().equals(court.getId())) {
+                throw new BusinessRuleException(CircuitLinks.CIRCUIT_COURT_MISMATCH,
+                        "the recorded circuit belongs to another court; choose a circuit of the new court or clear it");
+            }
+            return current.orElse(null);
+        }
+        if (current.isPresent() && current.get().id().equals(request.circuitId())) {
+            if (!current.get().courtId().equals(court.getId())) {
+                throw new BusinessRuleException(CircuitLinks.CIRCUIT_COURT_MISMATCH, "the circuit belongs to another court");
+            }
+            // An already chosen circuit that was deactivated since stays on the proceeding.
+            return current.get();
+        }
+        CircuitLinks.CircuitSummary chosen = circuits.requireUsable(request.circuitId(), court.getId());
+        circuits.set(id, chosen.id(), actor.id());
+        return chosen;
     }
 
     private static void requireLevel(Stage stage, Court court) {

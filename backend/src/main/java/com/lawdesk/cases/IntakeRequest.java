@@ -57,7 +57,9 @@ record IntakeRequest(
             @NotNull UUID courtId,
             @NotBlank @Size(max = 32) String courtCaseNumber,
             @NotNull @Min(1900) @Max(2100) Integer courtCaseYear,
-            @NotNull @PastOrPresent LocalDate filingDate) {
+            @NotNull @PastOrPresent LocalDate filingDate,
+            /** LD-060: optional judicial circuit of the court; it must belong to {@code courtId}. */
+            UUID circuitId) {
 
         FirstInstance {
             courtCaseNumber = Text.trimToNull(courtCaseNumber);

@@ -389,6 +389,8 @@ export interface IntakeInput {
   subject: string;
   openedOn: string;
   courtId: string;
+  /** LD-060: optional judicial circuit of the court. */
+  circuitId?: string;
   courtCaseNumber: string;
   courtCaseYear: string;
   filingDate: string;
@@ -420,6 +422,7 @@ export function registerCase(input: IntakeInput): Promise<LegalCase> {
         courtCaseNumber: empty(input.courtCaseNumber),
         courtCaseYear: empty(input.courtCaseYear) === null ? null : Number(input.courtCaseYear),
         filingDate: empty(input.filingDate),
+        ...((input.circuitId ?? '') === '' ? {} : { circuitId: input.circuitId }),
       },
       authorityPosition: input.authorityPosition === '' ? null : input.authorityPosition,
       parties: input.parties,

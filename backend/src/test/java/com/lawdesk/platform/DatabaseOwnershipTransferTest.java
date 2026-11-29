@@ -46,7 +46,17 @@ class DatabaseOwnershipTransferTest {
         database.migrateAsOwner();
         database.applyOwnership();
 
-        assertThat(digest(admin)).as("every table: row count and content digest").isEqualTo(before);
+        Map<String, String> after = digest(admin);
+        // LD-060 (owner-authorised): V960 adds exactly these three tables, empty; every table that existed before keeps
+        // its row count and content digest, and no other table may appear or disappear.
+        Map<String, String> expectedNew = new LinkedHashMap<>();
+        for (String table : new String[] {"court_circuit", "court_circuit_import_run", "proceeding_circuit"}) {
+            expectedNew.put(table, "0:d41d8cd98f00b204e9800998ecf8427e");
+        }
+        Map<String, String> expected = new LinkedHashMap<>(before);
+        expected.putAll(expectedNew);
+        assertThat(after).as("every table: row count and content digest; only the three V960 tables are new and empty")
+                .isEqualTo(expected);
         database.audit();
         String catalog = catalog(admin);
         database.split();

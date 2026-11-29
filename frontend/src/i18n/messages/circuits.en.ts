@@ -1,0 +1,20 @@
+/** Judicial circuit messages (LD-060), spread into en.ts. */
+export const circuitsEn = {
+  'circuits.title': 'Judicial circuit (optional)',
+  'circuits.type': 'Circuit type',
+  'circuits.governorate': 'Governorate',
+  'circuits.any': 'All',
+  'circuits.search': 'Search the circuits',
+  'circuits.choose': 'Choose a circuit',
+  'circuits.details': 'Circuit details',
+  'circuits.sittingDays': 'Sitting days',
+  'circuits.venue': 'Venue and hall',
+  'circuits.formation': 'Bench',
+  'circuits.notes': 'Notes',
+  'circuits.source': 'Source',
+  'circuits.sourceValue': 'Supplied dataset {year}, not independently verified',
+  'circuits.unknown': 'Not stated in the source',
+  'circuits.recorded': 'Circuit',
+  'circuits.error.CIRCUIT_COURT_MISMATCH': 'The circuit does not belong to the chosen court.',
+  'circuits.error.CIRCUIT_INACTIVE': 'The circuit is no longer active.',
+} as const;

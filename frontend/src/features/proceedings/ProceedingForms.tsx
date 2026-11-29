@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { MessageKey } from '../../i18n/catalog';
 import { useI18n } from '../../i18n/I18nContext';
 import { PagedSelect } from '../../components/PagedSelect';
+import { CircuitPicker } from '../courts/CircuitPicker';
 import type { Court } from '../courts/courtsApi';
 import { formatDate, numberOf } from './dates';
 import { useFormErrors } from './formErrors';
@@ -108,7 +109,7 @@ function useSave(onSaved: () => void, fail: (error: unknown) => void, reset: () 
   return { saving, run };
 }
 
-const PROCEEDING_FIELDS = ['courtId', 'courtCaseNumber', 'courtCaseYear', 'filingDate', 'parentProceedingId'] as const;
+const PROCEEDING_FIELDS = ['courtId', 'circuitId', 'courtCaseNumber', 'courtCaseYear', 'filingDate', 'parentProceedingId'] as const;
 
 interface ProceedingFormProps {
   caseId: string;
@@ -131,6 +132,7 @@ export function ProceedingForm({ caseId, automatedNo = null, proceedings, onSave
   );
   const [stage, setStage] = useState<Stage>('FIRST_INSTANCE');
   const [courtId, setCourtId] = useState('');
+  const [circuitId, setCircuitId] = useState('');
   const [number, setNumber] = useState('');
   const [year, setYear] = useState('');
   const [filingDate, setFilingDate] = useState('');
@@ -150,6 +152,7 @@ export function ProceedingForm({ caseId, automatedNo = null, proceedings, onSave
         courtCaseYear: year.trim() === '' ? null : Number(year),
         filingDate: blankToNull(filingDate),
         parentProceedingId: blankToNull(parentId),
+        ...(circuitId === '' ? {} : { circuitId }),
       }),
     );
   };
@@ -173,6 +176,7 @@ export function ProceedingForm({ caseId, automatedNo = null, proceedings, onSave
           onChange={(event) => {
             setStage(event.target.value as Stage);
             setCourtId('');
+            setCircuitId('');
             setParentId('');
           }}
         >
@@ -212,7 +216,10 @@ export function ProceedingForm({ caseId, automatedNo = null, proceedings, onSave
           key={stage}
           selectProps={form.control('courtId')}
           value={courtId}
-          onChange={setCourtId}
+          onChange={(id) => {
+            setCourtId(id);
+            setCircuitId('');
+          }}
           load={(courtPage, query, signal) => listCourtsPage(stage, courtPage, query, signal)}
           optionLabel={(court) => (locale === 'ar' ? court.nameAr : court.nameEn)}
           serverSearch
@@ -220,6 +227,13 @@ export function ProceedingForm({ caseId, automatedNo = null, proceedings, onSave
           chooseLabel={t('proceedings.choose')}
         />,
       )}
+      <CircuitPicker
+        courtId={courtId}
+        level={stage}
+        value={circuitId}
+        onChange={setCircuitId}
+        selectProps={form.control('circuitId')}
+      />
       {field(
         'courtCaseNumber',
         'proceedings.field.number',

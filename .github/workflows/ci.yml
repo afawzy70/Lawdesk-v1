@@ -387,7 +387,12 @@ jobs:
           db "revoke truncate on lawdesk.legal_case from lawdesk_app"
           digest > "$home/after.txt"
           echo "schema owner: $before -> $(owner)"
-          diff "$home/before.txt" "$home/after.txt"
+          # LD-060 (owner-authorised): every table that existed before is identical; the only new tables are the three V960
+          # tables and each holds zero rows. Any other addition, removal or change fails.
+          { cat "$home/before.txt"
+            for t in court_circuit court_circuit_import_run proceeding_circuit; do echo "$t 0:d41d8cd98f00b204e9800998ecf8427e"; done
+          } | sort -u > "$home/expected-after.txt"
+          sort "$home/after.txt" | diff "$home/expected-after.txt" -
           echo "data unchanged by the transfer: $(wc -l < "$home/after.txt") tables"
           [ "$(owner)" = lawdesk_owner ]
           env "${host_env[@]}" "$home/releases/$LAWDESK_TAG/deploy/scripts/rollback.sh"
