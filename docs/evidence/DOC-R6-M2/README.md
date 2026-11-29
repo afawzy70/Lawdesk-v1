@@ -19,3 +19,10 @@ link documents; a voided appeal keeps its row and leaves the proceeding to the p
 to appeal the procedural status stays "appeal being prepared" and the decision is shown beside it (label wording is D-21).
 
 Rolling back to the previous release leaves these records in place and unused.
+
+## Appeal-deadline settings entries (LD-063)
+Program document §4: entries per judgment level, appeal type and claim type, with period, default start, legal basis, effective
+range and status; every save keeps a version with who and when; suspended, never deleted; administrator or legal affairs
+manager only (on top of the deadline permissions). Nothing is seeded, nothing can be active (database check), and nothing reads
+the entries to calculate. Not delivered until legal approval exists: activation and its overlap rule (§4 ¶93), matching an entry
+to a judgment, calculation, manual duration (¶96) and recalculation.

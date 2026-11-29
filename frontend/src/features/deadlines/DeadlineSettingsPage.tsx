@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n/I18nContext';
 import { withLang } from '../../i18n/locale';
 import { usePageTitle } from '../../i18n/usePageTitle';
 import { AdminTabs } from '../admin/AdminTabs';
+import { AppealSettingsPanel } from './AppealSettingsPanel';
 import { useAuth } from '../auth/AuthContext';
 import { HolidaysPanel } from './HolidaysPanel';
 import { RemindersPanel } from './RemindersPanel';
@@ -24,6 +25,7 @@ export function DeadlineSettingsPage() {
       <RulesPanel canManage={granted.has('DEADLINE_MANAGE')} canApprove={granted.has('DEADLINE_APPROVE')} />
       <HolidaysPanel canManage={granted.has('DEADLINE_MANAGE')} canApprove={granted.has('DEADLINE_APPROVE')} />
       <RemindersPanel canApprove={granted.has('DEADLINE_APPROVE')} />
+      <AppealSettingsPanel canManage={granted.has('DEADLINE_MANAGE')} />
     </>
   );
 }
