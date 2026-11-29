@@ -391,7 +391,7 @@ jobs:
           # tables and each holds zero rows. Any other addition, removal or change fails.
           { cat "$home/before.txt"
             for t in court_circuit court_circuit_import_run proceeding_circuit; do echo "$t 0:d41d8cd98f00b204e9800998ecf8427e"; done
-          } | sort > "$home/expected-after.txt"
+          } | sort -u > "$home/expected-after.txt"
           sort "$home/after.txt" | diff "$home/expected-after.txt" -
           echo "data unchanged by the transfer: $(wc -l < "$home/after.txt") tables"
           [ "$(owner)" = lawdesk_owner ]
