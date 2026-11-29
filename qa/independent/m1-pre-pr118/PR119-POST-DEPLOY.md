@@ -12,6 +12,6 @@ the pipeline's aggregate verdict, which proves 15 checks, not the 7 drift famili
 
 Open: 
 - **M1PRE-QA-011 worsened (P3)**: rehearsal_seconds 649 -> 902 of 1200 (margin 298 s); deploy job ~20 of 30 min. A bigger database or a slower host fails the gate, which fails closed. Owner decision: raise the limits or speed up.
-- **M1PRE-QA-012 residual (P3)**: the public log still prints `/srv/deployments/lawdesk/{backups,secrets}/...` lines from the gate's history output (old entries), and the SSH target `devops@<IP>` in the env block.
+- **M1PRE-QA-012 residual (P3)**: the public log still prints host directory paths of backups and secrets from the gate's history output (old entries), and the SSH target (account and address) in the env block.
 - M1PRE-QA-001 (blocks M2), 002-006 unchanged. QA-004/005 remain only partially covered (7 drift cases missed).
 - Smoke 35/36 (case-creation audit event, QA-009) still unmapped to the owner's source.
