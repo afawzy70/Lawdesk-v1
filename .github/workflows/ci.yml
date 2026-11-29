@@ -476,7 +476,6 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          STAGING_URL: ${{ vars.LAWDESK_STAGING_URL }}
         run: |
           pr=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0].number // empty')
           if [[ -z $pr ]]; then
@@ -487,7 +486,7 @@ jobs:
             echo "### Ready for independent QA on staging"
             echo
             echo "- deployed commit: \`$SHA\` (confirm with the authenticated \`GET /api/v1/release\`)"
-            echo "- URL: $STAGING_URL"
+            echo "- URL: the staging address QA already holds (not published here)"
             echo "- deployment run and evidence (preflight, migration, audit, release verification): $RUN_URL"
             echo
             echo "Posted by the pipeline; it is not a QA verdict."
