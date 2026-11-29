@@ -76,7 +76,7 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
             Map.entry("cases", "legal_case"), Map.entry("tasks", "task"), Map.entry("directives", "directive"),
             Map.entry("documents", "case_document"), Map.entry("evidence", "evidence_item"),
             Map.entry("case-links", "case_link"), Map.entry("deadlines", "deadline"), Map.entry("hearings", "hearing"),
-            Map.entry("proceedings", "proceeding"), Map.entry("judgments", "judgment"),
+            Map.entry("proceedings", "proceeding"), Map.entry("judgments", "judgment"), Map.entry("litigants", "judgment_litigant"),
             Map.entry("legal-documents", "legal_document"), Map.entry("risk-assessments", "risk_assessment"),
             Map.entry("risk-remediations", "risk_remediation"), Map.entry("settlements", "settlement"),
             Map.entry("expert-referrals", "expert_referral"), Map.entry("claims", "claim"), Map.entry("defenses", "defense"),
@@ -191,6 +191,13 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
                 insert into judgment (proceeding_id, judgment_date, outcome, final, created_by, updated_by)
                 values (?, '2026-02-01', 'PARTIAL', false, ?, ?) returning id""", proceeding, USER, USER);
         ids.put("judgment", judgment);
+        // LD-061: a post-judgment record, so the litigant-bound handlers are walked.
+        insert("""
+                insert into judgment_procedural (judgment_id, proceeding_id, case_id, procedural_status, created_by, updated_by)
+                values (?, ?, ?, 'PREPARING_APPEAL', ?, ?) returning judgment_id""", judgment, proceeding, legalCase, USER, USER);
+        ids.put("judgment_litigant", insert("""
+                insert into judgment_litigant (judgment_id, case_id, kind, label, created_by)
+                values (?, ?, 'CITRA', 'SYNTH-DOC authority', ?) returning id""", judgment, legalCase, USER));
         ids.put("hearing", insert("""
                 insert into hearing (case_id, proceeding_id, hearing_date, purpose, created_by, updated_by)
                 values (?, ?, '2026-12-01', 'FIRST_SESSION', ?, ?) returning id""", legalCase, proceeding, USER, USER));

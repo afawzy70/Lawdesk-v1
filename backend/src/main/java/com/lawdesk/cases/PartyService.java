@@ -179,6 +179,9 @@ class PartyService {
             // case_party_counsel keeps its rows (removal is a mark) and references this link: refuse cleanly, not with a 500.
             throw new ConflictException("the party has a lawyer or agent recorded on the case; it cannot be removed from it");
         }
+        if (parties.isJudgmentLitigant(caseId, partyId)) {
+            throw new ConflictException("the party is a litigant of a post-judgment record; it cannot be removed from the case");
+        }
         CaseParty removed = parties.unlink(caseId, partyId).orElseThrow(() -> new NotFoundException("case party"));
         timeline.append(caseId, CaseTimeline.PARTY_REMOVED, removed.name() + " removed as "
                 + (removed.side() == null ? removed.role() : removed.side()), actor.id());

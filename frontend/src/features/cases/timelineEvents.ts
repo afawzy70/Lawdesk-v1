@@ -38,6 +38,11 @@ const KNOWN_EVENTS: Record<string, MessageKey> = {
   COUNSEL_ADDED: 'cases.event.COUNSEL_ADDED',
   COUNSEL_REMOVED: 'cases.event.COUNSEL_REMOVED',
   DUPLICATE_REVIEWED: 'cases.event.DUPLICATE_REVIEWED',
+  // LD-061: the post-judgment record.
+  POSTJ_REGISTERED: 'cases.event.POSTJ_REGISTERED',
+  POSTJ_LITIGANT_ADDED: 'cases.event.POSTJ_LITIGANT_ADDED',
+  POSTJ_DEADLINE_DRAFT_SAVED: 'cases.event.POSTJ_DEADLINE_DRAFT_SAVED',
+  POSTJ_DEADLINE_DRAFT_VOIDED: 'cases.event.POSTJ_DEADLINE_DRAFT_VOIDED',
   PRECEDENT_LINKED: 'cases.event.PRECEDENT_LINKED',
   PRECEDENT_UNLINKED: 'cases.event.PRECEDENT_UNLINKED',
   // LD-051: claims, defences, facts and evidence.

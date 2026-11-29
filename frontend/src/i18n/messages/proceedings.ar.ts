@@ -79,6 +79,8 @@ export const proceedingsAr: Record<keyof typeof proceedingsEn, string> = {
   'proceedings.fieldError.future': 'لا يجوز أن يكون التاريخ في المستقبل.',
   'proceedings.fieldError.invalid': 'هذه القيمة غير صالحة.',
   'proceedings.rule.COURT_LEVEL_MISMATCH': 'يجب أن تكون درجة المحكمة مطابقة لدرجة التقاضي (أول درجة أو استئناف أو نقض).',
+  'proceedings.rule.JUDGMENT_R6_MANAGED':
+    'لهذا الحكم سجل ما بعد الحكم: لا يمكن تعديل تاريخه أو نتيجته أو نهائيته أو رابط ميعاد الطعن من هنا.',
   'proceedings.rule.COURT_INACTIVE': 'هذه المحكمة موقوفة ولا تقبل دعاوى جديدة.',
   'proceedings.rule.FIRST_INSTANCE_HAS_NO_PARENT': 'دعوى أول درجة لا تطعن على دعوى أخرى.',
   'proceedings.rule.PARENT_PROCEEDING_REQUIRED': 'اختر الدعوى التي يطعن عليها هذا الاستئناف أو النقض.',

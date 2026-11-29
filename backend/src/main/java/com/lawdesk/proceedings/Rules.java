@@ -6,6 +6,16 @@ package com.lawdesk.proceedings;
  */
 final class Rules {
 
+    // LD-061 post-judgment record
+    static final String OUTCOME_NOT_COVERED = "OUTCOME_NOT_COVERED";
+    static final String STAGE_NOT_COVERED = "STAGE_NOT_COVERED";
+    static final String JUDGMENT_ALREADY_FINAL = "JUDGMENT_ALREADY_FINAL";
+    static final String JUDGMENT_R6_MANAGED = "JUDGMENT_R6_MANAGED";
+    static final String NOT_AN_UNLISTED_OPPONENT = "NOT_AN_UNLISTED_OPPONENT";
+    static final String NO_FURTHER_APPEAL_LEVEL = "NO_FURTHER_APPEAL_LEVEL";
+    static final String PERIOD_STARTS_BEFORE_JUDGMENT = "PERIOD_STARTS_BEFORE_JUDGMENT";
+    static final String START_BASIS_MISMATCH = "START_BASIS_MISMATCH";
+    static final String CASE_READ_ONLY = "CASE_READ_ONLY";
     static final String COURT_LEVEL_MISMATCH = "COURT_LEVEL_MISMATCH";
     static final String COURT_INACTIVE = "COURT_INACTIVE";
     static final String FIRST_INSTANCE_HAS_NO_PARENT = "FIRST_INSTANCE_HAS_NO_PARENT";
