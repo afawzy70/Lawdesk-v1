@@ -192,7 +192,7 @@ jobs:
             echo "deploy step: $DEPLOY_OUTCOME"
             echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             sed -n '/BEGIN LAWDESK EVIDENCE/,/END LAWDESK EVIDENCE/p' "$log"
-            grep -E 'Successfully (validated|applied)|Migrating schema|privilege audit|verified the running backend|backed up database|refused|failed|rolled back|deployed [0-9a-f]{40}' "$log" |
+            grep -E 'Successfully (validated|applied)|Migrating schema|privilege audit|verified the running|verification FAILED|backed up database|refused|failed|rolled back|deployed [0-9a-f]{40}' "$log" |
               grep -v '^ok ' | tail -n 40 || true
           } > "$RUNNER_TEMP/evidence.txt"
           { echo '#### Evidence'; echo '```'; cat "$RUNNER_TEMP/evidence.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -205,6 +205,15 @@ jobs:
           name: staging-deployment-evidence
           path: ${{ runner.temp }}/evidence.txt
           retention-days: 30
+
+      - name: Fail when the post-deployment verification reported findings
+        # After the rollback step on purpose: the release keeps serving (users may have written to it); the run turns red.
+        if: always() && steps.deploy.outcome == 'success'
+        run: |
+          if grep -q 'post-deployment verification FAILED' "$RUNNER_TEMP/deploy.log"; then
+            echo "::error::the release is running, but the post-deployment verification reported findings (details on the host)"
+            exit 1
+          fi
 
       - name: Remove the gate credentials
         if: always()

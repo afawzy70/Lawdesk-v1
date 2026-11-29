@@ -165,7 +165,7 @@ class RequiredGatesTest(unittest.TestCase):
         refused = run.index("refused $broken: preflight failed")
         upgrade = run.index('"$home/releases/$LAWDESK_TAG/deploy/scripts/deploy.sh" "$LAWDESK_TAG"')
         self.assertLess(refused, upgrade, "the refusal is shown on the untouched installation")
-        self.assertIn('[ "$(owner)" = lawdesk_app ]', run[:upgrade])
+        self.assertIn('[ "$(owner)" = "$before" ]', run[:upgrade])
         self.assertIn("result=PASS", run, "the real upgrade must have passed its rehearsal")
 
     def test_qa_is_told_about_a_staging_release_by_a_job_that_holds_no_secret(self):

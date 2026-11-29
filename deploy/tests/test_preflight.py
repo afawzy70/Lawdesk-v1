@@ -40,6 +40,74 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual("FAIL tables unchanged\n", out.getvalue())
 
 
+class RecoveryStoreTest(unittest.TestCase):
+    """deploy/preflight/recovery.py: the protected store, outside the rotation of the ordinary backups."""
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        import recovery
+        self.recovery = recovery
+        self.store = recovery.Store(self.root / "protected")
+        self.dump = self.root / "20300101T000000Z-x.dump"
+        self.dump.write_bytes(b"PGDMP-content")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_a_kept_backup_is_a_read_only_private_copy_with_a_recorded_hash(self):
+        self.store.keep(self.dump, "recovery-point", "900")
+
+        kept = self.root / "protected" / self.dump.name
+        self.assertEqual(b"PGDMP-content", kept.read_bytes())
+        self.assertEqual(0o400, kept.stat().st_mode & 0o777)
+        self.assertEqual(0o700, kept.parent.stat().st_mode & 0o777)
+        entry = self.recovery.Store(self.root / "protected").entries[self.dump.name]
+        self.assertEqual(("recovery-point", "900"), (entry["reason"], entry["schema"]))
+        self.assertEqual([], self.store.damaged())
+
+    def test_a_changed_or_missing_kept_backup_is_found(self):
+        self.store.keep(self.dump, "pinned", "300")
+        kept = self.root / "protected" / self.dump.name
+        kept.chmod(0o600)
+        kept.write_bytes(b"tampered")
+        self.assertEqual([self.dump.name], self.store.damaged())
+        kept.unlink()
+        self.assertEqual([self.dump.name], self.store.damaged())
+
+    def test_one_recovery_point_per_schema_version_is_enough(self):
+        self.store.keep(self.dump, "pinned", "900")
+        self.assertFalse(self.store.has_recovery_point("900"))
+        self.store.keep(self.dump, "recovery-point", "900")
+        self.assertTrue(self.store.has_recovery_point("900"))
+        self.assertFalse(self.store.has_recovery_point("901"))
+
+    def test_only_lost_rows_are_findings(self):
+        lost = self.recovery.shrunk_tables({"a": 2, "b": 2, "gone": 1, "named": 5}, {"a": 3, "b": 1, "named": 4}, {"named"})
+        self.assertEqual(["b", "gone"], lost)
+
+    def test_the_inspection_publishes_one_verdict_and_no_role_detail(self):
+        report = self.recovery.workflow.Report(echo_detail=False)
+        self.recovery.judge_inspection(report, "runtime owns nothing|t\nlawdesk_app holds TRUNCATE|f\n")
+
+        text = self.recovery.public_evidence(report, "verify", "a" * 40)
+
+        self.assertIn("result=FAIL", text)
+        self.assertIn("FAIL ownership and privilege inspection", text)
+        for private in ["TRUNCATE", "lawdesk_app", "runtime owns"]:
+            self.assertNotIn(private, text)
+
+    def test_an_empty_inspection_is_not_a_pass(self):
+        report = self.recovery.workflow.Report(echo_detail=False)
+        self.recovery.judge_inspection(report, "")
+        self.assertFalse(report.checks[0]["ok"])
+
+    def test_the_pre_split_staging_backup_is_pinned(self):
+        pins = self.recovery.preflight.expected_changes(DEPLOY_DIR / "preflight" / "protected-backups.txt")
+        self.assertEqual({"20261128T212223Z-92822792dbb31c0246380d1ba3046bbd6b51d341.dump"}, pins)
+
+
 class DataChangeTest(unittest.TestCase):
     def test_only_tables_a_release_names_may_change(self):
         import preflight

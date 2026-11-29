@@ -224,6 +224,16 @@ class DeployWorkflowTest(unittest.TestCase):
         upload = next(s for s in steps(self.cd) if "upload-artifact" in s.get("uses", ""))
         self.assertIs(True, upload["continue-on-error"], "a full artifact quota never turns a good deployment into a failure")
 
+    def test_verification_findings_fail_the_run_without_rolling_back(self):
+        names = [step.get("name", "") for step in steps(self.cd)]
+        name = "Fail when the post-deployment verification reported findings"
+        self.assertLess(names.index("Roll back after failed public verification"), names.index(name))
+        self.assertLess(names.index("Publish the deployment evidence"), names.index(name))
+        step = next(s for s in steps(self.cd) if s.get("name") == name)
+        self.assertNotIn("rollback", step["run"])
+        self.assertIn("post-deployment verification FAILED", step["run"])
+        self.assertIn("post-deployment verification FAILED", (REPO_ROOT / "deploy" / "scripts" / "deploy.sh").read_text())
+
     def test_deployment_result_is_recorded_in_the_job_summary(self):
         self.assertIn("GITHUB_STEP_SUMMARY", CD.read_text(encoding="utf-8"))
 

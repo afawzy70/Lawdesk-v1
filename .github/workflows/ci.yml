@@ -336,6 +336,7 @@ jobs:
           # as the application connects: with search_path = lawdesk (the search triggers call their functions unqualified)
           db "set search_path = lawdesk; insert into legal_case (reference_no, title, case_type, opened_on, created_by, updated_by)
               select 'UP-' || n, 'upgrade rehearsal ' || n, 'CIVIL', date '2026-01-01', gen_random_uuid(), gen_random_uuid() from generate_series(1, 500) n"
+          # The previous release may or may not have the separated ownership already.
           before=$(owner)
           digest > "$home/before.txt"
           # A release whose migration job fails: the rehearsal on a backup must refuse it with nothing changed.
@@ -352,7 +353,7 @@ jobs:
           cat "$home/broken.log"
           [ "$status" = 1 ]
           grep -q "refused $broken: preflight failed" "$home/state/history.log"
-          [ "$(owner)" = lawdesk_app ]
+          [ "$(owner)" = "$before" ]
           [ "$(flyway)" = "$head_before" ]
           grep -qx "$previous" "$home/state/current-release"
           docker image rm -f "$LAWDESK_REGISTRY/backend:$broken" "$LAWDESK_REGISTRY/web:$broken" > /dev/null
@@ -363,6 +364,27 @@ jobs:
           [ "$status" = 0 ]
           grep -q "preflight release=$LAWDESK_TAG running=$previous result=PASS" "$home/upgrade.log"
           grep -q "verified the running backend: revision $LAWDESK_TAG" "$home/state/history.log"
+          # The recovery point was restored and protected before the change, and the running installation was inspected after.
+          grep -q "recovery phase=protect release=$LAWDESK_TAG result=PASS" "$home/upgrade.log"
+          grep -q "recovery phase=verify release=$LAWDESK_TAG result=PASS" "$home/upgrade.log"
+          if grep -E 'LAWDESK EVIDENCE|backed up database|report on the host|verified the running' "$home/upgrade.log" | grep -F "$home"; then
+            echo "a published line carries a host path"; exit 1
+          fi
+          sed -n '/BEGIN LAWDESK EVIDENCE/,/END LAWDESK EVIDENCE/p' "$home/upgrade.log" > "$home/evidence.txt"
+          if grep -F "$home" "$home/evidence.txt"; then echo "the evidence carries a host path"; exit 1; fi
+          [ "$(stat -c %a "$home/backups/protected")" = 700 ]
+          [ "$(find "$home/backups/protected" -name '*.dump' -perm 400 | wc -l)" = 1 ]
+          [ -z "$(docker ps -aq --filter name=lawdesk-rehearsal-)" ]
+          # The inspection is not a rubber stamp: a right the application must not hold is a finding, and nothing is rolled back.
+          db "grant truncate on lawdesk.legal_case to lawdesk_app"
+          status=0
+          python3 -I "$home/releases/$LAWDESK_TAG/deploy/preflight/recovery.py" verify --release "$LAWDESK_TAG" --project lawdesk-staging \
+            --sql-dir "$home/releases/$LAWDESK_TAG/deploy/postgres" --backup-dir "$home/backups" --report-dir "$home/state/recovery" \
+            > "$home/finding.log" || status=$?
+          cat "$home/finding.log"
+          [ "$status" = 1 ]
+          grep -qx "FAIL ownership and privilege inspection" "$home/finding.log"
+          db "revoke truncate on lawdesk.legal_case from lawdesk_app"
           digest > "$home/after.txt"
           echo "schema owner: $before -> $(owner)"
           diff "$home/before.txt" "$home/after.txt"

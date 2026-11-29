@@ -36,6 +36,20 @@ recovery backup is taken and the release is applied; afterwards the running back
 commit. A rollback is never rehearsed; `LAWDESK_PREFLIGHT=off` exists for `host/rollback-drill.sh` only. Reports stay
 on the host (`state/preflight/`); only verdicts, versions and hashes are published, because the repository is public.
 
+**Recovery point and inspection** (`preflight/recovery.py`, run by `deploy.sh`; the gate needs no change):
+
+- *Before anything changes* the recovery backup is restored into a throw-away database with **no network**; a backup that does
+  not restore refuses the deployment. A read-only copy is kept in `backups/protected/` (0700, files 0400, SHA-256 recorded):
+  the first verified recovery point of each schema version, plus the names in `preflight/protected-backups.txt`. The pipeline
+  never deletes from it; its hashes are re-checked at every deployment. It is on the same disk as the database, so it is not an
+  off-host backup.
+- *After the release is serving* `postgres/verify-ownership.sql` inspects ownership and privileges in a read-only transaction,
+  row counts are compared with the recovery point, and the protected hashes are checked again. A finding turns the pipeline run
+  red and **never rolls back or restores by itself** (users may already have written).
+- Published: one aggregate verdict for the inspection, backup names and hashes. The individual checks, row counts and role
+  detail stay in `state/recovery/` (0700) on the host.
+- A legitimate deletion by a user during the deployment shows as "fewer rows": investigate the host report before acting.
+
 `deploy.sh` then runs, in this order: `database.sql` → `roles.sql` → `ownership.sql` → `passwords.sql`, the `migrate` job,
 `ownership.sql` again, `audit.sql`, and only then starts the backend and web. A failure before the last step leaves the
 running release serving. All scripts are idempotent. On an existing installation `ownership.sql` transfers every object

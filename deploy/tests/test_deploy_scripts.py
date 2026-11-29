@@ -29,7 +29,7 @@ FAKE_DOCKER = textwrap.dedent("""\
     echo "LAWDESK_TAG=${LAWDESK_TAG:-} $*$sql" | tr '\n' ' ' >> "$FAKE_DOCKER_LOG"
     echo >> "$FAKE_DOCKER_LOG"
     case "$*" in
-      *" images -q backend") echo "img-${LAWDESK_TAG:-}" ;;
+      *" images -q backend"|*" images -q web") echo "img-${LAWDESK_TAG:-}" ;;
       "image inspect "*img-*)
         for last in "$@"; do :; done
         if [ "${last#img-}" = "${FAKE_RUNNING_WRONG_TAG:-none}" ]; then echo "0000000000000000000000000000000000000000"; else echo "${last#img-}"; fi ;;
@@ -55,7 +55,14 @@ FAKE_DOCKER = textwrap.dedent("""\
 # Stands in for `python3 -I deploy/preflight/preflight.py ...`: records the call and how far the deployment had got.
 FAKE_PYTHON = textwrap.dedent("""\
     #!/bin/sh
-    echo "docker_calls_before=$(wc -l < "$FAKE_DOCKER_LOG" | tr -d ' ') $*" >> "$FAKE_PREFLIGHT_LOG"
+    log=$FAKE_PREFLIGHT_LOG
+    case "$*" in *preflight/recovery.py*) log=$FAKE_RECOVERY_LOG ;; esac
+    echo "docker_calls_before=$(wc -l < "$FAKE_DOCKER_LOG" | tr -d ' ') $*" >> "$log"
+    case " $* " in
+      *" protect --release ${FAKE_FAIL_PROTECT_TAG:-none} "*) exit 1 ;;
+      *" verify --release ${FAKE_FAIL_VERIFY_TAG:-none} "*) exit 1 ;;
+    esac
+    case "$*" in *recovery.py*) exit 0 ;; esac
     case " $* " in *" --release ${FAKE_FAIL_PREFLIGHT_TAG:-none} "*) exit 1 ;; esac
     exit 0
     """)
@@ -77,6 +84,8 @@ class DeployScriptTestCase(unittest.TestCase):
         python.chmod(python.stat().st_mode | stat.S_IEXEC)
         self.preflight_log = root / "preflight.log"
         self.preflight_log.touch()
+        self.recovery_log = root / "recovery.log"
+        self.recovery_log.touch()
         self.docker_log = root / "docker.log"
         self.docker_log.touch()
         self.env = {
@@ -84,6 +93,7 @@ class DeployScriptTestCase(unittest.TestCase):
             "HOME": str(root),
             "FAKE_DOCKER_LOG": str(self.docker_log),
             "FAKE_PREFLIGHT_LOG": str(self.preflight_log),
+            "FAKE_RECOVERY_LOG": str(self.recovery_log),
             "LAWDESK_STATE_DIR": str(self.state),
             "LAWDESK_REGISTRY": "ghcr.io/example/lawdesk",
         }
@@ -638,6 +648,84 @@ class PreflightGateTest(DeployScriptTestCase):
         gate = (DEPLOY_DIR / "host" / "lawdesk-deploy-gate").read_text(encoding="utf-8")
         self.assertNotIn("LAWDESK_PREFLIGHT", gate)
         self.assertIn('"LAWDESK_BACKUP_DIR=$home/backups"', gate, "the rehearsal needs the backup directory the gate sets")
+
+
+class RecoveryPointTest(DeployScriptTestCase):
+    """The recovery point is proven restorable and protected from rotation before anything changes, and the running
+    installation is inspected afterwards."""
+
+    def setUp(self):
+        super().setUp()
+        self.backups = Path(self.tmp.name) / "backups"
+        self.env["LAWDESK_BACKUP_DIR"] = str(self.backups)
+
+    def recoveries(self, phase):
+        return [c for c in self.recovery_log.read_text(encoding="utf-8").splitlines() if f"recovery.py {phase} " in c]
+
+    def test_the_recovery_point_is_protected_before_the_stack_changes_and_verified_after(self):
+        self.run_script(DEPLOY, SHA_A)
+        self.assertEqual("", self.recovery_log.read_text(encoding="utf-8"), "a first installation has nothing to protect")
+        before = len(self.calls())
+
+        result = self.run_script(DEPLOY, SHA_B)
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        protect, verify = self.recoveries("protect"), self.recoveries("verify")
+        self.assertEqual((1, 1), (len(protect), len(verify)))
+        dump = next(self.backups.glob(f"*-{SHA_A}.dump"))
+        for expected in [f"--release {SHA_B}", f"--dump {dump}", "--project lawdesk-staging", f"--backup-dir {self.backups}",
+                         f"--report-dir {self.state}/recovery"]:
+            self.assertIn(expected, protect[0])
+        at_protect = int(protect[0].split("docker_calls_before=")[1].split()[0])
+        self.assertTrue(any("pg_dump" in c for c in self.calls()[before:at_protect]))
+        self.assertFalse(any(" up " in c or " run " in c or " exec -T db psql" in c for c in self.calls()[before:at_protect]))
+        at_verify = int(verify[0].split("docker_calls_before=")[1].split()[0])
+        self.assertEqual(len(self.calls()), at_verify, "verification is the last thing, after the smoke test")
+
+    def test_an_unprovable_recovery_point_refuses_the_deployment_with_nothing_changed(self):
+        self.run_script(DEPLOY, SHA_A)
+        before = len(self.calls())
+
+        result = self.run_script(DEPLOY, SHA_B, FAKE_FAIL_PROTECT_TAG=SHA_B)
+
+        self.assertEqual(1, result.returncode)
+        self.assertEqual(SHA_A, self.current())
+        self.assertEqual([], [c for c in self.calls()[before:] if " up " in c or " run " in c])
+        self.assertIn(f"refused {SHA_B}: recovery point not verified; {SHA_A} keeps running", self.history())
+
+    def test_a_verification_finding_is_reported_and_never_rolls_back_over_newer_writes(self):
+        self.run_script(DEPLOY, SHA_A)
+
+        result = self.run_script(DEPLOY, SHA_B, FAKE_FAIL_VERIFY_TAG=SHA_B)
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(SHA_B, self.current())
+        self.assertIn(f"post-deployment verification FAILED for {SHA_B}", self.history())
+        self.assertNotIn("rolled back", self.history())
+
+    def test_a_rollback_is_never_delayed_or_blocked_by_it(self):
+        self.run_script(DEPLOY, SHA_A)
+
+        result = self.run_script(DEPLOY, SHA_B, FAKE_FAIL_UP_TAG=SHA_B, FAKE_FAIL_PROTECT_TAG=SHA_A, FAKE_FAIL_VERIFY_TAG=SHA_A)
+        self.assertEqual(1, result.returncode)
+        self.assertIn(f"rolled back to {SHA_A}", self.history())
+        self.run_script(DEPLOY, SHA_B)
+        calls = len(self.recovery_log.read_text(encoding="utf-8").splitlines())
+
+        self.assertEqual(0, self.run_script(ROLLBACK, FAKE_FAIL_PROTECT_TAG=SHA_A).returncode)
+        self.assertEqual(calls, len(self.recovery_log.read_text(encoding="utf-8").splitlines()))
+
+    def test_the_published_output_carries_no_host_path(self):
+        self.run_script(DEPLOY, SHA_A)
+        secrets = Path(self.tmp.name) / "secrets"
+        secrets.mkdir(mode=0o700)
+
+        result = self.run_script(DEPLOY, SHA_B, LAWDESK_SECRETS_DIR=str(secrets), FAKE_FAIL_MIGRATE_TAG=SHA_B)
+
+        published = result.stdout + result.stderr
+        self.assertIn("backed up database to ", published)
+        for path in [str(self.backups), str(self.state), str(secrets)]:
+            self.assertNotIn(path, published)
 
 
 class RunningReleaseTest(DeployScriptTestCase):
