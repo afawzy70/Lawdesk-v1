@@ -1,6 +1,7 @@
 import { api } from '../../api/http';
 import { LIST_PAGE_SIZE, listAll } from '../../api/pagedList';
 import type { PagedResult } from '../../components/PagedSelect';
+import type { CircuitSummary } from '../courts/circuitsApi';
 import type { Court } from '../courts/courtsApi';
 import type { JudgmentDetailsInput } from '../pleadings/api';
 
@@ -33,6 +34,8 @@ export interface Proceeding {
   version: number;
   createdAt: string;
   updatedAt: string;
+  /** The judicial circuit chosen for this proceeding (LD-060), if any. */
+  circuit?: CircuitSummary | null;
 }
 
 /** The extended judgment of LD-051 (section 9); every field is null until recorded. */
@@ -113,6 +116,7 @@ export interface ProceedingInput {
   courtCaseYear: number | null;
   filingDate: string | null;
   parentProceedingId: string | null;
+  circuitId?: string | null;
 }
 
 export function createProceeding(caseId: string, input: ProceedingInput): Promise<Proceeding> {

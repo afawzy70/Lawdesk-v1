@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { ApiError } from '../../api/http';
 import type { MessageKey } from '../../i18n/catalog';
 import { useI18n } from '../../i18n/I18nContext';
+import { circuitLabel } from '../courts/circuitsApi';
 import { formatDate, numberOf } from './dates';
 import { DecisionForm, JudgmentForm, ProceedingForm } from './ProceedingForms';
 import {
@@ -156,6 +157,13 @@ export function CaseProceedings({ caseId, automatedNo = null }: Props) {
                 <article className="judicial-stage" aria-label={title(p)}>
                   <h3>{title(p)}</h3>
                   <p>{locale === 'ar' ? p.courtNameAr : p.courtNameEn}</p>
+                  {p.circuit === undefined || p.circuit === null ? null : (
+                    <p className="judicial-circuit">
+                      {t('circuits.recorded')}: {circuitLabel(p.circuit)}
+                      {p.circuit.sittingDays === null ? '' : ` · ${p.circuit.sittingDays}`}
+                      {p.circuit.venueHall === null ? '' : ` · ${p.circuit.venueHall}`}
+                    </p>
+                  )}
                   <p>{t('proceedings.filedOn', { date: formatDate(p.filingDate, locale) })}</p>
                   {parent === undefined ? null : <p>{t('proceedings.attacks', { number: numberOf(parent) })}</p>}
 

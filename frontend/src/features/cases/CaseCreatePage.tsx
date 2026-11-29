@@ -6,6 +6,7 @@ import type { MessageKey } from '../../i18n/catalog';
 import { useI18n } from '../../i18n/I18nContext';
 import { withLang } from '../../i18n/locale';
 import { usePageTitle } from '../../i18n/usePageTitle';
+import { CircuitPicker } from '../courts/CircuitPicker';
 import { listCourtsPage } from '../proceedings/proceedingsApi';
 import type { Court } from '../courts/courtsApi';
 import { CASE_TYPES, checkDuplicates, claimedAmountValid, type DuplicateResult, EMPTY_DETAILS, registerCase, type IntakeInput, type Side } from './api';
@@ -275,7 +276,9 @@ export function CaseCreatePage() {
               <PagedSelect<Court>
                 selectProps={props}
                 value={values.courtId}
-                onChange={set('courtId')}
+                onChange={(id) => {
+                  setValues((current) => ({ ...current, courtId: id, circuitId: '' }));
+                }}
                 load={(page, query, signal) => listCourtsPage('FIRST_INSTANCE', page, query, signal)}
                 optionLabel={(court) => (locale === 'ar' ? court.nameAr : court.nameEn)}
                 serverSearch
@@ -283,6 +286,13 @@ export function CaseCreatePage() {
                 chooseLabel={t('intake.choose')}
               />
             ))}
+            <CircuitPicker
+              courtId={values.courtId}
+              level="FIRST_INSTANCE"
+              value={values.circuitId ?? ''}
+              onChange={set('circuitId')}
+              selectProps={{ id: `${formId}-circuitId` }}
+            />
             {field('courtCaseNumber', 'intake.field.stageNumber', text('courtCaseNumber', { maxLength: 32, autoComplete: 'off' }), 'intake.field.stageNumberHint')}
             {field('courtCaseYear', 'intake.field.stageYear', text('courtCaseYear', { inputMode: 'numeric', maxLength: 4 }))}
             {field('filingDate', 'intake.field.filingDate', (props) => (

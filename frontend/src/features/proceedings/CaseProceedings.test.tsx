@@ -540,3 +540,32 @@ describe('judicial stages in Arabic', () => {
     expect(within(appeal).getByRole('button', { name: 'تسجيل الحكم' })).toBeInTheDocument();
   });
 });
+
+describe('judicial circuit of a proceeding (LD-060)', () => {
+  it('shows the circuit, its sitting days and venue on the stage, and nothing for a proceeding without one', async () => {
+    const withCircuit = proceeding({
+      circuit: {
+        id: 'k1',
+        courtId: 'court-fi',
+        circuitType: 'جزائي',
+        circuitNumber: 1,
+        nameAr: 'الدائرة الجزائية الأولي',
+        locationAr: 'العاصمة',
+        governorate: 'العاصمة',
+        venueHall: 'قصر العدل الجديد - قاعة 102 - الدور 13',
+        sittingDays: 'الأحد 9:30 ص + الاثنين 9:30 ص',
+        benchFormation: 'هيئة',
+        memberCount: 3,
+        active: true,
+      },
+    });
+    serve({ proceedings: [withCircuit, proceeding({ id: 'p9', courtCaseNumber: '900' })] });
+    renderStages();
+    const stage = await screen.findByRole('article', { name: 'First instance 100/2023' });
+    expect(within(stage).getByText(/Circuit: جزائي 1 — الدائرة الجزائية الأولي \(العاصمة\)/)).toHaveTextContent(
+      'الأحد 9:30 ص + الاثنين 9:30 ص · قصر العدل الجديد - قاعة 102 - الدور 13',
+    );
+    const other = await screen.findByRole('article', { name: 'First instance 900/2023' });
+    expect(within(other).queryByText(/Circuit:/)).not.toBeInTheDocument();
+  });
+});
