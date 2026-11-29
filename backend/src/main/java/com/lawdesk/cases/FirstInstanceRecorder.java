@@ -14,5 +14,6 @@ public interface FirstInstanceRecorder {
      *
      * @throws com.lawdesk.api.BusinessRuleException when a ladder rule refuses it (inactive court, wrong level, …)
      */
-    void record(UUID caseId, UUID courtId, String courtCaseNumber, int courtCaseYear, LocalDate filingDate);
+    void record(UUID caseId, UUID courtId, String courtCaseNumber, int courtCaseYear, LocalDate filingDate,
+            UUID circuitId);
 }

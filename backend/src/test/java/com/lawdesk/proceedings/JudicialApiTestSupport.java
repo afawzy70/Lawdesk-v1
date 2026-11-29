@@ -59,6 +59,8 @@ abstract class JudicialApiTestSupport extends PostgresTestSupport {
         jdbc.update("delete from special_decision");
         com.lawdesk.platform.PleadingsTestData.deleteAll(jdbc);
         jdbc.update("delete from judgment");
+        jdbc.update("delete from proceeding_circuit");
+        jdbc.update("delete from court_circuit");
         // Children before parents: cassations attack appeals, appeals attack first-instance proceedings.
         jdbc.update("delete from proceeding where stage = 'CASSATION'");
         jdbc.update("delete from proceeding where stage = 'APPEAL'");
