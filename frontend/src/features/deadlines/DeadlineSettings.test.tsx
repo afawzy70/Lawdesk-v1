@@ -26,6 +26,8 @@ function backend(
     if (r.method === 'GET' && r.path === '/api/v1/deadline-settings/reminders') {
       return state.reminders instanceof Response ? state.reminders : jsonResponse(state.reminders ?? { configured: false, leadDays: null });
     }
+    // LD-063: the appeal-deadline settings panel; its own tests are in AppealSettingsPanel.test.tsx.
+    if (r.method === 'GET' && r.path === '/api/v1/appeal-deadline-settings') return problem(403);
     return write?.(r);
   });
 }
