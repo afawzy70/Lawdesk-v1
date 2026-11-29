@@ -1,0 +1,12 @@
+deadline insert err new row for relation "deadline" violates check constraint "deadline_period_or_due"
+audit.sql => PASS (no exception)
+verify-ownership(edf815f) => [('the application cannot write the migration history', False)]
+('judgment_procedural', 'lawdesk_owner', True, False)
+('judgment_litigant', 'lawdesk_owner', True, False)
+('judgment_party_deadline', 'lawdesk_owner', True, False)
+('judgment_status_history', 'lawdesk_owner', True, False)
+history seq usage [(True,)]
+app: j1 pointer non-null change => DENY LD001 the judgment has a post-judgment record
+app: delete the deadline => OK
+audit.sql => PASS (no exception)
+verify-ownership(edf815f) => [('the application cannot write the migration history', False)]
