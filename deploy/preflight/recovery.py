@@ -34,6 +34,7 @@ import preflight  # noqa: E402
 import workflow  # noqa: E402
 
 INSPECTION = "ownership and privilege inspection"
+INSPECTION_CHECKS = 15  # lines verify-ownership.sql answers with; fewer means it did not all run
 SCHEMA_VERSION = "select max(version::int) from lawdesk.flyway_schema_history where success"
 TABLES = "select tablename from pg_tables where schemaname = 'lawdesk' order by 1"
 
@@ -90,7 +91,7 @@ def judge_inspection(report, lines):
     """One published verdict for the whole inspection: which check failed is role detail and stays on the host."""
     results = [line.rsplit("|", 1) for line in lines.splitlines() if "|" in line]
     report.facts["inspection"] = results
-    report.check(INSPECTION, bool(results) and all(passed == "t" for _, passed in results))
+    report.check(INSPECTION, len(results) == INSPECTION_CHECKS and all(passed == "t" for _, passed in results))
 
 
 def public_evidence(report, phase, release):
@@ -100,6 +101,8 @@ def public_evidence(report, phase, release):
              "recovery phase=%s release=%s result=%s passed=%d failed=%d" % (phase, release, "PASS" if passed and not failed else "FAIL",
                                                                            passed, failed)]
     lines += ["protected=%s sha256=%s reason=%s" % kept for kept in report.facts.get("protected", [])]
+    # Not a failure (a new host has no such file), but never silent: a pinned backup that cannot be protected is published.
+    lines += ["pinned-not-on-this-host=%s" % name for name in report.facts.get("pins_not_on_this_host", [])]
     lines += ["%s %s" % ("PASS" if c["ok"] else "FAIL", c["check"]) for c in report.checks]
     lines.append("-----END LAWDESK EVIDENCE-----")
     return "\n".join(lines) + "\n"

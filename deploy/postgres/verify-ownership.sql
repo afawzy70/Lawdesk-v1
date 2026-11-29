@@ -18,14 +18,18 @@ SELECT check_name, passed FROM (
     SELECT FROM pg_shdepend d JOIN pg_roles o ON o.oid = d.refobjid WHERE d.deptype = 'o' AND o.rolname IN (SELECT r FROM runtime))
   UNION ALL SELECT 4, 'the five roles exist', (SELECT count(*) = 5 FROM pg_roles WHERE rolname IN (SELECT r FROM lawdesk))
   UNION ALL SELECT 5, 'no application role has a power attribute', NOT EXISTS (
-    SELECT FROM pg_roles WHERE rolname IN (SELECT r FROM lawdesk)
+    SELECT FROM pg_roles p WHERE (p.rolname IN (SELECT r FROM lawdesk) OR EXISTS (
+        SELECT FROM pg_auth_members a JOIN pg_roles g ON g.oid = a.roleid WHERE a.member = p.oid AND g.rolname = 'lawdesk_operator'
+          AND p.rolname ~ '^op_'))
       AND (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls))
   UNION ALL SELECT 6, 'only the owner and the application can log in', NOT EXISTS (
     SELECT FROM pg_roles WHERE rolname IN ('lawdesk_dml', 'lawdesk_legal', 'lawdesk_operator') AND rolcanlogin)
   UNION ALL SELECT 7, 'memberships are only the designed ones', NOT EXISTS (
     SELECT FROM pg_auth_members a JOIN pg_roles m ON m.oid = a.member JOIN pg_roles g ON g.oid = a.roleid
     WHERE (m.rolname IN (SELECT r FROM lawdesk) AND NOT (m.rolname IN ('lawdesk_app', 'lawdesk_legal') AND g.rolname = 'lawdesk_dml'))
-       OR (g.rolname IN ('lawdesk_owner', 'lawdesk_operator') AND NOT m.rolsuper))
+       -- a person's operator login (operator-login.sql) is designed: op_<name> in lawdesk_operator, and nothing else there
+       OR (g.rolname = 'lawdesk_owner' AND NOT m.rolsuper)
+       OR (g.rolname = 'lawdesk_operator' AND NOT m.rolsuper AND m.rolname !~ '^op_[a-z][a-z0-9_]{1,30}$'))
   UNION ALL SELECT 8, 'no stored role setting beyond the search path', NOT EXISTS (
     SELECT FROM pg_db_role_setting s LEFT JOIN pg_roles o ON o.oid = s.setrole LEFT JOIN pg_database d ON d.oid = s.setdatabase
       CROSS JOIN LATERAL unnest(s.setconfig) AS c(setting)

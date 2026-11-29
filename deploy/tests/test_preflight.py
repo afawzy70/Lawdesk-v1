@@ -1,5 +1,6 @@
 """The pre-deployment rehearsal (deploy/preflight): what it may publish and what it treats as a data change."""
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -98,10 +99,21 @@ class RecoveryStoreTest(unittest.TestCase):
         for private in ["TRUNCATE", "lawdesk_app", "runtime owns"]:
             self.assertNotIn(private, text)
 
-    def test_an_empty_inspection_is_not_a_pass(self):
+    def test_an_empty_or_partial_inspection_is_not_a_pass(self):
+        for lines in ["", "one|t\n" * 14]:
+            report = self.recovery.workflow.Report(echo_detail=False)
+            self.recovery.judge_inspection(report, lines)
+            self.assertFalse(report.checks[0]["ok"])
         report = self.recovery.workflow.Report(echo_detail=False)
-        self.recovery.judge_inspection(report, "")
-        self.assertFalse(report.checks[0]["ok"])
+        self.recovery.judge_inspection(report, "one|t\n" * 15)
+        self.assertTrue(report.checks[0]["ok"])
+        sql = (DEPLOY_DIR / "postgres" / "verify-ownership.sql").read_text(encoding="utf-8")
+        self.assertEqual(self.recovery.INSPECTION_CHECKS, len(re.findall(r"(?:SELECT \d+ AS n,|UNION ALL SELECT \d+,)", sql)))
+
+    def test_a_pinned_backup_missing_on_the_host_is_published(self):
+        report = self.recovery.workflow.Report(echo_detail=False)
+        report.facts["pins_not_on_this_host"] = ["old.dump"]
+        self.assertIn("pinned-not-on-this-host=old.dump", self.recovery.public_evidence(report, "protect", "a" * 40))
 
     def test_the_pre_split_staging_backup_is_pinned(self):
         pins = self.recovery.preflight.expected_changes(DEPLOY_DIR / "preflight" / "protected-backups.txt")
