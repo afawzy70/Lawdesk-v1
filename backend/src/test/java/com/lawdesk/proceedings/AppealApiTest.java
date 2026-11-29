@@ -32,6 +32,9 @@ class AppealApiTest extends JudicialApiTestSupport {
     void removePostJudgmentRecords() {
         jdbc.execute("truncate judgment_appeal_document, judgment_appeal, judgment_appeal_decision, judgment_status_history,"
                 + " judgment_party_deadline, judgment_litigant, judgment_procedural");
+        // The synthetic documents of this class must not be counted by other tests; deleting one needs the purge switch.
+        jdbc.execute("do $$ begin perform set_config('lawdesk.archive_purge', 'on', true);"
+                + " delete from case_document where sha256 = repeat('a', 64); end $$");
     }
 
     private record Judged(UUID caseId, UUID proceeding, UUID judgment, UUID appealCourt, String suffix) {
