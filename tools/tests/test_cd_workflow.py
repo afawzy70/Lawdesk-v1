@@ -245,19 +245,19 @@ class DeployWorkflowTest(unittest.TestCase):
         self.assertIn("GITHUB_STEP_SUMMARY", CD.read_text(encoding="utf-8"))
 
 
-# The shapes the deployment log really has (documentation addresses stand in for the real ones).
+# The shapes the deployment log really has (address, account and paths are stand-ins, not staging's).
 HOST_OUTPUT = """\
-2026-11-29T04:38:10Z backed up database to /srv/deployments/lawdesk/backups/20261129T043805Z-aaaa.dump
-2026-11-28T21:11:30Z generated the password file /srv/deployments/lawdesk/secrets/db_owner_password.txt
-env file /srv/deployments/lawdesk/staging.env not found: stat /srv/deployments/lawdesk/staging.env: no such file
-/srv/deployments/lawdesk/releases/bbbb/deploy/scripts/deploy.sh: line 42: syntax error
-fatal: could not read from /home/devops/lawdesk/repo.git
-devops@203.0.113.7: Permission denied (publickey).
+2026-11-29T04:38:10Z backed up database to /srv/example/app/backups/20261129T043805Z-aaaa.dump
+2026-11-28T21:11:30Z generated the password file /srv/example/app/secrets/db_owner_password.txt
+env file /srv/example/app/staging.env not found: stat /srv/example/app/staging.env: no such file
+/srv/example/app/releases/bbbb/deploy/scripts/deploy.sh: line 42: syntax error
+fatal: could not read from /home/svcacct/app/repo.git
+svcacct@203.0.113.7: Permission denied (publickey).
 ssh: connect to host 203.0.113.7 port 22: Connection timed out
 kex_exchange_identification: read: Connection reset by 2001:db8:85a3::8a2e:370:7334 port 22
 * subject: CN=lawdesk.203-0-113-7.sslip.io
 curl: (28) Failed to connect to lawdesk.203-0-113-7.sslip.io port 443
-gate: running as devops on vmi1234567
+gate: running as svcacct on vmi1234567
 ::error::$URL/healthz answered 000, expected 200
 PASS privilege audit passes on the copy
 FAIL ownership and privilege inspection
@@ -286,7 +286,7 @@ class PublishedLogTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.step = next(s for s in steps(load(CD)) if s.get("name") == "Configure the gate connection")
         env = {"PATH": "/usr/bin:/bin", "RUNNER_TEMP": self.tmp.name, "SSH_KEY": "k", "KNOWN_HOSTS": "h",
-               "LAWDESK_SSH_TARGET": "devops@203.0.113.7", "LAWDESK_URL": "https://lawdesk.203-0-113-7.sslip.io"}
+               "LAWDESK_SSH_TARGET": "svcacct@203.0.113.7", "LAWDESK_URL": "https://lawdesk.203-0-113-7.sslip.io"}
         self.env = env
         subprocess.run(["bash", "-e", "-c", self.step["run"]], env=env, check=True, capture_output=True, timeout=30)
 
@@ -300,7 +300,7 @@ class PublishedLogTest(unittest.TestCase):
     def test_no_path_account_address_or_host_name_survives(self):
         out = self.redact(HOST_OUTPUT)
 
-        for private in ["/srv/", "/home/", "devops", "203.0.113.7", "203-0-113-7", "sslip.io", "2001:db8", "vmi1234567"]:
+        for private in ["/srv/", "/home/", "svcacct", "203.0.113.7", "203-0-113-7", "sslip.io", "2001:db8", "vmi1234567"]:
             self.assertNotIn(private, out)
 
     def test_no_line_error_or_verdict_is_lost(self):
@@ -316,7 +316,7 @@ class PublishedLogTest(unittest.TestCase):
     def test_a_missing_configuration_still_redacts_by_shape(self):
         out = self.redact(HOST_OUTPUT, LAWDESK_SSH_TARGET="", LAWDESK_URL="")
 
-        for private in ["/srv/", "203.0.113.7", "203-0-113-7", "devops@"]:
+        for private in ["/srv/", "203.0.113.7", "203-0-113-7", "svcacct@"]:
             self.assertNotIn(private, out)
 
     def test_every_request_to_the_host_goes_through_the_filter(self):
