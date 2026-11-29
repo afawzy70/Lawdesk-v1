@@ -17,7 +17,7 @@ public final class OperationsTestData {
     public static void deleteAll(JdbcTemplate jdbc) {
         // LD-061: post-judgment records are never deleted by the application (a trigger refuses it), so tests truncate them
         // before anything removes judgments, proceedings or case parties.
-        jdbc.execute("truncate judgment_status_history, judgment_party_deadline, judgment_litigant, judgment_procedural");
+        jdbc.execute("truncate judgment_appeal_document, judgment_appeal, judgment_appeal_decision, judgment_status_history, judgment_party_deadline, judgment_litigant, judgment_procedural");
         // LD-059 (WP10): the assistant's drafts and sessions hang off users and cases. Its query log is append-only and keeps no foreign keys.
         jdbc.update("delete from assistant_output");
         jdbc.update("delete from assistant_session");

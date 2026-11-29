@@ -77,6 +77,7 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
             Map.entry("documents", "case_document"), Map.entry("evidence", "evidence_item"),
             Map.entry("case-links", "case_link"), Map.entry("deadlines", "deadline"), Map.entry("hearings", "hearing"),
             Map.entry("proceedings", "proceeding"), Map.entry("judgments", "judgment"), Map.entry("litigants", "judgment_litigant"),
+            Map.entry("appeals", "judgment_appeal"),
             Map.entry("legal-documents", "legal_document"), Map.entry("risk-assessments", "risk_assessment"),
             Map.entry("risk-remediations", "risk_remediation"), Map.entry("settlements", "settlement"),
             Map.entry("expert-referrals", "expert_referral"), Map.entry("claims", "claim"), Map.entry("defenses", "defense"),
@@ -95,6 +96,10 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
      * fails the walk.
      */
     private static final Map<String, BiFunction<Map<String, UUID>, Long, String>> BUILT_BODIES = Map.ofEntries(
+            // LD-062: the body must pass validation so the access check is what answers.
+            Map.entry("PostJudgmentController#file /api/v1/judgments/{id}/post-judgment/appeals POST",
+                    (ids, v) -> "{\"litigantId\":\"" + ids.get("judgment_litigant") + "\",\"existingProceedingId\":\""
+                            + ids.get("x_appeal_proceeding") + "\"}"),
             Map.entry("AccessController#confidentiality /api/v1/cases/{caseId}/confidentiality PUT",
                     (ids, v) -> "{\"level\":\"NORMAL\",\"reason\":\"SYNTH-DOC\",\"version\":" + v + "}"),
             Map.entry("AccessController#grant /api/v1/cases/{caseId}/grants POST",
@@ -198,6 +203,17 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
         ids.put("judgment_litigant", insert("""
                 insert into judgment_litigant (judgment_id, case_id, kind, label, created_by)
                 values (?, ?, 'CITRA', 'SYNTH-DOC authority', ?) returning id""", judgment, legalCase, USER));
+        // LD-062: a voided appeal record, so its next-level proceeding can still be linked to the litigant.
+        UUID appealProceeding = insert("""
+                insert into proceeding (case_id, parent_proceeding_id, stage, court_id, court_case_number, court_case_year, filing_date,
+                                        created_by, updated_by)
+                values (?, ?, 'APPEAL', ?, '9', 2026, '2026-02-02', ?, ?) returning id""", legalCase, proceeding, court, USER, USER);
+        ids.put("x_appeal_proceeding", appealProceeding);
+        ids.put("judgment_appeal", insert("""
+                insert into judgment_appeal (judgment_id, case_id, litigant_id, parent_proceeding_id, appeal_type, proceeding_id, filed_on,
+                                             citra_capacity, status, void_reason, created_by, updated_by)
+                values (?, ?, ?, ?, 'APPEAL', ?, '2026-02-02', 'APPELLANT', 'VOID', 'SYNTH-DOC', ?, ?) returning id""", judgment, legalCase,
+                ids.get("judgment_litigant"), proceeding, appealProceeding, USER, USER));
         ids.put("hearing", insert("""
                 insert into hearing (case_id, proceeding_id, hearing_date, purpose, created_by, updated_by)
                 values (?, ?, '2026-12-01', 'FIRST_SESSION', ?, ?) returning id""", legalCase, proceeding, USER, USER));

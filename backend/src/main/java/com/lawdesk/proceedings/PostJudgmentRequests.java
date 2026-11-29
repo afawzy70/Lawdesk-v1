@@ -5,6 +5,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PastOrPresent;
@@ -32,6 +34,42 @@ final class PostJudgmentRequests {
     record Void(@NotBlank @Size(max = 1000) String reason, @NotNull @PositiveOrZero Long version) {
     }
 
+    enum AppealDecision {
+        APPEAL, NOT_APPEAL
+    }
+
+    /** Reason and approver are mandatory for a decision not to appeal (program document section 2). */
+    record Decision(@NotNull AppealDecision decision, @Size(max = 2000) String reason, @Size(max = 200) String approverName,
+            @NotNull @PastOrPresent LocalDate decidedOn) {
+    }
+
+    /**
+     * Either {@code existingProceedingId} (the next-level proceeding already recorded) or the court, number, year and filing date
+     * of a new one.
+     */
+    record Appeal(@NotNull UUID litigantId, UUID existingProceedingId, UUID courtId, @Size(max = 32) String courtCaseNumber,
+            @Min(1900) @Max(2100) Integer courtCaseYear, @PastOrPresent LocalDate filedOn, UUID circuitId,
+            @Size(max = 1000) String note) {
+    }
+
+    record AppealDocument(@NotNull UUID documentId) {
+    }
+
+    record DecisionView(String decision, String reason, String approverName, LocalDate decidedOn, Instant recordedAt, UUID recordedBy) {
+    }
+
+    record DocumentView(UUID documentId, String title) {
+    }
+
+    record AppealView(UUID id, UUID litigantId, String appealType, UUID proceedingId, String courtCaseNumber, int courtCaseYear,
+            String courtNameAr, String courtNameEn, String circuitName, LocalDate filedOn, String citraCapacity,
+            String note, String status, String voidReason, long version, List<DocumentView> documents) {
+    }
+
+    /** A proceeding of the next level that attacks the judged one and has no recorded appeal yet. */
+    record LinkableView(UUID proceedingId, String courtCaseNumber, int courtCaseYear, LocalDate filingDate) {
+    }
+
     record DraftView(UUID id, LocalDate startOn, String startBasis, String note, String legalBasisStatus, long version, Instant updatedAt) {
     }
 
@@ -51,6 +89,6 @@ final class PostJudgmentRequests {
      */
     record View(UUID judgmentId, boolean registered, String blockedBy, String appealType, String proceduralStatus, String citraDecision,
             String judicialStatus, long version, List<LitigantView> litigants, List<CandidateView> candidates,
-            List<HistoryView> history) {
+            List<HistoryView> history, List<DecisionView> decisions, List<AppealView> appeals, List<LinkableView> linkable) {
     }
 }

@@ -21,6 +21,9 @@ const NONE: PostJudgment = {
   litigants: [],
   candidates: [],
   history: [],
+  decisions: [],
+  appeals: [],
+  linkable: [],
 };
 
 const REGISTERED: PostJudgment = {
@@ -44,7 +47,7 @@ function show(permissions: string[]) {
     <MemoryRouter>
       <LocaleProvider>
         <AuthContext.Provider value={auth}>
-          <PostJudgmentPanel judgmentId="j1" judgmentDate="2025-04-20" />
+          <PostJudgmentPanel judgmentId="j1" judgmentDate="2025-04-20" caseId="c1" />
         </AuthContext.Provider>
       </LocaleProvider>
     </MemoryRouter>,
@@ -107,5 +110,72 @@ describe('PostJudgmentPanel', () => {
 
     expect(await screen.findByText(/already recorded as final/)).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('records a decision not to appeal with its reason and approver, and says it is not finality', async () => {
+    const decided: PostJudgment = {
+      ...REGISTERED,
+      citraDecision: 'NOT_APPEAL',
+      decisions: [{ decision: 'NOT_APPEAL', reason: 'no ground', approverName: 'Sample Approver', decidedOn: '2025-04-25' }],
+    };
+    fetchMock.mockResolvedValueOnce(jsonResponse(REGISTERED)).mockResolvedValueOnce(jsonResponse(decided));
+    const user = userEvent.setup();
+    show(['JUDGMENT_VIEW', 'JUDGMENT_MANAGE']);
+
+    await user.click(await screen.findByRole('button', { name: 'Record a decision' }));
+    await user.type(screen.getByLabelText('Reason for not appealing'), 'no ground');
+    await user.type(screen.getByLabelText('Approved by'), 'Sample Approver');
+    await user.type(screen.getByLabelText('Decision date'), '2025-04-25');
+    await user.click(screen.getByRole('button', { name: 'Save decision' }));
+
+    expect(await screen.findByText(/approved by Sample Approver/)).toBeInTheDocument();
+    expect(sent(1)).toEqual({ decision: 'NOT_APPEAL', reason: 'no ground', approverName: 'Sample Approver', decidedOn: '2025-04-25' });
+    expect(screen.getByText('A decision not to appeal does not make the judgment final.')).toBeInTheDocument();
+    // the authority decided not to appeal, and without the right to record proceedings there is nothing to link
+    expect(screen.queryByRole('button', { name: 'Record an appeal' })).not.toBeInTheDocument();
+  });
+
+  it('shows each appeal with the authority’s capacity and links an existing next-level proceeding', async () => {
+    const linkable: PostJudgment = {
+      ...REGISTERED,
+      linkable: [{ proceedingId: 'p9', courtCaseNumber: '55', courtCaseYear: 2025, filingDate: '2025-05-03' }],
+    };
+    const filed: PostJudgment = {
+      ...REGISTERED,
+      proceduralStatus: 'UNDER_APPEAL',
+      judicialStatus: 'APPEAL_FILED',
+      appeals: [
+        {
+          id: 'a1',
+          litigantId: 'l2',
+          appealType: 'APPEAL',
+          proceedingId: 'p9',
+          courtCaseNumber: '55',
+          courtCaseYear: 2025,
+          courtNameAr: 'محكمة',
+          courtNameEn: 'Appeal Court',
+          circuitName: null,
+          filedOn: '2025-05-03',
+          citraCapacity: 'RESPONDENT',
+          note: null,
+          status: 'FILED',
+          voidReason: null,
+          version: 0,
+          documents: [],
+        },
+      ],
+    };
+    fetchMock.mockResolvedValueOnce(jsonResponse(linkable)).mockResolvedValueOnce(jsonResponse(filed));
+    const user = userEvent.setup();
+    show(['JUDGMENT_VIEW', 'JUDGMENT_MANAGE']);
+
+    await user.click(await screen.findByRole('button', { name: 'Record an appeal' }));
+    await user.selectOptions(screen.getByLabelText('Appealing party'), 'l2');
+    await user.click(screen.getByRole('button', { name: 'Save appeal' }));
+
+    expect(await screen.findByText('The authority’s capacity: respondent to the appeal')).toBeInTheDocument();
+    expect(sent(1)).toEqual({ litigantId: 'l2', existingProceedingId: 'p9', note: null });
+    expect(screen.getByText('Appeal filed')).toBeInTheDocument();
+    expect(screen.getAllByText('Under appeal')).not.toHaveLength(0);
   });
 });

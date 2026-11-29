@@ -16,6 +16,13 @@ final class Rules {
     static final String PERIOD_STARTS_BEFORE_JUDGMENT = "PERIOD_STARTS_BEFORE_JUDGMENT";
     static final String START_BASIS_MISMATCH = "START_BASIS_MISMATCH";
     static final String CASE_READ_ONLY = "CASE_READ_ONLY";
+    // LD-062 appeal decisions and filings
+    static final String DECISION_DETAILS_REQUIRED = "DECISION_DETAILS_REQUIRED";
+    static final String DECISION_BEFORE_JUDGMENT = "DECISION_BEFORE_JUDGMENT";
+    static final String APPEAL_ALREADY_FILED = "APPEAL_ALREADY_FILED";
+    static final String NON_APPEAL_RECORDED = "NON_APPEAL_RECORDED";
+    static final String NOT_A_LINKABLE_PROCEEDING = "NOT_A_LINKABLE_PROCEEDING";
+    static final String DOCUMENT_NOT_IN_CASE = "DOCUMENT_NOT_IN_CASE";
     static final String COURT_LEVEL_MISMATCH = "COURT_LEVEL_MISMATCH";
     static final String COURT_INACTIVE = "COURT_INACTIVE";
     static final String FIRST_INSTANCE_HAS_NO_PARENT = "FIRST_INSTANCE_HAS_NO_PARENT";

@@ -343,6 +343,7 @@ class DocumentService {
                     or exists (select 1 from defense where memo_document_id = :id)
                     or exists (select 1 from defense_assertion where memo_document_id = :id)
                     or exists (select 1 from judgment where copy_document_id = :id)
+                    or exists (select 1 from judgment_appeal_document where document_id = :id)
                     or exists (select 1 from info_reply where document_id = :id)
                     or exists (select 1 from case_link where decision_document_id = :id)
                     or exists (select 1 from legal_document where document_id = :id)
