@@ -13,6 +13,9 @@ Source references are paragraph numbers of the program document; the document it
 | Date, outcome, finality and appeal-deadline pointer frozen for a recorded judgment (service and trigger) | §3 ¶43; PJ-09 (part); design I-1 to I-3 | the audited correction and finality writers |
 | Arabic RTL and English panel inside the case's stages | | |
 
+Migration number: `V961`, above the highest deployed version (V960). A lower number would be "missing" rather than "future" to the
+release before it, which then fails to start on the migrated database (found by the rollback rehearsal in CI).
+
 ## Deliberately off
 No due date is computed or stored; no period value exists; nothing becomes final; no next stage is opened; no alert is sent; no
 legal approval, authority or setting is created. `legal_basis_status` is `UNAPPROVED` and the database accepts no other value.

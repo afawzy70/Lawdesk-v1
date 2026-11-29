@@ -388,7 +388,7 @@ jobs:
           digest > "$home/after.txt"
           echo "schema owner: $before -> $(owner)"
           # Every table that existed before is identical; the only new tables are those named below (LD-060's three V960 tables,
-          # owner-authorised, and LD-061's four V901 tables) and each holds zero rows. Any other addition, removal or change fails.
+          # owner-authorised, and LD-061's four V961 tables) and each holds zero rows. Any other addition, removal or change fails.
           { cat "$home/before.txt"
             for t in court_circuit court_circuit_import_run proceeding_circuit judgment_litigant judgment_party_deadline judgment_procedural judgment_status_history; do echo "$t 0:d41d8cd98f00b204e9800998ecf8427e"; done
           } | sort -u > "$home/expected-after.txt"

@@ -50,14 +50,14 @@ class DatabaseOwnershipTransferTest {
         // LD-060 (owner-authorised): V960 adds exactly these three tables, empty; every table that existed before keeps
         // its row count and content digest, and no other table may appear or disappear.
         Map<String, String> expectedNew = new LinkedHashMap<>();
-        // LD-061 (V901) adds the four post-judgment tables, empty as well.
+        // LD-061 (V961) adds the four post-judgment tables, empty as well.
         for (String table : new String[] {"court_circuit", "court_circuit_import_run", "proceeding_circuit", "judgment_litigant",
                 "judgment_party_deadline", "judgment_procedural", "judgment_status_history"}) {
             expectedNew.put(table, "0:d41d8cd98f00b204e9800998ecf8427e");
         }
         Map<String, String> expected = new LinkedHashMap<>(before);
         expected.putAll(expectedNew);
-        assertThat(after).as("every table: row count and content digest; only the V901 and V960 tables are new and empty")
+        assertThat(after).as("every table: row count and content digest; only the V961 and V960 tables are new and empty")
                 .isEqualTo(expected);
         database.audit();
         String catalog = catalog(admin);
