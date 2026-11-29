@@ -45,3 +45,15 @@ existing tables are additive and cheap.
 
 ## Not verified
 CI, browser behaviour (frontend not run), Arabic RTL rendering, the source paragraph references, real UAT data, deployment.
+
+---
+## Re-check of head f93dd95 (fix of PR122-QA-1 and part of QA-5)
+VERIFIED_EXECUTION (isolated PG 18.6 + Maven): V901 as changed applies (in order and in UAT order); `judicial_status` is nullable and the
+runtime role can store only null ('DEADLINE_RUNNING' and 'FINAL' refused, 23514; 0 non-null rows); all 37 attack results identical to
+d487eaf (`outputs/m1s1-v901-attacks-f93dd95.txt`); Maven PostJudgmentApiTest (10, incl. the new archived-case test),
+GuardedTableCatalogTest, DatabaseOwnershipTransferTest, CaseBoundEndpointsAccessTest: 20 run, 0 failed. VERIFIED_SOURCE: the panel
+shows "Not determined" / "غير محدد" (no stored value is read); the old "period open" strings are gone.
+- **PR122-QA-1 CLOSED.** The frontend test and the browser were NOT run by QA (Arabic wording is a source read only).
+- PR122-QA-5: archived-case test added (closed); concurrency and restricted-case-without-manage tests still open.
+- PR122-QA-2, 3, 4, 6 and the carried M1PRE items remain open as the developer stated. Verdict unchanged: accept with conditions for
+  development; no PASS, no approval to merge or deploy.
