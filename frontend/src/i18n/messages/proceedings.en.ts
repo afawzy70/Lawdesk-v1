@@ -78,6 +78,8 @@ export const proceedingsEn = {
   'proceedings.fieldError.invalid': 'This value is not valid.',
   'proceedings.rule.COURT_LEVEL_MISMATCH':
     'The court must be of the same level as the stage (first instance, appeal or cassation).',
+  'proceedings.rule.JUDGMENT_R6_MANAGED':
+    'This judgment has a post-judgment record: its date, outcome, finality and appeal-deadline link cannot be changed here.',
   'proceedings.rule.COURT_INACTIVE': 'This court is deactivated and cannot receive new proceedings.',
   'proceedings.rule.FIRST_INSTANCE_HAS_NO_PARENT': 'A first-instance proceeding does not attack another proceeding.',
   'proceedings.rule.PARENT_PROCEEDING_REQUIRED': 'Choose the proceeding this appeal or cassation attacks.',

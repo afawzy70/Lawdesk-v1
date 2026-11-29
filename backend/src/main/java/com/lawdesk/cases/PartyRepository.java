@@ -154,6 +154,14 @@ class PartyRepository {
                 .param("caseId", caseId).param("partyId", partyId).query(Boolean.class).single();
     }
 
+    /** True when a post-judgment record (LD-061) names the party as a litigant: that history keeps the link. */
+    boolean isJudgmentLitigant(UUID caseId, UUID partyId) {
+        return jdbc.sql("""
+                        select exists (select 1 from judgment_litigant l join case_party cp on cp.id = l.case_party_id
+                                       where cp.case_id = :caseId and cp.party_id = :partyId)""")
+                .param("caseId", caseId).param("partyId", partyId).query(Boolean.class).single();
+    }
+
     Optional<CaseParty> linked(UUID caseId, UUID partyId) {
         return jdbc.sql(CASE_PARTIES + " where cp.case_id = :caseId and cp.party_id = :partyId")
                 .param("caseId", caseId).param("partyId", partyId).query(PartyRepository::caseParty).optional();

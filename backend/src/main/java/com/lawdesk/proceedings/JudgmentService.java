@@ -26,9 +26,11 @@ class JudgmentService {
     private final JudgmentRepository judgments;
     private final CurrentActor currentActor;
     private final JudgmentDetails details;
+    private final PostJudgmentRepository postJudgments;
 
     JudgmentService(JudicialRecords records, JudgmentRepository judgments, CurrentActor currentActor,
-            JudgmentDetails details) {
+            JudgmentDetails details, PostJudgmentRepository postJudgments) {
+        this.postJudgments = postJudgments;
         this.records = records;
         this.judgments = judgments;
         this.currentActor = currentActor;
@@ -82,6 +84,13 @@ class JudgmentService {
                     throw new BusinessRuleException(Rules.JUDGMENT_AFTER_CHALLENGE_FILING,
                             "the judgment would come after the appeal or cassation filed against it on " + filed);
                 });
+        // LD-061: with a post-judgment record, date, outcome and finality stay as registered (the database refuses it too).
+        JudgmentRequests.Create decision = request.decision();
+        if (postJudgments.exists(id) && (!judgment.getJudgmentDate().equals(decision.judgmentDate())
+                || judgment.getOutcome() != decision.outcome()
+                || judgment.isFinal() != Boolean.TRUE.equals(decision.finalJudgment()))) {
+            throw managed(id);
+        }
         decide(judgment, proceeding, request.decision());
         describe(judgment, proceeding, request.decision());
         judgment.touch(actor, JudicialRecords.now());
@@ -94,6 +103,9 @@ class JudgmentService {
         ActorRef actor = currentActor.require();
         Judgment judgment = judgment(id);
         Proceeding proceeding = records.lockedProceeding(judgment.getProceedingId());
+        if (postJudgments.exists(id)) {
+            throw managed(id);
+        }
         details.checkAppealDeadline(body.deadlineId(), judgment);
         judgment.appealDeadline(body.deadlineId());
         judgment.touch(actor, JudicialRecords.now());
@@ -101,6 +113,10 @@ class JudgmentService {
                 ? "The appeal deadline of the judgment of %s was cleared".formatted(judgment.getJudgmentDate())
                 : "A deadline was named as the appeal deadline of the judgment of %s".formatted(judgment.getJudgmentDate()));
         return details.response(store(judgment), proceeding.getCaseId());
+    }
+
+    private static BusinessRuleException managed(UUID id) {
+        return new BusinessRuleException(Rules.JUDGMENT_R6_MANAGED, "judgment " + id + " has a post-judgment record");
     }
 
     /** The extended fields (LD-051) are replaced only when the request carries them. */

@@ -42,6 +42,8 @@ class GuardedTableCatalogTest {
                         "case_document BEFORE search_vec_case_document O",
                         "case_reference_counter BEFORE case_reference_counter_guard O",
                         "judgment BEFORE judgment_appeal_deadline_runs_from_judgment O",
+                        // LD-061: freezes date, outcome, finality and pointer of a judgment with a post-judgment record; it only refuses.
+                        "judgment BEFORE post_judgment_guard O",
                         "judgment BEFORE search_vec_judgment O",
                         "legal_case AFTER search_case_insert O",
                         "legal_case AFTER search_case_update O");
