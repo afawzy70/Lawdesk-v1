@@ -28,7 +28,7 @@ const REGISTERED: PostJudgment = {
   registered: true,
   proceduralStatus: 'PREPARING_APPEAL',
   citraDecision: 'UNDECIDED',
-  judicialStatus: 'DEADLINE_RUNNING',
+  judicialStatus: null,
   litigants: [
     { id: 'l1', kind: 'CITRA', partyId: null, name: 'الهيئة', position: 'UNRESOLVED', addedReason: null, draft: null },
     { id: 'l2', kind: 'OPPOSING', partyId: 'p2', name: 'Sample Opponent', position: 'UNRESOLVED', addedReason: null, draft: null },
@@ -72,6 +72,8 @@ describe('PostJudgmentPanel', () => {
     expect(await screen.findAllByText('Appeal being prepared')).not.toHaveLength(0);
     expect(screen.getByText('Not decided')).toBeInTheDocument();
     expect(screen.getByText(/No period or end date is calculated/)).toBeInTheDocument();
+    expect(screen.getByText('Not determined')).toBeInTheDocument();
+    expect(screen.queryByText(/period open/i)).not.toBeInTheDocument();
   });
 
   it('saves each litigant’s own start date', async () => {

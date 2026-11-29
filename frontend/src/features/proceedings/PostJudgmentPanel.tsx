@@ -121,7 +121,7 @@ export function PostJudgmentPanel({ judgmentId, judgmentDate }: Props) {
             <dt>{t('postj.citraDecision')}</dt>
             <dd>{t('postj.decision.UNDECIDED')}</dd>
             <dt>{t('postj.judicialStatus')}</dt>
-            <dd>{t('postj.judicial.DEADLINE_RUNNING')}</dd>
+            <dd>{t('postj.judicial.notDetermined')}</dd>
           </dl>
           <ul className="post-judgment-litigants">
             {record.litigants.map((litigant) => (

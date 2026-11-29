@@ -15,7 +15,7 @@ export const postJudgmentEn = {
   'postj.status.AWAITING_APPEAL_PERIOD': 'Awaiting expiry of the appeal period',
   'postj.status.PREPARING_APPEAL': 'Appeal being prepared',
   'postj.decision.UNDECIDED': 'Not decided',
-  'postj.judicial.DEADLINE_RUNNING': 'Appeal period open',
+  'postj.judicial.notDetermined': 'Not determined',
   'postj.litigant.CITRA': 'The authority',
   'postj.litigant.OPPOSING': 'Opponent',
   'postj.draft.none': 'No period start recorded.',

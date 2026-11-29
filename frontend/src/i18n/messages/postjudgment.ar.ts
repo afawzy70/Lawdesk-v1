@@ -16,7 +16,7 @@ export const postJudgmentAr: Record<keyof typeof postJudgmentEn, string> = {
   'postj.status.AWAITING_APPEAL_PERIOD': 'في انتظار انقضاء ميعاد الطعن',
   'postj.status.PREPARING_APPEAL': 'جاري إعداد الطعن',
   'postj.decision.UNDECIDED': 'لم يُحسم',
-  'postj.judicial.DEADLINE_RUNNING': 'ميعاد الطعن قائم',
+  'postj.judicial.notDetermined': 'غير محدد',
   'postj.litigant.CITRA': 'الهيئة',
   'postj.litigant.OPPOSING': 'الخصم',
   'postj.draft.none': 'لم يُسجل بدء الميعاد.',

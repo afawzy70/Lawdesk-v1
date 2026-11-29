@@ -93,7 +93,8 @@ class PostJudgmentApiTest extends JudicialApiTestSupport {
             register(judged.judgment()).andExpect(status().isCreated())
                     .andExpect(jsonPath("$.proceduralStatus").value(row[2]))
                     .andExpect(jsonPath("$.citraDecision").value("UNDECIDED"))
-                    .andExpect(jsonPath("$.judicialStatus").value("DEADLINE_RUNNING"))
+                    // nothing can say whether a period is open: no value is stored or shown as a legal position
+                    .andExpect(jsonPath("$.judicialStatus").doesNotExist())
                     .andExpect(jsonPath("$.litigants.length()").value(3))
                     .andExpect(jsonPath("$.litigants[0].kind").value("CITRA"))
                     .andExpect(jsonPath("$.litigants[1].kind").value("OPPOSING"))
@@ -225,6 +226,15 @@ class PostJudgmentApiTest extends JudicialApiTestSupport {
 
         mvc.perform(delete("/api/v1/cases/" + judged.caseId() + "/parties/" + later)
                 .with(as(CLERK, "clerk", Permission.CASE_EDIT, Permission.PARTY_MANAGE)).with(csrf())).andExpect(status().isConflict());
+    }
+
+    @Test
+    void anArchivedCaseTakesNoPostJudgmentWrite() throws Exception {
+        Judged judged = judged("13", "AGAINST", false);
+        jdbc.update("update legal_case set status = 'ARCHIVED' where id = ?", judged.caseId());
+
+        register(judged.judgment()).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.rule").value("CASE_READ_ONLY"));
+        assertThat(rows("judgment_procedural")).isZero();
     }
 
     @Test

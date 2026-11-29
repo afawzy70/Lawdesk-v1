@@ -16,8 +16,9 @@ create table judgment_procedural (
                       check (procedural_status in ('AWAITING_APPEAL_PERIOD', 'PREPARING_APPEAL')),
     citra_decision    varchar(16) not null default 'UNDECIDED' constraint judgment_procedural_decision_known
                       check (citra_decision in ('UNDECIDED')),
-    judicial_status   varchar(24) not null default 'DEADLINE_RUNNING' constraint judgment_procedural_judicial_known
-                      check (judicial_status in ('DEADLINE_RUNNING')),
+    -- Not determined (null): saying a period is open, or filed, or final needs a calculation and approvals that do not exist
+    -- yet, and an old judgment's period may be long over.
+    judicial_status   varchar(24) constraint judgment_procedural_judicial_not_determined check (judicial_status is null),
     version           bigint      not null default 0,
     created_at        timestamptz not null default now(),
     created_by        uuid        not null,

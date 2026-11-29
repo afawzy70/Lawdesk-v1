@@ -27,7 +27,8 @@ export interface PostJudgment {
   appealType: 'APPEAL' | 'CASSATION' | null;
   proceduralStatus: 'AWAITING_APPEAL_PERIOD' | 'PREPARING_APPEAL' | null;
   citraDecision: 'UNDECIDED' | null;
-  judicialStatus: 'DEADLINE_RUNNING' | null;
+  /** Always null so far: no legal position is determined. */
+  judicialStatus: null;
   litigants: Litigant[];
   candidates: { partyId: string; name: string }[];
   history: { fromStatus: string | null; toStatus: 'AWAITING_APPEAL_PERIOD' | 'PREPARING_APPEAL'; changedAt: string }[];
