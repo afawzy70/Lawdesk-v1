@@ -37,8 +37,9 @@ merge into develop ─► CI (6 gates) ─► deploy-staging job ─ssh─► la
                                                                  ├─ git fetch develop (read-only deploy key); refuse if <sha> not on develop
                                                                  ├─ git archive <sha> → releases/<sha>/ ; docker build backend + web on the host
                                                                  └─ releases/<sha>/deploy/scripts/deploy.sh <sha>
-                                                                      lock → pg_dump backup → compose up --wait → smoke
+                                                                      lock → rehearsal → pg_dump backup → restore check → compose up --wait → smoke
                                                                       failure → previous release back up (exit 1)
+                                                                      success → read-only inspection and data check
                       ◄── job: confirm current=<sha>, check https://… with a trusted certificate, roll back if that fails
 ```
 
@@ -52,7 +53,8 @@ merge into develop ─► CI (6 gates) ─► deploy-staging job ─ssh─► la
   (`deploy <sha>`, `rollback`, `status`).
 * Migrations are forward-only (Flyway). A rollback restarts the previous images against the newer schema, which works
   because Flyway ignores future migrations (tested in LD-004). Schema is never downgraded automatically; every
-  deployment over a running release first writes a `pg_dump -Fc` to `backups/` (newest 10 kept) for manual recovery.
+  deployment over a running release first writes a `pg_dump -Fc` to `backups/` (newest 10 kept) for manual recovery;
+  verified recovery points are also kept in `backups/protected/`, which is never rotated (`deploy/README.md`).
 
 **Which backend commit is running.** A signed-in user (QA included) calls `GET /api/v1/release`, which answers
 `{"release": "<commit sha>"}`: the running process's `LAWDESK_RELEASE`, and nothing else. `/actuator/info` stays
@@ -226,7 +228,9 @@ never the current or previous release: `docker image rm lawdesk-local/backend:<o
 ## Database ownership (M1-pre; read `deploy/README.md` "Database ownership" first)
 
 A normal deployment needs no manual step: the pipeline rehearses it on a backup of the real database and refuses it if
-anything fails (`deploy/README.md`). Evidence is in the workflow run summary; details in `state/preflight/` on the host.
+anything fails (`deploy/README.md`). Evidence is in the workflow run summary; details in `state/preflight/` and
+`state/recovery/` on the host. A red run saying the post-deployment verification reported findings means the release is
+serving and a person has to read the host report.
 
 **The first deployment that carries it changes the shared database** (ownership transfer) and recreates the `db`
 container (a new secret is mounted; the volume is kept), so expect a short interruption. Before merging it:
@@ -234,7 +238,7 @@ container (a new secret is mounted; the volume is kept), so expect a short inter
 1. Owner approval (merging into `develop` deploys automatically).
 2. Nothing else by hand: inspection, backup, restore, rehearsal and verification are done by the deployment itself.
 
-After it: `lawdesk-deploy-gate status`, then `audit.sql`. If the new release fails, `deploy.sh` rolls back to the running
+After it nothing is run by hand: the deployment audits and inspects the installation itself. If the new release fails, `deploy.sh` rolls back to the running
 release by itself; the transfer stays in place and the old release works on it.
 
 ## Isolation summary

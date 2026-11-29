@@ -352,13 +352,14 @@ def main():
     passed = sum(c["ok"] for c in report.checks)
     failed = len(report.checks) - passed
     reports = Path(args.report_dir)
-    reports.mkdir(parents=True, exist_ok=True)
+    reports.mkdir(mode=0o700, parents=True, exist_ok=True)
+    reports.chmod(0o700)
     target = reports / ("%s-%s.json" % (datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ"), args.release))
     target.write_text(json.dumps({"passed": passed, "failed": failed, "facts": report.facts, "checks": report.checks}, indent=1,
                                  ensure_ascii=False) + "\n")
-    target.chmod(0o640)
+    target.chmod(0o600)
     print(public_evidence(report, args.release, args.current), end="")
-    print("preflight: report on the host: %s" % target)
+    print("preflight: report on the host: %s" % target.name)
     return 0 if passed and not failed else 1
 
 

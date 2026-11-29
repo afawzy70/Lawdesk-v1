@@ -10,9 +10,10 @@
 #   LAWDESK_RELEASES_DIR  optional; <dir>/<sha>/deploy/compose.yaml is used for that release, so a rollback runs the
 #                         previous release with its own compose file
 #   LAWDESK_ENV_FILE      optional compose --env-file (default deploy/staging.env when present)
-#   LAWDESK_BACKUP_DIR    optional; the database is dumped there before a new release starts (newest 10 kept)
+#   LAWDESK_BACKUP_DIR    optional; the database is dumped there before a new release starts (newest 10 kept; protected/
+#                         inside it is never rotated, see deploy/preflight/recovery.py)
 #   LAWDESK_ROLLBACK      set by rollback.sh: privilege audit findings are logged, not fatal and nothing is rehearsed
-#   LAWDESK_PREFLIGHT     "off" skips the pre-deployment rehearsal (rollback-drill.sh only; the gate never sets it)
+#   LAWDESK_PREFLIGHT     "off" skips the rehearsal and the recovery checks (rollback-drill.sh only; the gate never sets it)
 # Exit codes: 0 deployed, 1 failed (rolled back when possible), 2 usage, 3 another deployment running,
 # 4 failed and the rollback failed too. Every docker call is scoped to the lawdesk-staging project.
 set -euo pipefail
@@ -97,7 +98,7 @@ migrate() {
     (umask 077 && LAWDESK_TAG=$tag timeout --foreground 600 "${compose[@]}" run --rm -T migrate > "$output" 2>&1) || status=$?
     grep -oE '(Successfully (validated|applied)[^"]*|Migrating schema[^"]*|Schema [^"]* is up to date[^"]*)' "$output" || true
     if [[ $status != 0 ]]; then
-        echo "deploy: the migration job failed (exit $status); details on the host in $output" >&2
+        echo "deploy: the migration job failed (exit $status); details on the host in state/${output##*/}" >&2
     fi
     return "$status"
 }
@@ -113,6 +114,13 @@ verify_running() {
         return 1
     fi
     log "verified the running backend: revision $1"
+    image=$(LAWDESK_TAG=$1 "${compose[@]}" images -q web) || return 1
+    revision=$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image") || return 1
+    if [[ $revision != "$1" ]]; then
+        echo "deploy: the running web server runs revision '$revision', not $1" >&2
+        return 1
+    fi
+    log "verified the running web server: revision $1"
 }
 
 # M1-pre: before anything touches a running installation, the release is rehearsed on a fresh backup of its database
@@ -130,6 +138,20 @@ preflight() {
     timeout --foreground --kill-after=120 1200 python3 -I "$deploy_dir/preflight/preflight.py" --release "$release" \
         --current "$current" --project lawdesk-staging --registry "$LAWDESK_REGISTRY" --sql-dir "$compose_dir/postgres" \
         --backup-dir "$backup_dir" --report-dir "$state_dir/preflight"
+}
+
+# The recovery point of this deployment (deploy/preflight/recovery.py): "protect" before anything changes, "verify" once the
+# release is serving. Not during a rollback, and not for a release that predates the verification SQL.
+recovery() {
+    local phase=$1
+    shift
+    if [[ -z $recovery_point || -n ${LAWDESK_ROLLBACK:-} || ${LAWDESK_PREFLIGHT:-on} == off ]]; then
+        return 0
+    fi
+    compose_for "$release"
+    [[ -f $compose_dir/postgres/verify-ownership.sql ]] || return 0
+    timeout --foreground --kill-after=60 900 python3 -I "$deploy_dir/preflight/recovery.py" "$phase" --release "$release" \
+        --project lawdesk-staging --sql-dir "$compose_dir/postgres" --backup-dir "$backup_dir" --report-dir "$state_dir/recovery" "$@"
 }
 
 # Separated ownership (M1-pre): roles and ownership, migrations as the owner, then the privilege audit; only then may the
@@ -187,7 +209,7 @@ ensure_secret() {
         return 0
     fi
     (umask 022 && openssl rand -hex "$bytes" > "$file.partial" && mv -- "$file.partial" "$file")
-    log "generated the password file $file"
+    log "generated the password file $name.txt"
 }
 
 # Dumps the running database before a new release can migrate it. Migrations are forward-only, so this dump is the
@@ -203,12 +225,14 @@ backup_database() {
         return 1
     fi
     mv -- "$partial" "$name"
+    recovery_point=$name
     find "$backup_dir" -maxdepth 1 -name '*.dump' -printf '%T@ %p\n' | sort -rn | tail -n +11 | cut -d ' ' -f 2- |
         while read -r old; do rm -f -- "$old"; done
-    log "backed up database to $name"
+    log "backed up database to ${name##*/}"
 }
 
 current=$(read_state current-release)
+recovery_point=""
 log "deploying $release (current: ${current:-none})"
 ensure_secret admin_bootstrap_password 16
 ensure_secret db_owner_password 32
@@ -231,12 +255,21 @@ if [[ -n $backup_dir && -n $current ]] && ! backup_database "$current"; then
     exit 1
 fi
 
+if ! recovery protect --dump "$recovery_point"; then
+    log "refused $release: recovery point not verified; $current keeps running"
+    exit 1
+fi
+
 if start_release "$release" "${LAWDESK_ROLLBACK:+rollback}"; then
     if [[ $release != "$current" ]]; then
         [[ -n $current ]] && echo "$current" > "$state_dir/previous-release"
         echo "$release" > "$state_dir/current-release"
     fi
     log "deployed $release"
+    # A finding fails the pipeline but never rolls back on its own: users may already have written to the new release.
+    if ! recovery verify; then
+        log "post-deployment verification FAILED for $release; the release keeps running, investigate"
+    fi
     exit 0
 fi
 
