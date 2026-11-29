@@ -118,4 +118,13 @@ export const complaintsAr: Record<keyof typeof complaintsEn, string> = {
   'complaint.rule.COMPLAINT_NOT_A_LEGAL_MEMBER': 'اختر عضوًا نشطًا بالإدارة القانونية.',
   'complaint.rule.COMPLAINT_DECISION_COPY_REQUIRED': 'أرفق نسخة القرار أولًا.',
   'complaint.rule.COMPLAINT_DECISION_DETAILS_REQUIRED': 'عدم التظلم يلزمه السبب وصاحب الموافقة.',
+  'wp3.notification.COMPLAINT_SESSION_UPCOMING': 'الشكوى {complaintNumber}: جلسة تحقيق محددة في {date}.',
+  'wp3.notification.COMPLAINT_REQUEST_UNANSWERED': 'الشكوى {complaintNumber}: لم يُسجل رد على طلب النيابة المؤرخ {date}.',
+  'wp3.notification.COMPLAINT_INACTIVE': 'الشكوى {complaintNumber}: لم يُسجل أي إجراء منذ {date}.',
+  'complaint.alerts.title': 'تنبيهات الشكاوى',
+  'complaint.alerts.hint': 'تُرسل التنبيهات إلى الباحث المسؤول. ترك المدة فارغة يوقف ذلك التنبيه. تنبيهات التظلم غير متاحة حتى تُعتمد مدته قانونيًا.',
+  'complaint.alerts.session': 'عدد الأيام قبل جلسة التحقيق',
+  'complaint.alerts.unanswered': 'عدد الأيام دون رد على طلب النيابة',
+  'complaint.alerts.inactivity': 'عدد الأيام دون أي إجراء مسجل',
+  'complaint.alerts.saved': 'تم الحفظ.',
 };

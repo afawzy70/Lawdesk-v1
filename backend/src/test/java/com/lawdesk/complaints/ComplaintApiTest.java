@@ -61,7 +61,8 @@ class ComplaintApiTest extends PostgresTestSupport {
 
     @AfterEach
     void clean() {
-        jdbc.execute("truncate complaint_referral_draft, complaint_grievance_decision, complaint_archive_decision, complaint_document,"
+        jdbc.update("delete from notification where type like 'COMPLAINT%'");
+        jdbc.execute("truncate complaint_alert_setting, complaint_referral_draft, complaint_grievance_decision, complaint_archive_decision, complaint_document,"
                 + " complaint_request, complaint_session, complaint_status_history, complaint_access, complaint_respondent, complaint");
         for (UUID id : new UUID[] {RESEARCHER, COLLEAGUE, MANAGER, TECHNICAL}) {
             jdbc.update("delete from user_role where user_id = ?", id);
@@ -222,5 +223,45 @@ class ComplaintApiTest extends PostgresTestSupport {
                 .andExpect(status().isBadRequest());
         assertThat(jdbc.queryForObject("select count(*) from complaint", Integer.class)).isOne();
         assertThat(jdbc.queryForObject("select count(*) from complaint_document", Integer.class)).isZero();
+    }
+
+    @Test
+    void eachAlertIsOffUntilItsPeriodIsSetAndIsRaisedOnceToTheResearcher() throws Exception {
+        String id = create();
+        send(RESEARCHER, "/" + id + "/requests", "{\"kind\":\"WITNESSES\",\"description\":\"x\",\"requestedOn\":\"2025-03-21\"}")
+                .andExpect(status().isOk());
+        String next = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kuwait")).plusDays(2).toString();
+        send(RESEARCHER, "/" + id + "/sessions",
+                "{\"heldOn\":\"2025-03-20\",\"attendees\":\"a\",\"proceedings\":\"p\",\"nextOn\":\"%s\"}".formatted(next))
+                .andExpect(status().isOk());
+        String run = "/api/v1/complaint-alerts/run";
+        String settings = "/api/v1/complaint-alerts/settings";
+
+        mvc.perform(post(run).with(user(MANAGER)).with(csrf())).andExpect(status().isOk()).andExpect(jsonPath("$.sessions").value(0))
+                .andExpect(jsonPath("$.unanswered").value(0)).andExpect(jsonPath("$.inactive").value(0));
+        mvc.perform(put(settings).with(user(RESEARCHER)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(settings).with(user(TECHNICAL)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sessionDaysBefore\":3,\"unansweredAfterDays\":10,\"inactivityAfterDays\":30}"))
+                .andExpect(status().isOk());
+        mvc.perform(post(run).with(user(MANAGER)).with(csrf())).andExpect(status().isOk()).andExpect(jsonPath("$.sessions").value(1))
+                .andExpect(jsonPath("$.unanswered").value(1))
+                // everything about this complaint was recorded today
+                .andExpect(jsonPath("$.inactive").value(0));
+        mvc.perform(post(run).with(user(MANAGER)).with(csrf())).andExpect(jsonPath("$.sessions").value(0))
+                .andExpect(jsonPath("$.unanswered").value(0));
+        assertThat(jdbc.queryForList("select distinct user_id from notification where type like 'COMPLAINT%'", UUID.class))
+                .containsExactly(RESEARCHER);
+
+        // inactivity: the same complaint, untouched for longer than the period
+        jdbc.execute("alter table complaint_session disable trigger user");
+        for (String table : new String[] {"complaint_session", "complaint_request"}) {
+            jdbc.update("update " + table + " set created_at = now() - interval '60 days'");
+        }
+        jdbc.execute("alter table complaint_session enable trigger user");
+        jdbc.execute("alter table complaint_status_history disable trigger user");
+        jdbc.update("update complaint_status_history set changed_at = now() - interval '60 days'");
+        jdbc.execute("alter table complaint_status_history enable trigger user");
+        mvc.perform(post(run).with(user(MANAGER)).with(csrf())).andExpect(jsonPath("$.inactive").value(1));
     }
 }

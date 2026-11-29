@@ -39,6 +39,7 @@ const COMPLAINT: Complaint = {
 const fetchMock = vi.fn((url: string, init?: RequestInit) => {
   if (url.startsWith('/api/v1/cases/members')) return Promise.resolve(jsonResponse([{ id: 'm1', displayName: 'Test Researcher' }]));
   if (url.startsWith('/api/v1/courts')) return Promise.resolve(jsonResponse({ items: [], page: 0, totalPages: 0 }));
+  if (url.startsWith('/api/v1/complaint-alerts')) return Promise.resolve(jsonResponse({}, 403));
   if (url.startsWith('/api/v1/complaints?')) return Promise.resolve(jsonResponse({}, 403));
   if (init?.method === 'POST') {
     return Promise.resolve(jsonResponse({ ...COMPLAINT, summary: { ...COMPLAINT.summary, status: 'CLOSED' } }));

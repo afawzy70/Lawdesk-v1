@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/http';
 import { LocaleProvider } from '../../i18n/LocaleProvider';
 import { jsonResponse } from '../../test/http';
+import { AlertSettings } from './AlertSettings';
 import type { Complaint } from './api';
 import { ComplaintPage } from './ComplaintPage';
 import { ComplaintsPage } from './ComplaintsPage';
@@ -64,6 +65,9 @@ const fetchMock = vi.fn((url: string, init?: RequestInit) => {
   const method = init?.method ?? 'GET';
   if (url.startsWith('/api/v1/cases/members')) return Promise.resolve(jsonResponse([{ id: 'm1', displayName: 'Test Researcher' }, { id: 'm3', displayName: 'Third Member' }]));
   if (url.startsWith('/api/v1/courts')) return Promise.resolve(jsonResponse({ items: [{ id: 'c1', nameAr: 'محكمة', nameEn: 'Test Court' }], page: 0, totalPages: 1 }));
+  if (url.startsWith('/api/v1/complaint-alerts') && method === 'GET') {
+    return Promise.resolve(jsonResponse({ sessionDaysBefore: 3, unansweredAfterDays: null, inactivityAfterDays: null }));
+  }
   if (url.startsWith('/api/v1/complaints?')) {
     return Promise.resolve(jsonResponse({ items: [current.summary], page: 0, size: 20, totalItems: 25, totalPages: 2 }));
   }
@@ -81,6 +85,7 @@ const show = (path: string, locale: 'en' | 'ar' = 'en') => {
         <Routes>
           <Route path="/complaints" element={<ComplaintsPage />} />
           <Route path="/complaints/:id" element={<ComplaintPage />} />
+          <Route path="/alerts" element={<AlertSettings />} />
         </Routes>
       </LocaleProvider>
     </MemoryRouter>,
@@ -218,6 +223,15 @@ describe('complaint screens', { timeout: 30_000 }, () => {
       'First party complained against': 'X',
     });
     expect(writes[0]?.body).toMatchObject({ prosecutionYear: null, researcherId: 'm1', respondents: [{ name: 'X', kind: 'PERSON', identifier: null }] });
+  });
+
+  it('saves the alert periods, an empty one switching it off', async () => {
+    const user = userEvent.setup();
+    show('/alerts');
+    await user.type(await screen.findByLabelText('Days without a response to a request'), '10');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved.');
+    expect(writes[0]?.body).toEqual({ sessionDaysBefore: 3, unansweredAfterDays: 10, inactivityAfterDays: null });
   });
 
   it('names every kind of refusal', () => {
