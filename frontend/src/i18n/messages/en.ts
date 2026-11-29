@@ -5,6 +5,7 @@ import { casesEn } from './cases.en';
 import { circuitsEn } from './circuits.en';
 import { courtsEn } from './courts.en';
 import { postJudgmentEn } from './postjudgment.en';
+import { complaintsEn } from './complaints.en';
 import { proceedingsEn } from './proceedings.en';
 import { intakeEn } from './intake.en';
 import { selectorEn } from './selector.en';
@@ -77,6 +78,7 @@ export const en = {
   ...courtsEn,
   ...circuitsEn,
   ...postJudgmentEn,
+  ...complaintsEn,
   ...proceedingsEn,
   ...intakeEn,
   ...selectorEn,

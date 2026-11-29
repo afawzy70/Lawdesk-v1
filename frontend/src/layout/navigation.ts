@@ -20,6 +20,7 @@ export const PLANNED_AREAS: readonly NavItem[] = [
   { path: '/courts', label: 'nav.courts', requires: 'COURT_VIEW', status: 'ready' },
   { path: '/hearings', label: 'nav.hearings', requires: 'HEARING_VIEW', status: 'ready' },
   { path: '/judgments', label: 'nav.judgments', requires: 'JUDGMENT_VIEW', status: 'ready' },
+  { path: '/complaints', label: 'nav.complaints', requires: 'CASE_VIEW', status: 'ready' },
   { path: '/library', label: 'nav.library', requires: 'LIBRARY_VIEW', status: 'ready' },
   { path: '/experts', label: 'nav.experts', requires: 'EXPERT_VIEW', status: 'ready' },
   { path: '/documents', label: 'nav.documents', requires: 'DOCUMENT_VIEW', status: 'ready' },
