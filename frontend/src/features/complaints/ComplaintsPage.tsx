@@ -5,6 +5,7 @@ import { withLang } from '../../i18n/locale';
 import { usePageTitle } from '../../i18n/usePageTitle';
 import { formatDate } from '../cases/format';
 import { useLoad } from '../pleadings/useLoad';
+import { AlertSettings } from './AlertSettings';
 import { createComplaint, listComplaints, RESPONDENT_KINDS, STATUSES } from './api';
 import { complaintBody, complaintFields, orNull } from './fields';
 import { RecordForm } from './RecordForm';
@@ -98,6 +99,7 @@ export function ComplaintsPage() {
           </button>
         </p>
       ) : null}
+      <AlertSettings />
     </>
   );
 }

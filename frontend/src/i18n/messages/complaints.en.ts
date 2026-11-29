@@ -116,4 +116,13 @@ export const complaintsEn = {
   'complaint.rule.COMPLAINT_NOT_A_LEGAL_MEMBER': 'Choose an active member of the legal department.',
   'complaint.rule.COMPLAINT_DECISION_COPY_REQUIRED': 'Attach the copy of the decision first.',
   'complaint.rule.COMPLAINT_DECISION_DETAILS_REQUIRED': 'Not filing a grievance needs its reason and who approved it.',
+  'wp3.notification.COMPLAINT_SESSION_UPCOMING': 'Complaint {complaintNumber}: an investigation session is set for {date}.',
+  'wp3.notification.COMPLAINT_REQUEST_UNANSWERED': 'Complaint {complaintNumber}: a prosecution request of {date} has no recorded response.',
+  'wp3.notification.COMPLAINT_INACTIVE': 'Complaint {complaintNumber}: nothing has been recorded since {date}.',
+  'complaint.alerts.title': 'Complaint alerts',
+  'complaint.alerts.hint': 'Alerts go to the responsible researcher. An empty period switches that alert off. Grievance alerts are not available until the period is legally approved.',
+  'complaint.alerts.session': 'Days before an investigation session',
+  'complaint.alerts.unanswered': 'Days without a response to a request',
+  'complaint.alerts.inactivity': 'Days without recorded activity',
+  'complaint.alerts.saved': 'Saved.',
 };

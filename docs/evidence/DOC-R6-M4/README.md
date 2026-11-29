@@ -26,3 +26,10 @@ assistant or case screens. Anyone who can assign roles can still make themselves
 ## Limits
 The new-complaint form takes up to three respondents (more are added on the complaint). Sessions and decisions cannot be
 edited after saving.
+
+## Complaint alerts (LD-065)
+In-app, to the responsible researcher while an active member of the legal department: before an investigation session, a request
+with no response, and an investigation with no recorded activity. Each period is set by the administrator or legal affairs
+manager and is off until set; none is seeded. "Recorded activity" means a session, request, document or status change (design
+D-23, to be confirmed). Not delivered: grievance alerts (no approved period) and alerts to the direct manager (no source of who
+that is, D-14).

@@ -156,7 +156,7 @@ class RequiredGatesTest(unittest.TestCase):
         self.assertIn('"$home/releases/$previous/deploy/scripts/deploy.sh" "$previous"', run)
         # LD-060: every earlier table identical; only the three V960 tables may be new, each empty.
         self.assertIn('cat "$home/before.txt"', run)
-        self.assertIn('for t in appeal_deadline_setting appeal_deadline_setting_version complaint complaint_access complaint_archive_decision complaint_document complaint_grievance_decision complaint_referral_draft complaint_request complaint_respondent complaint_session complaint_status_history court_circuit court_circuit_import_run proceeding_circuit judgment_appeal judgment_appeal_decision judgment_appeal_document judgment_litigant judgment_party_deadline judgment_procedural judgment_status_history; do echo "$t 0:d41d8cd98f00b204e9800998ecf8427e"; done', run)
+        self.assertIn('for t in appeal_deadline_setting appeal_deadline_setting_version complaint complaint_access complaint_alert_setting complaint_archive_decision complaint_document complaint_grievance_decision complaint_referral_draft complaint_request complaint_respondent complaint_session complaint_status_history court_circuit court_circuit_import_run proceeding_circuit judgment_appeal judgment_appeal_decision judgment_appeal_document judgment_litigant judgment_party_deadline judgment_procedural judgment_status_history; do echo "$t 0:d41d8cd98f00b204e9800998ecf8427e"; done', run)
         self.assertIn('sort "$home/after.txt" | diff "$home/expected-after.txt" -', run)
         self.assertIn("deploy/scripts/rollback.sh", run)
         self.assertEqual(2, run.count('"$home/releases/$LAWDESK_TAG/deploy/scripts/deploy.sh" "$LAWDESK_TAG"'))
