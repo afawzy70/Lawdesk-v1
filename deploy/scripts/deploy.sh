@@ -134,10 +134,20 @@ preflight() {
         return 0
     fi
     compose_for "$release"
-    # SIGTERM at the limit lets the rehearsal remove its containers; SIGKILL only if it then hangs.
-    timeout --foreground --kill-after=120 1200 python3 -I "$deploy_dir/preflight/preflight.py" --release "$release" \
+    # About twice the slowest rehearsal measured on staging (906 s on 2026-11-29; 649 s the day before). SIGTERM at the limit lets
+    # the rehearsal remove its containers; SIGKILL only if it then hangs.
+    local preflight_limit=1800 started=$SECONDS status=0 took
+    timeout --foreground --kill-after=120 "$preflight_limit" python3 -I "$deploy_dir/preflight/preflight.py" --release "$release" \
         --current "$current" --project lawdesk-staging --registry "$LAWDESK_REGISTRY" --sql-dir "$compose_dir/postgres" \
-        --backup-dir "$backup_dir" --report-dir "$state_dir/preflight"
+        --backup-dir "$backup_dir" --report-dir "$state_dir/preflight" || status=$?
+    took=$((SECONDS - started))
+    log "preflight took $took s of the $preflight_limit s limit (exit $status)"
+    if [[ $status == 124 || $status == 137 ]]; then
+        log "preflight exceeded its $preflight_limit s limit and was stopped"
+    elif ((took > preflight_limit * 3 / 4)); then
+        log "warning: preflight used more than three quarters of its limit"
+    fi
+    return "$status"
 }
 
 # The recovery point of this deployment (deploy/preflight/recovery.py): "protect" before anything changes, "verify" once the
@@ -150,8 +160,12 @@ recovery() {
     fi
     compose_for "$release"
     [[ -f $compose_dir/postgres/verify-ownership.sql ]] || return 0
+    local started=$SECONDS status=0
     timeout --foreground --kill-after=60 900 python3 -I "$deploy_dir/preflight/recovery.py" "$phase" --release "$release" \
-        --project lawdesk-staging --sql-dir "$compose_dir/postgres" --backup-dir "$backup_dir" --report-dir "$state_dir/recovery" "$@"
+        --project lawdesk-staging --sql-dir "$compose_dir/postgres" --backup-dir "$backup_dir" --report-dir "$state_dir/recovery" "$@" ||
+        status=$?
+    log "recovery $phase took $((SECONDS - started)) s of the 900 s limit (exit $status)"
+    return "$status"
 }
 
 # Separated ownership (M1-pre): roles and ownership, migrations as the owner, then the privilege audit; only then may the

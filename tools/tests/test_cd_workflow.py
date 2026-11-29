@@ -161,7 +161,14 @@ class DeployWorkflowTest(unittest.TestCase):
 
     def test_runs_in_the_staging_environment_with_a_timeout(self):
         self.assertEqual("staging", self.job["environment"]["name"])
-        self.assertLessEqual(self.job["timeout-minutes"], 30)
+        # Bounded, and above the host's own limits for the long phases, so that CI does not stop watching a deployment that
+        # is still within them: preflight (limit + kill grace), then both recovery phases. Observed: about 20 minutes.
+        deploy = (REPO_ROOT / "deploy" / "scripts" / "deploy.sh").read_text(encoding="utf-8")
+        preflight = int(re.search(r"preflight_limit=(\d+)", deploy).group(1))
+        recovery = int(re.search(r"--kill-after=60 (\d+) python3", deploy).group(1))
+        self.assertGreaterEqual(preflight, 1800, "about twice the slowest preflight measured on staging (906 s)")
+        self.assertGreater(self.job["timeout-minutes"] * 60, preflight + 120 + 2 * (recovery + 60) + 600)
+        self.assertLessEqual(self.job["timeout-minutes"], 90)
 
     def test_is_switched_on_by_a_repository_variable(self):
         self.assertIn("vars.LAWDESK_STAGING_DEPLOY == 'enabled'", self.job["if"])
@@ -236,6 +243,100 @@ class DeployWorkflowTest(unittest.TestCase):
 
     def test_deployment_result_is_recorded_in_the_job_summary(self):
         self.assertIn("GITHUB_STEP_SUMMARY", CD.read_text(encoding="utf-8"))
+
+
+# The shapes the deployment log really has (documentation addresses stand in for the real ones).
+HOST_OUTPUT = """\
+2026-11-29T04:38:10Z backed up database to /srv/deployments/lawdesk/backups/20261129T043805Z-aaaa.dump
+2026-11-28T21:11:30Z generated the password file /srv/deployments/lawdesk/secrets/db_owner_password.txt
+env file /srv/deployments/lawdesk/staging.env not found: stat /srv/deployments/lawdesk/staging.env: no such file
+/srv/deployments/lawdesk/releases/bbbb/deploy/scripts/deploy.sh: line 42: syntax error
+fatal: could not read from /home/devops/lawdesk/repo.git
+devops@203.0.113.7: Permission denied (publickey).
+ssh: connect to host 203.0.113.7 port 22: Connection timed out
+kex_exchange_identification: read: Connection reset by 2001:db8:85a3::8a2e:370:7334 port 22
+* subject: CN=lawdesk.203-0-113-7.sslip.io
+curl: (28) Failed to connect to lawdesk.203-0-113-7.sslip.io port 443
+gate: running as devops on vmi1234567
+::error::$URL/healthz answered 000, expected 200
+PASS privilege audit passes on the copy
+FAIL ownership and privilege inspection
+protected=20261128T212223Z-aaaa.dump sha256=24aa38ca44f64c1043e491ade6dc2777d0138b5d8b1576825ac72cc0d2872f42 reason=pinned
+preflight release=edf815f05cd5d7c23b6a5f3ef065fdab15cd67c7 result=PASS passed=29 failed=0
+rehearsal_seconds=902
+2026-11-29T04:40:52Z verified the running backend: revision edf815f05cd5d7c23b6a5f3ef065fdab15cd67c7
+#12 [build 5/6] RUN ./gradlew bootJar  04:21:45.123 Successfully validated 69 migrations (execution time 00:00.542s)
+ok   /api/v1/cases -> 401
+server_version=18.6
+#8 [build 1/6] FROM docker.io/library/eclipse-temurin:21.0.8.9_1-jdk-alpine-3.22
+"""
+UNCHANGED = ["::error::$URL/healthz answered 000, expected 200", "PASS privilege audit passes on the copy",
+             "FAIL ownership and privilege inspection", "rehearsal_seconds=902", "ok   /api/v1/cases -> 401", "server_version=18.6",
+             "sha256=24aa38ca44f64c1043e491ade6dc2777d0138b5d8b1576825ac72cc0d2872f42 reason=pinned",
+             "preflight release=edf815f05cd5d7c23b6a5f3ef065fdab15cd67c7 result=PASS passed=29 failed=0",
+             "verified the running backend: revision edf815f05cd5d7c23b6a5f3ef065fdab15cd67c7",
+             "eclipse-temurin:21.0.8.9_1-jdk-alpine-3.22",
+             "04:21:45.123 Successfully validated 69 migrations (execution time 00:00.542s)"]
+
+
+class PublishedLogTest(unittest.TestCase):
+    """The repository is public: whatever the host says is filtered before it reaches the job log or summary."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.step = next(s for s in steps(load(CD)) if s.get("name") == "Configure the gate connection")
+        env = {"PATH": "/usr/bin:/bin", "RUNNER_TEMP": self.tmp.name, "SSH_KEY": "k", "KNOWN_HOSTS": "h",
+               "LAWDESK_SSH_TARGET": "devops@203.0.113.7", "LAWDESK_URL": "https://lawdesk.203-0-113-7.sslip.io"}
+        self.env = env
+        subprocess.run(["bash", "-e", "-c", self.step["run"]], env=env, check=True, capture_output=True, timeout=30)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def redact(self, text, **env):
+        return subprocess.run([str(Path(self.tmp.name) / "redact")], input=text.encode(), env={**self.env, **env},
+                              capture_output=True, check=True, timeout=30).stdout.decode()
+
+    def test_no_path_account_address_or_host_name_survives(self):
+        out = self.redact(HOST_OUTPUT)
+
+        for private in ["/srv/", "/home/", "devops", "203.0.113.7", "203-0-113-7", "sslip.io", "2001:db8", "vmi1234567"]:
+            self.assertNotIn(private, out)
+
+    def test_no_line_error_or_verdict_is_lost(self):
+        out = self.redact(HOST_OUTPUT)
+
+        self.assertEqual(len(HOST_OUTPUT.splitlines()), len(out.splitlines()))
+        for kept in UNCHANGED:
+            self.assertIn(kept, out)
+        for useful in ["backed up database to <path>/20261129T043805Z-aaaa.dump", "<path>/deploy.sh: line 42: syntax error",
+                       "Permission denied (publickey).", "port 22: Connection timed out", "env file <path>/staging.env not found"]:
+            self.assertIn(useful, out)
+
+    def test_a_missing_configuration_still_redacts_by_shape(self):
+        out = self.redact(HOST_OUTPUT, LAWDESK_SSH_TARGET="", LAWDESK_URL="")
+
+        for private in ["/srv/", "203.0.113.7", "203-0-113-7", "devops@"]:
+            self.assertNotIn(private, out)
+
+    def test_every_request_to_the_host_goes_through_the_filter(self):
+        for script in scripts(load(CD)):
+            for line in script.splitlines():
+                if '"$RUNNER_TEMP/gate" "' in line:
+                    with self.subTest(line=line):
+                        self.assertIn('2>&1 | "$RUNNER_TEMP/redact"', line)
+
+    def test_the_account_and_address_come_from_secrets_which_the_log_masks(self):
+        text = CD.read_text(encoding="utf-8")
+        self.assertNotIn("vars.LAWDESK_STAGING_SSH_TARGET", text)
+        self.assertNotIn("vars.LAWDESK_STAGING_URL", text)
+        self.assertNotIn("vars.LAWDESK_STAGING_URL", CI.read_text(encoding="utf-8"))
+        self.assertEqual({"name": "staging"}, load(CD)["jobs"]["deploy"]["environment"], "an environment URL is published")
+
+    def test_a_failed_filter_fails_the_deploy_step_and_the_gate_status_is_kept(self):
+        step = next(s for s in steps(load(CD)) if s.get("name") == "Deploy the release on the host")
+        self.assertIn("status=${parts[0]}", step["run"])
+        self.assertIn("parts[1]", step["run"])
 
 
 def check_runs(*passed, failed=(), app="github-actions"):
