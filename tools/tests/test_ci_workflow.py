@@ -154,7 +154,10 @@ class RequiredGatesTest(unittest.TestCase):
         run = step["run"]
         self.assertIn("git merge-base origin/develop HEAD", run)
         self.assertIn('"$home/releases/$previous/deploy/scripts/deploy.sh" "$previous"', run)
-        self.assertIn('diff "$home/before.txt" "$home/after.txt"', run)
+        # LD-060: every earlier table identical; only the three V960 tables may be new, each empty.
+        self.assertIn('cat "$home/before.txt"', run)
+        self.assertIn('for t in court_circuit court_circuit_import_run proceeding_circuit; do echo "$t 0:d41d8cd98f00b204e9800998ecf8427e"; done', run)
+        self.assertIn('sort "$home/after.txt" | diff "$home/expected-after.txt" -', run)
         self.assertIn("deploy/scripts/rollback.sh", run)
         self.assertEqual(2, run.count('"$home/releases/$LAWDESK_TAG/deploy/scripts/deploy.sh" "$LAWDESK_TAG"'))
         checkout = next(s for s in job["steps"] if "actions/checkout" in s.get("uses", ""))
