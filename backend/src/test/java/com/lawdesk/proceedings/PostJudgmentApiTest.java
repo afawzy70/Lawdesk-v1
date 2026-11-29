@@ -30,7 +30,7 @@ class PostJudgmentApiTest extends JudicialApiTestSupport {
 
     @AfterEach
     void removePostJudgmentRecords() {
-        jdbc.execute("truncate judgment_status_history, judgment_party_deadline, judgment_litigant, judgment_procedural");
+        jdbc.execute("truncate judgment_appeal_document, judgment_appeal, judgment_appeal_decision, judgment_status_history, judgment_party_deadline, judgment_litigant, judgment_procedural");
     }
 
     private record Judged(UUID caseId, UUID proceeding, UUID judgment) {

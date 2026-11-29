@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n/I18nContext';
 import { en } from '../../i18n/messages/en';
 import { AuthContext } from '../auth/AuthContext';
 import { useLoad } from '../pleadings/useLoad';
+import { AppealsSection } from './AppealsSection';
 import { formatDate } from './dates';
 import {
   addLitigant,
@@ -38,13 +39,16 @@ function errorMessage(error: unknown): MessageKey {
 interface Props {
   judgmentId: string;
   judgmentDate: string;
+  caseId: string;
+  /** Called after an appeal recorded a new next-level proceeding, so the stages can be read again. */
+  onProceedingRecorded?: () => void;
 }
 
 /**
  * "After the judgment" (LD-061): the procedural status, the position of each side and each litigant's own draft of when
  * its appeal period starts. It never shows an end date: none is computed until a legal setting is approved.
  */
-export function PostJudgmentPanel({ judgmentId, judgmentDate }: Props) {
+export function PostJudgmentPanel({ judgmentId, judgmentDate, caseId, onProceedingRecorded }: Props) {
   const { t, locale } = useI18n();
   const headingId = useId();
   const state = useContext(AuthContext)?.state;
@@ -119,9 +123,9 @@ export function PostJudgmentPanel({ judgmentId, judgmentDate }: Props) {
             <dt>{t('postj.proceduralStatus')}</dt>
             <dd>{record.proceduralStatus === null ? '' : t(`postj.status.${record.proceduralStatus}`)}</dd>
             <dt>{t('postj.citraDecision')}</dt>
-            <dd>{t('postj.decision.UNDECIDED')}</dd>
+            <dd>{t(`postj.decision.${record.citraDecision ?? 'UNDECIDED'}`)}</dd>
             <dt>{t('postj.judicialStatus')}</dt>
-            <dd>{t('postj.judicial.notDetermined')}</dd>
+            <dd>{t(record.judicialStatus === 'APPEAL_FILED' ? 'postj.judicial.APPEAL_FILED' : 'postj.judicial.notDetermined')}</dd>
           </dl>
           <ul className="post-judgment-litigants">
             {record.litigants.map((litigant) => (
@@ -140,6 +144,18 @@ export function PostJudgmentPanel({ judgmentId, judgmentDate }: Props) {
           {mayEdit && record.candidates.length > 0 ? (
             <LateLitigant candidates={record.candidates} busy={busy} onAdd={(party, reason) => run(() => addLitigant(judgmentId, party, reason))} />
           ) : null}
+          {record.appealType === null ? null : (
+            <AppealsSection
+              record={record}
+              appealType={record.appealType}
+              judgmentDate={judgmentDate}
+              caseId={caseId}
+              mayEdit={mayEdit}
+              busy={busy}
+              run={run}
+              onProceedingRecorded={onProceedingRecorded}
+            />
+          )}
           <h5>{t('postj.history')}</h5>
           <ul>
             {record.history.map((h) => (

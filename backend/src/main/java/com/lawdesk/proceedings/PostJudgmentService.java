@@ -11,6 +11,7 @@ import com.lawdesk.api.ConflictException;
 import com.lawdesk.api.NotFoundException;
 import com.lawdesk.cases.CaseLookup;
 import com.lawdesk.security.CurrentActor;
+import com.lawdesk.security.Permission;
 
 /**
  * The post-judgment record (LD-061, R6 M1 first slice). It captures facts and drafts only: no end of a period, no duration, no
@@ -29,11 +30,13 @@ class PostJudgmentService {
     private final JudicialRecords records;
     private final JudgmentRepository judgments;
     private final PostJudgmentRepository store;
+    private final AppealRepository appeals;
     private final CaseLookup cases;
     private final CurrentActor currentActor;
 
-    PostJudgmentService(JudicialRecords records, JudgmentRepository judgments, PostJudgmentRepository store, CaseLookup cases,
-            CurrentActor currentActor) {
+    PostJudgmentService(JudicialRecords records, JudgmentRepository judgments, PostJudgmentRepository store, AppealRepository appeals,
+            CaseLookup cases, CurrentActor currentActor) {
+        this.appeals = appeals;
         this.records = records;
         this.judgments = judgments;
         this.store = store;
@@ -41,7 +44,7 @@ class PostJudgmentService {
         this.currentActor = currentActor;
     }
 
-    private record Context(Judgment judgment, Proceeding proceeding) {
+    record Context(Judgment judgment, Proceeding proceeding) {
 
         UUID caseId() {
             return proceeding.getCaseId();
@@ -139,14 +142,16 @@ class PostJudgmentService {
         return view(context);
     }
 
-    private PostJudgmentRequests.View view(Context context) {
+    PostJudgmentRequests.View view(Context context) {
         UUID id = context.judgment().getId();
         String appealType = appealType(context.proceeding().getStage());
         return store.find(id)
                 .map(r -> new PostJudgmentRequests.View(id, true, null, appealType, r.proceduralStatus(), r.citraDecision(),
-                        r.judicialStatus(), r.version(), store.litigants(id), store.candidates(id, context.caseId()), store.history(id)))
+                        r.judicialStatus(), r.version(), store.litigants(id), store.candidates(id, context.caseId()), store.history(id),
+                        appeals.decisions(id), appeals.appeals(id, currentActor.has(Permission.DOCUMENT_VIEW)),
+                        appealType == null ? List.of() : appeals.linkable(context.proceeding().getId(), appealType)))
                 .orElseGet(() -> new PostJudgmentRequests.View(id, false, blockedBy(context), appealType, null, null, null, 0, List.of(),
-                        List.of(), List.of()));
+                        List.of(), List.of(), List.of(), List.of(), List.of()));
     }
 
     /** Why this judgment cannot be registered, or null. */
@@ -163,7 +168,7 @@ class PostJudgmentService {
         return context.judgment().isFinal() ? Rules.JUDGMENT_ALREADY_FINAL : null;
     }
 
-    private static String appealType(Stage stage) {
+    static String appealType(Stage stage) {
         return switch (stage) {
             case FIRST_INSTANCE -> "APPEAL";
             case APPEAL -> "CASSATION";
@@ -171,7 +176,7 @@ class PostJudgmentService {
         };
     }
 
-    private Context registered(UUID judgmentId) {
+    Context registered(UUID judgmentId) {
         Context context = locked(judgmentId);
         if (!store.exists(judgmentId)) {
             throw new NotFoundException("post-judgment record");
@@ -195,7 +200,7 @@ class PostJudgmentService {
         return judgments.findById(id).orElseThrow(() -> new NotFoundException("judgment"));
     }
 
-    private static String fit(String summary) {
+    static String fit(String summary) {
         return summary.length() <= 500 ? summary : summary.substring(0, 499) + "…";
     }
 }

@@ -52,7 +52,8 @@ class DatabaseOwnershipTransferTest {
         Map<String, String> expectedNew = new LinkedHashMap<>();
         // LD-061 (V961) adds the four post-judgment tables, empty as well.
         for (String table : new String[] {"court_circuit", "court_circuit_import_run", "proceeding_circuit", "judgment_litigant",
-                "judgment_party_deadline", "judgment_procedural", "judgment_status_history"}) {
+                "judgment_party_deadline", "judgment_procedural", "judgment_status_history", "judgment_appeal", "judgment_appeal_decision",
+                "judgment_appeal_document"}) {
             expectedNew.put(table, "0:d41d8cd98f00b204e9800998ecf8427e");
         }
         Map<String, String> expected = new LinkedHashMap<>(before);

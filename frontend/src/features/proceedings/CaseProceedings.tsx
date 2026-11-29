@@ -193,7 +193,12 @@ export function CaseProceedings({ caseId, automatedNo = null }: Props) {
                       </p>
                       {judgment.summary === null ? null : <p>{judgment.summary}</p>}
                       <JudgmentDetailsView details={judgment.details} />
-                      <PostJudgmentPanel judgmentId={judgment.id} judgmentDate={judgment.judgmentDate} />
+                      <PostJudgmentPanel
+                        judgmentId={judgment.id}
+                        judgmentDate={judgment.judgmentDate}
+                        caseId={caseId}
+                        onProceedingRecorded={onSaved}
+                      />
                       <JudgmentDeadlines judgmentId={judgment.id} />
                       <JudgmentEnforcement judgmentId={judgment.id} caseId={caseId} editable />
                       <button
