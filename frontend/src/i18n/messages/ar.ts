@@ -6,6 +6,7 @@ import { casesAr } from './cases.ar';
 import { circuitsAr } from './circuits.ar';
 import { courtsAr } from './courts.ar';
 import { postJudgmentAr } from './postjudgment.ar';
+import { complaintsAr } from './complaints.ar';
 import { proceedingsAr } from './proceedings.ar';
 import { intakeAr } from './intake.ar';
 import { selectorAr } from './selector.ar';
@@ -74,6 +75,7 @@ export const ar: Messages = {
   ...courtsAr,
   ...circuitsAr,
   ...postJudgmentAr,
+  ...complaintsAr,
   ...proceedingsAr,
   ...intakeAr,
   ...selectorAr,

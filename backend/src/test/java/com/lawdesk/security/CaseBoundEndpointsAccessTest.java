@@ -64,6 +64,7 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
             Map.entry("org-units", "organisation tree"), Map.entry("access-scopes", "administration of scopes"),
             Map.entry("deadline-rules", "settings"), Map.entry("official-holidays", "settings"),
             Map.entry("appeal-deadline-settings", "settings"),
+            Map.entry("complaints", "a prosecution complaint has its own visibility rule; see ComplaintApiTest"),
             Map.entry("templates", "legal templates"), Map.entry("template-versions", "legal templates"),
             Map.entry("defense-templates", "wording library"), Map.entry("experts", "register of experts"),
             Map.entry("notifications", "the signed-in user's own notifications"),

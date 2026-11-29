@@ -19,6 +19,7 @@ import { CASES_PATH, CASE_ROUTE, EDIT_CASE_ROUTE, NEW_CASE_PATH } from './featur
 import { calendarRoutes } from './features/calendar/routes';
 import { CourtsPage } from './features/courts/CourtsPage';
 import { deadlineRoutes } from './features/deadlines/routes';
+import { complaintRoutes } from './features/complaints/routes';
 import { archiveRoutes } from './features/archive/routes';
 import { libraryRoutes } from './features/library/routes';
 import { NotificationsPage } from './features/followup/NotificationsPage';
@@ -72,6 +73,7 @@ export function AppRoutes({ locale }: LocaleProps) {
               {operationsRoutes()}
               {libraryRoutes()}
               {deadlineRoutes()}
+              {complaintRoutes()}
               {archiveRoutes()}
               {reportsRoutes()}
               {wp9Routes()}
