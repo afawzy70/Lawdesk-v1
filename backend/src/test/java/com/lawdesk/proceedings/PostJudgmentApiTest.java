@@ -81,6 +81,11 @@ class PostJudgmentApiTest extends JudicialApiTestSupport {
                 String.class, caseId);
     }
 
+    @AfterEach
+    void removeFormerParties() {
+        jdbc.execute("truncate case_party_departed"); // LD-066: other classes delete the cases afterwards
+    }
+
     @Test
     void theStatusFollowsTheOutcomeAndEveryOpponentIsALitigantOfItsOwn() throws Exception {
         String[][] cases = {{"1", "IN_FAVOUR", "AWAITING_APPEAL_PERIOD"}, {"2", "AGAINST", "PREPARING_APPEAL"},

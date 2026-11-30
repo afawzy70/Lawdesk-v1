@@ -5,17 +5,20 @@ import {
   addCaseParty,
   createParty,
   getCaseParties,
+  getFormerParties,
   PARTY_KINDS,
   PARTY_ROLES,
   SIDES,
   removeCaseParty,
   searchParties,
   type CaseParty,
+  type FormerParty,
   type Party,
   type PartyKind,
   type PartyRole,
   type Side,
 } from './api';
+import { formatDate } from './format';
 import { PartyCases } from './PartyCases';
 import { isStatus, problemMessage } from './problems';
 
@@ -247,6 +250,51 @@ function FindPartyForm({ caseId, position, onChanged }: { caseId: string; positi
   );
 }
 
+/** LD-066: parties that left the case stay on record; nothing is shown when there are none. */
+function FormerParties({ caseId, generation }: { caseId: string; generation: number }) {
+  const { locale, t } = useI18n();
+  const id = useId();
+  const [former, setFormer] = useState<FormerParty[]>([]);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getFormerParties(caseId, controller.signal).then(
+      (found) => {
+        if (controller.signal.aborted) return;
+        setFormer(Array.isArray(found) ? found : []);
+        setFailed(false);
+      },
+      () => {
+        if (!controller.signal.aborted) setFailed(true);
+      },
+    );
+    return () => {
+      controller.abort();
+    };
+  }, [caseId, generation]);
+
+  if (failed) return <p className="case-field-hint">{t('cases.parties.formerFailed')}</p>;
+  if (former.length === 0) return null;
+  return (
+    <section aria-labelledby={id}>
+      <h3 id={id}>{t('cases.parties.former')}</h3>
+      <ul>
+        {former.map((party) => (
+          <li key={`${party.partyId}-${party.leftAt}`}>
+            <strong>{party.name}</strong> —{' '}
+            {party.side === null ? t(`cases.role.${party.role}`) : t(`intake.position.${party.side}`)} —{' '}
+            {t('cases.parties.formerPeriod', {
+              from: formatDate(party.joinedAt.slice(0, 10), locale),
+              to: formatDate(party.leftAt.slice(0, 10), locale),
+            })}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** LD-016: the parties of a case with their roles; adding and removing them is recorded in the timeline. */
 export function CasePartiesSection({ caseId, authorityPosition, generation, editable, onChanged }: Props) {
   const { t } = useI18n();
@@ -340,6 +388,7 @@ export function CasePartiesSection({ caseId, authorityPosition, generation, edit
           </table>
         </div>
       ) : null}
+      <FormerParties caseId={caseId} generation={generation} />
       {editable ? (
         <div className="case-party-forms">
           <NewPartyForm key={key} caseId={caseId} position={authorityPosition} onChanged={onChanged} />

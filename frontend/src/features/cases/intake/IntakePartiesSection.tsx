@@ -137,7 +137,6 @@ function AddParty({
   const [kind, setKind] = useState<PartyKind>('PERSON');
   const [name, setName] = useState('');
   const [number, setNumber] = useState('');
-  const [phone, setPhone] = useState('');
   const [registered, setRegistered] = useState<Party | null>(null);
   const [registeredId, setRegisteredId] = useState('');
   const [problem, setProblem] = useState<'name' | 'party' | 'already' | null>(null);
@@ -163,14 +162,13 @@ function AddParty({
               name: trimmed,
               nationalId: kind === 'PERSON' ? identifier : null,
               registrationNo: kind === 'ORGANIZATION' ? identifier : null,
-              phone: phone.trim() === '' ? null : phone.trim(),
+              phone: null,
             },
           },
         },
       ]);
       setName('');
       setNumber('');
-      setPhone('');
     } else {
       if (registered === null) {
         setProblem('party');
@@ -280,19 +278,6 @@ function AddParty({
               onKeyDown={onEnter}
               onChange={(event) => {
                 setNumber(event.target.value);
-              }}
-            />
-          </div>
-          <div className="case-field">
-            <label htmlFor={`${id}-phone`}>{t('intake.party.phone')}</label>
-            <input
-              id={`${id}-phone`}
-              type="tel"
-              maxLength={30}
-              value={phone}
-              onKeyDown={onEnter}
-              onChange={(event) => {
-                setPhone(event.target.value);
               }}
             />
           </div>

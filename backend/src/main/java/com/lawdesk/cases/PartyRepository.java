@@ -140,12 +140,35 @@ class PartyRepository {
         return id;
     }
 
-    /** Removes the link and returns what it was, or empty when the party was not on the case. */
-    Optional<CaseParty> unlink(UUID caseId, UUID partyId) {
+    /**
+     * Removes the link and returns what it was, or empty when the party was not on the case. The party's time on the
+     * case is first written to the history of former parties (LD-066), in the caller's transaction.
+     */
+    Optional<CaseParty> unlink(UUID caseId, UUID partyId, UUID actor) {
         Optional<CaseParty> linked = linked(caseId, partyId);
-        linked.ifPresent(link -> jdbc.sql("delete from case_party where case_id = :caseId and party_id = :partyId")
-                .param("caseId", caseId).param("partyId", partyId).update());
+        linked.ifPresent(link -> {
+            jdbc.sql("""
+                            insert into case_party_departed (case_id, party_id, party_name, role, side, joined_at, joined_by, left_by)
+                            select cp.case_id, cp.party_id, p.name, cp.role, cp.side, cp.created_at, cp.created_by, :actor
+                            from case_party cp join party p on p.id = cp.party_id
+                            where cp.case_id = :caseId and cp.party_id = :partyId""")
+                    .param("caseId", caseId).param("partyId", partyId).param("actor", actor).update();
+            jdbc.sql("delete from case_party where case_id = :caseId and party_id = :partyId")
+                    .param("caseId", caseId).param("partyId", partyId).update();
+        });
         return linked;
+    }
+
+    /** The parties that left a case, the latest first. */
+    List<FormerParty> formerOfCase(UUID caseId) {
+        return jdbc.sql("""
+                        select party_id, party_name, role, side, joined_at, left_at from case_party_departed
+                        where case_id = :caseId order by left_at desc, party_name""")
+                .param("caseId", caseId)
+                .query((rs, n) -> new FormerParty(rs.getObject("party_id", UUID.class), rs.getString("party_name"),
+                        rs.getString("role"), rs.getString("side"), rs.getTimestamp("joined_at").toInstant(),
+                        rs.getTimestamp("left_at").toInstant()))
+                .list();
     }
 
     /** True when a lawyer or agent was ever recorded for the party on the case (removed ones stay as marked rows). */

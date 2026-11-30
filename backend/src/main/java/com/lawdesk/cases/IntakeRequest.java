@@ -32,7 +32,7 @@ record IntakeRequest(
         @NotNull @Valid FirstInstance firstInstance,
         @NotNull @Pattern(regexp = Side.PATTERN) String authorityPosition,
         /** The parties besides the authority, on either side. */
-        @Size(max = 50) List<@NotNull @Valid IntakeParty> parties,
+        List<@NotNull @Valid IntakeParty> parties,
         @NotNull UUID primaryMemberId,
         UUID alternateMemberId,
         @NotNull @Pattern(regexp = FinancialImpact.PATTERN) String financialImpact,

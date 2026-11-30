@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,12 +25,6 @@ const PARTIES = [
 ];
 const COUNSEL = { id: 'k1', partyId: 'p1', kind: 'LAWYER', name: 'Adv. Khaled', phone: '22001100', email: null, notes: null };
 
-function bodyOf(fetchMock: ReturnType<typeof fakeApi>, method: string, path: string): unknown {
-  const call = fetchMock.mock.calls.filter(([input, init]) => input === path && (init?.method ?? 'GET') === method).at(-1);
-  if (call === undefined) throw new Error(`no ${method} ${path}`);
-  return JSON.parse((call[1] as RequestInit).body as string);
-}
-
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=tok; path=/';
 });
@@ -42,12 +36,9 @@ describe('counsel', () => {
     ...extra,
   });
 
-  it('lists, adds and removes a lawyer or agent', async () => {
+  it('lists and removes a lawyer or agent recorded earlier, and offers no way to add one', async () => {
     const fetchMock = fakeApi({
-      routes: routes({
-        'POST /api/v1/cases/c1/parties/p2/counsel': () => jsonResponse({ ...COUNSEL, id: 'k2', partyId: 'p2' }, 201),
-        'DELETE /api/v1/cases/c1/parties/counsel/k1': () => new Response(null, { status: 204 }),
-      }),
+      routes: routes({ 'DELETE /api/v1/cases/c1/parties/counsel/k1': () => new Response(null, { status: 204 }) }),
     });
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
@@ -56,52 +47,32 @@ describe('counsel', () => {
     const list = await screen.findByRole('list');
     expect(list).toHaveTextContent('Adv. Khaled');
     expect(list).toHaveTextContent('Mona');
-
-    await user.click(screen.getByRole('button', { name: 'Add lawyer or agent' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Choose the party');
-
-    await screen.findByRole('option', { name: 'Nile Trading' });
-    await user.selectOptions(screen.getByLabelText('Party'), 'p2');
-    await user.selectOptions(screen.getByLabelText('Capacity'), 'AGENT');
-    await user.type(screen.getByLabelText('Name'), 'Hind');
-    await user.type(screen.getByLabelText('Phone'), '22334455');
-    await user.type(screen.getByLabelText('Email'), 'h@example.invalid');
-    await user.click(screen.getByRole('button', { name: 'Add lawyer or agent' }));
-    expect(await screen.findByText('Recorded.')).toBeInTheDocument();
-    expect(bodyOf(fetchMock, 'POST', '/api/v1/cases/c1/parties/p2/counsel')).toEqual({
-      kind: 'AGENT', name: 'Hind', phone: '22334455', email: 'h@example.invalid', notes: null,
-    });
+    expect(screen.queryByRole('button', { name: 'Add lawyer or agent' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Remove' }));
     expect(await screen.findByText('Removed.')).toBeInTheDocument();
   });
 
-  it('explains a malformed entry and failures, and is read-only when archived', async () => {
-    vi.stubGlobal(
-      'fetch',
-      fakeApi({
-        routes: routes({
-          'POST /api/v1/cases/c1/parties/p1/counsel': problem(400),
-          'DELETE /api/v1/cases/c1/parties/counsel/k1': problem(500),
-        }),
-      }),
-    );
+  it('explains a failed removal, is read-only when archived and is absent when nothing was recorded', async () => {
+    vi.stubGlobal('fetch', fakeApi({ routes: routes({ 'DELETE /api/v1/cases/c1/parties/counsel/k1': problem(500) }) }));
     const user = userEvent.setup();
     const first = wrap(<CaseCounselSection caseId="c1" editable generation={0} />);
-    await screen.findByRole('option', { name: 'Mona' });
-    await user.selectOptions(screen.getByLabelText('Party'), 'p1');
-    await user.type(screen.getByLabelText('Name'), 'x');
-    await user.click(screen.getByRole('button', { name: 'Add lawyer or agent' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Choose the party');
-    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded or saved');
     first.unmount();
 
-    vi.stubGlobal('fetch', fakeApi({ routes: routes({ 'GET /api/v1/cases/c1/parties/counsel': () => jsonResponse([]) }) }));
     const second = wrap(<CaseCounselSection caseId="c1" editable={false} generation={0} />);
-    expect(await screen.findByText('No lawyer or agent recorded.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add lawyer or agent' })).not.toBeInTheDocument();
+    await screen.findByRole('list');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
     second.unmount();
+
+    const empty = fakeApi({ routes: routes({ 'GET /api/v1/cases/c1/parties/counsel': () => jsonResponse([]) }) });
+    vi.stubGlobal('fetch', empty);
+    const third = wrap(<CaseCounselSection caseId="c1" editable generation={0} />);
+    await waitFor(() => { expect(empty).toHaveBeenCalled(); });
+    expect(screen.queryByRole('heading', { name: 'Lawyers and agents' })).not.toBeInTheDocument();
+    third.unmount();
 
     vi.stubGlobal('fetch', fakeApi({ routes: routes({ 'GET /api/v1/cases/c1/parties/counsel': problem(500) }) }));
     wrap(<CaseCounselSection caseId="c1" editable generation={0} />);

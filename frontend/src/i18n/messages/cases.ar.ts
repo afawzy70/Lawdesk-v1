@@ -118,6 +118,9 @@ export const casesAr: Record<keyof typeof casesEn, string> = {
   'cases.parties.conflict': 'هذا الطرف مضاف إلى القضية بالفعل، أو أن رقمه الآلي مسجل لطرف آخر.',
   'cases.parties.invalid': 'يُرجى تصحيح بيانات الطرف.',
   'cases.parties.failed': 'تعذّر حفظ الطرف. حاول مرة أخرى لاحقًا.',
+  'cases.parties.former': 'أطراف خرجوا من القضية',
+  'cases.parties.formerPeriod': 'من {from} إلى {to}',
+  'cases.parties.formerFailed': 'تعذر تحميل الأطراف السابقين.',
 
   'cases.timeline.title': 'السجل الزمني',
   'cases.timeline.empty': 'لا توجد أحداث بعد.',

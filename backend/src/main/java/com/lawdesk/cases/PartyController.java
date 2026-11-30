@@ -74,6 +74,12 @@ class PartyController {
         return service.ofCase(Text.id(id, "case"));
     }
 
+    @GetMapping("/api/v1/cases/{id}/parties/former")
+    @PreAuthorize(Permission.Codes.CASE_VIEW)
+    List<FormerParty> formerOfCase(@PathVariable String id) {
+        return service.formerOfCase(Text.id(id, "case"));
+    }
+
     @PostMapping("/api/v1/cases/{id}/parties")
     @PreAuthorize(Permission.Codes.PARTY_MANAGE)
     @ResponseStatus(HttpStatus.CREATED)

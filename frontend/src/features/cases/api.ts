@@ -282,6 +282,20 @@ export function getCaseParties(id: string, signal?: AbortSignal): Promise<CasePa
   return api(`${BASE}/${encodeURIComponent(id)}/parties`, signal === undefined ? {} : { signal });
 }
 
+/** A party that left the case (LD-066), with the position it had then. */
+export interface FormerParty {
+  partyId: string;
+  name: string;
+  role: PartyRole;
+  side: Side | null;
+  joinedAt: string;
+  leftAt: string;
+}
+
+export function getFormerParties(id: string, signal?: AbortSignal): Promise<FormerParty[]> {
+  return api(`${BASE}/${encodeURIComponent(id)}/parties/former`, signal === undefined ? {} : { signal });
+}
+
 export function changeStatus(
   id: string,
   status: CaseStatus | '',
