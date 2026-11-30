@@ -24,6 +24,12 @@ public interface CaseLookup {
     void recordEvent(UUID caseId, String type, String summary);
 
     /**
+     * Like {@link #recordEvent} for the day-to-day work an assistant member shares (LD-067): hearings, documents and a
+     * task of their own. Used only by operations that checked {@code requireWork} themselves.
+     */
+    void recordWorkEvent(UUID caseId, String type, String summary);
+
+    /**
      * Like {@link #recordEvent} for a task's own lifecycle: it needs only that the signed-in user can see the case, because
      * the caller (the task module) has already established that the user holds that task. A task assignee never gets the
      * right to change the case itself through this.

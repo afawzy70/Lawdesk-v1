@@ -286,6 +286,18 @@ class CaseService implements CaseLookup {
 
     @Override
     @Transactional
+    public void recordWorkEvent(UUID caseId, String type, String summary) {
+        String checked = CaseTimeline.checkedSummary(type, summary);
+        ActorRef actor = currentActor.require();
+        if (caseId == null || !cases.exists(caseId)) {
+            throw new NotFoundException("case");
+        }
+        access.requireWork(caseId);
+        timeline.append(caseId, type, checked, actor.id());
+    }
+
+    @Override
+    @Transactional
     public void recordEvent(UUID caseId, String type, String summary) {
         String checked = CaseTimeline.checkedSummary(type, summary);
         ActorRef actor = currentActor.require();

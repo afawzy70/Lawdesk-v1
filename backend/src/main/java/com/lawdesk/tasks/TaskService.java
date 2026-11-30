@@ -79,7 +79,10 @@ class TaskService {
         CaseSummary legalCase = request.caseId() == null ? null : writableCase(request.caseId());
         if (legalCase != null) {
             // Distributing work on a case is changing the case: a task alone never gives that right.
-            access.requireChange(legalCase.id());
+            // LD-067: an assistant member may record a task for themselves, never hand work to someone else.
+            if (!(actor.id().equals(request.assigneeId()) && access.isAssistant(legalCase.id()))) {
+                access.requireChange(legalCase.id());
+            }
         }
         LocalDate today = Rules.today();
         requireNotPast(request.dueDate(), today);
@@ -94,7 +97,7 @@ class TaskService {
         history.record(stored.getId(), actor.id(), TaskHistory.CREATED, null, null, stored.getStatus(), null);
         announceAssignment(stored, actor.id());
         if (legalCase != null) {
-            cases.recordEvent(legalCase.id(), "TASK_CREATED", "Task \"%s\" assigned to %s%s".formatted(
+            cases.recordWorkEvent(legalCase.id(), "TASK_CREATED", "Task \"%s\" assigned to %s%s".formatted(
                     stored.getTitle(), assignee.displayName(), dueSuffix(stored)));
         }
         return new Lookups().respond(stored, today);

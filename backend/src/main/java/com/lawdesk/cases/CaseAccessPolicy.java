@@ -20,11 +20,11 @@ import com.lawdesk.security.Permission;
  * LD-DOC-04). Permissions say what a user can do to cases in general; this says on which cases:
  *
  * <ul>
- *   <li><b>view</b> — the case's primary and alternate members, its creator, a user with a task on it, a user with an
+ *   <li><b>view</b> — the case's primary and alternate members, its further principal and assistant members, its creator, a user with a task on it, a user with an
  *       explicit grant, and — for cases that are not RESTRICTED — a user whose scope covers it (department-wide, an
  *       organisational unit and its subtree, or a case type). Holding a system permission, the administrator role
  *       included, never adds a case by itself.</li>
- *   <li><b>change</b> — the members, the creator while the case has no primary member, a user with a CONTRIBUTE grant, and a holder of {@code CASE_EDIT_IN_SCOPE} on a case
+ *   <li><b>change</b> — the primary, alternate and further principal members, the creator while the case has no primary member, a user with a CONTRIBUTE grant, and a holder of {@code CASE_EDIT_IN_SCOPE} on a case
  *       in their scope. Viewing, a task or the creator role never allows a change.</li>
  *   <li><b>distribute</b> (assign members, change status) — a holder of {@code ASSIGN_CASE} / the status permission who
  *       can also change the case.</li>
@@ -92,6 +92,28 @@ public class CaseAccessPolicy {
             throw new AccessDeniedException("missing " + permission);
         }
         requireChange(caseId);
+    }
+
+    /** True when the signed-in user is a current assistant member of the case (LD-067). */
+    @Transactional(readOnly = true)
+    public boolean isAssistant(UUID caseId) {
+        return jdbc.sql("select exists (select 1 from case_assignment where case_id = :id and member_id = :me"
+                        + " and role = 'ASSISTANT' and ended_at is null)")
+                .param("id", caseId).param("me", currentActor.require().id()).query(Boolean.class).single();
+    }
+
+    /**
+     * The day-to-day work on a case that an assistant shares with the members (owner decision, LD-067): hearings and
+     * documents. Everything else keeps {@link #requireChange}.
+     *
+     * @throws NotFoundException     when the user may not see the case (404)
+     * @throws AccessDeniedException when the user sees the case but may neither change it nor assist on it (403)
+     */
+    @Transactional(readOnly = true)
+    public void requireWork(UUID caseId) {
+        if (!mayChange(caseId) && !isAssistant(caseId)) {
+            throw new AccessDeniedException("not a member of this case");
+        }
     }
 
     /** True when the signed-in user is the primary or the alternate member of the case. */
@@ -177,7 +199,8 @@ public class CaseAccessPolicy {
                 + ".created_by = :av_me or (:av_all and " + a + ".confidentiality <> 'RESTRICTED') or (:av_types <> ''"
                 + " and " + a + ".confidentiality <> 'RESTRICTED' and " + a + ".case_type = any (string_to_array(:av_types, ',')))"
                 + " or ((:av_units <> '' or " + a + ".id in (select cg.case_id from case_grant cg where cg.user_id = :av_me and cg.revoked_at is null)"
-                + " or " + a + ".id in (select ct.case_id from task ct where ct.assignee_id = :av_me and ct.case_id is not null))"
+                + " or " + a + ".id in (select ct.case_id from task ct where ct.assignee_id = :av_me and ct.case_id is not null)"
+                + " or " + a + ".id in (select ca.case_id from case_assignment ca where ca.member_id = :av_me and ca.ended_at is null))"
                 + " and case_visible(" + a + ".id, :av_me, :av_all, :av_units, :av_types)))";
     }
 

@@ -90,7 +90,7 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
             Map.entry("precedents", "case_precedent_link"), Map.entry("followups", "gap_followup"),
             Map.entry("grants", "case_grant"), Map.entry("involvements", "case_org_involvement"),
             Map.entry("assertions", "proceeding"), Map.entry("versions", "#int"), Map.entry("counsel", "case_party_counsel"),
-            Map.entry("links", "evidence_link"), Map.entry("facts", "case_fact"), Map.entry("parties", "party"));
+            Map.entry("links", "evidence_link"), Map.entry("assignments", "case_assignment"), Map.entry("facts", "case_fact"), Map.entry("parties", "party"));
 
     /**
      * Handlers whose body cannot be generated from the DTO alone (cross-field rules, ids of other records, business enums).
@@ -121,6 +121,8 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
             Map.entry("InfoRequestController#replyWithDocument /api/v1/info-requests/{id}/replies POST", (ids, v) -> "#multipart"),
             Map.entry("PartyController#addCounsel /api/v1/cases/{id}/parties/{partyId}/counsel POST",
                     (ids, v) -> "{\"kind\":\"LAWYER\",\"name\":\"SYNTH-DOC counsel\"}"),
+            Map.entry("CaseTeamController#add /api/v1/cases/{id}/assignments POST",
+                    (ids, v) -> "{\"memberId\":\"" + ids.get("x_legal") + "\",\"role\":\"ASSISTANT\"}"),
             Map.entry("PartyController#link /api/v1/cases/{id}/parties POST",
                     (ids, v) -> "{\"partyId\":\"" + ids.get("x_party2") + "\",\"role\":\"OPPONENT\"}"),
             Map.entry("ProceedingController#create /api/v1/cases/{caseId}/proceedings POST",
@@ -185,6 +187,13 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
                 returning id""", USER, USER);
         ids.put("legal_case", legalCase);
         ids.put("x_member", member);
+        // LD-067: someone of the legal department who is not on the case yet, for the hand-built assignment request.
+        UUID legal = insert("""
+                insert into app_user (username, email, display_name, password_hash, enabled, created_by, updated_by)
+                values ('cl' || substr(gen_random_uuid()::text, 1, 8), 'cl' || substr(gen_random_uuid()::text, 1, 8) || '@example.invalid',
+                        'SYNTH-DOC legal', 'x', true, gen_random_uuid(), gen_random_uuid()) returning id""");
+        jdbc.update("insert into user_role (user_id, role_id) select ?, id from app_role where code = 'LEGAL_STAFF'", legal);
+        ids.put("x_legal", legal);
         UUID court = insert("""
                 insert into court (code, name_ar, name_en, level, active, created_by, updated_by)
                 values ('CB-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8)), 'محكمة', 'Court', 'FIRST_INSTANCE', true, gen_random_uuid(),
@@ -304,6 +313,12 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
         ids.put("case_grant", insert("""
                 insert into case_grant (case_id, user_id, level, reason, granted_by) values (?, ?, 'VIEW', 'SYNTH-DOC', ?) returning id""",
                 legalCase, member, USER));
+        ids.put("case_assignment", insert("""
+                insert into case_assignment (case_id, member_id, role, started_at, started_by)
+                values (?, ?, 'PRINCIPAL', now(), ?) returning id""", legalCase, insert("""
+                insert into app_user (username, email, display_name, password_hash, enabled, created_by, updated_by)
+                values ('ca' || substr(gen_random_uuid()::text, 1, 8), 'ca' || substr(gen_random_uuid()::text, 1, 8) || '@example.invalid',
+                        'SYNTH-DOC assigned', 'x', true, gen_random_uuid(), gen_random_uuid()) returning id"""), USER));
         ids.put("case_org_involvement", insert("""
                 insert into case_org_involvement (case_id, sector_name_snapshot, created_by, updated_by) values (?, 'SYNTH-DOC', ?, ?) returning id""",
                 legalCase, USER, USER));
