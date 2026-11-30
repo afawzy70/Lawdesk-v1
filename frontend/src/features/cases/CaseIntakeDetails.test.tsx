@@ -180,12 +180,26 @@ describe('the assignment control', () => {
 });
 
 describe('editing the intake data', () => {
+  it('sends the values recorded earlier back unchanged although they are no longer shown for editing', async () => {
+    const user = userEvent.setup();
+    const stored = { chamber: 'Third', receivedOn: '2026-01-20', referringUnitId: null, referredBy: 'Secretary', facts: 'Facts',
+      claimedAmount: '12500.500', importance: 'HIGH' as const, internalNotes: 'Note' };
+    const { requests } = serve(registered({ details: stored }), PARTIES, (url, method) =>
+      method === 'PUT' && url.pathname === `/api/v1/cases/${ID}` ? jsonResponse(registered({ version: 1 })) : undefined);
+    renderCases(`/cases/${ID}/edit`);
+    await user.type(await screen.findByRole('textbox', { name: /Title/ }), ' II');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Changes saved.');
+    expect(requests.find((r) => r.method === 'PUT')?.body).toMatchObject({ details: stored });
+  });
+
   it('edits the automated number and the financial impact, and clears the amount for "no impact"', async () => {
     const user = userEvent.setup();
     const { requests } = serve(registered(), PARTIES, (url, method) =>
       method === 'PUT' && url.pathname === `/api/v1/cases/${ID}` ? jsonResponse(registered({ financialImpact: 'NO', financialAmount: null, version: 1 })) : undefined);
     renderCases(`/cases/${ID}/edit`);
     const number = await screen.findByRole('textbox', { name: 'Case automated number' });
+    expect(screen.queryByLabelText('Internal notes')).not.toBeInTheDocument();
     expect(number).toHaveValue('000123');
     expect(screen.getByRole('radio', { name: 'There is a financial impact' })).toBeChecked();
     expect(screen.getByRole('textbox', { name: /Financial impact amount/ })).toHaveValue('15250.500');

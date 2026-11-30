@@ -61,11 +61,11 @@ describe('the details helpers', () => {
   });
 });
 
-function Harness({ error }: { error?: 'details.error.amount' }) {
-  const [value, setValue] = useState(EMPTY_DETAILS);
+function Harness() {
+  const [value, setValue] = useState<DetailsInput>({ ...EMPTY_DETAILS, facts: 'recorded earlier' });
   return (
     <>
-      <CaseDetailsFields value={value} onChange={setValue} amountError={error} />
+      <CaseDetailsFields value={value} onChange={setValue} />
       <output data-testid="value">{JSON.stringify(value)}</output>
     </>
   );
@@ -80,32 +80,14 @@ function renderWith(node: React.ReactNode) {
 }
 
 describe('the details fields', () => {
-  it('collects every value and offers the authority structure as referrers', async () => {
-    vi.stubGlobal('fetch', fakeApi({ routes: { 'GET /api/v1/org-units?tree=AUTHORITY&includeInactive=false': () => jsonResponse(UNITS) } }));
+  it('changes the importance and keeps the values recorded earlier', async () => {
     const user = userEvent.setup();
     renderWith(<Harness />);
 
-    await screen.findByRole('option', { name: 'Support services' });
-    await user.type(screen.getByLabelText('Chamber'), 'Third chamber');
-    await user.type(screen.getByLabelText('Date received by the legal department'), '2026-01-20');
-    await user.selectOptions(screen.getByLabelText('Referring unit'), 'a2');
-    await user.type(screen.getByLabelText('Referred by (if outside the structure)'), 'Secretary general');
-    await user.type(screen.getByLabelText('Subject and summary of the facts'), 'Facts');
-    await user.type(screen.getByLabelText('Amount claimed (KWD)'), '12500.500');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Importance'), 'CRITICAL');
-    await user.type(screen.getByLabelText('Internal notes'), 'Note');
 
-    expect(JSON.parse(screen.getByTestId('value').textContent)).toEqual({
-      chamber: 'Third chamber', receivedOn: '2026-01-20', referringUnitId: 'a2', referredBy: 'Secretary general',
-      facts: 'Facts', claimedAmount: '12500.500', importance: 'CRITICAL', internalNotes: 'Note',
-    });
-  });
-
-  it('shows an amount error and still works when the structure cannot be loaded', async () => {
-    vi.stubGlobal('fetch', fakeApi({ routes: { 'GET /api/v1/org-units?tree=AUTHORITY&includeInactive=false': problem(500) } }));
-    renderWith(<Harness error="details.error.amount" />);
-    expect(await screen.findByText('Enter a number with up to three decimals, or leave it empty.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Amount claimed (KWD)')).toHaveAttribute('aria-invalid', 'true');
+    expect(JSON.parse(screen.getByTestId('value').textContent)).toEqual({ ...EMPTY_DETAILS, facts: 'recorded earlier', importance: 'CRITICAL' });
   });
 });
 

@@ -156,6 +156,11 @@ class CaseBoundSurfacesAccessTest extends Wp9TestSupport {
 
     // ---- by-id surfaces: documents, file download, text, versions ---------------------------------------------------------
 
+    @AfterEach
+    void removeFormerParties() {
+        jdbc.execute("truncate case_party_departed"); // LD-066: other classes delete the cases afterwards
+    }
+
     @Test
     void documentFileAndTextSurfacesAnswerAnOutsiderLikeAMissingRecord() throws Exception {
         List<String> urls = List.of("/api/v1/documents/{doc}", "/api/v1/documents/{doc}/content", "/api/v1/documents/{doc}/versions",

@@ -134,6 +134,12 @@ class PartyService {
         return parties.ofCase(caseId);
     }
 
+    @Transactional(readOnly = true)
+    List<FormerParty> formerOfCase(UUID caseId) {
+        access.requireView(caseId);
+        return parties.formerOfCase(caseId);
+    }
+
     @Transactional
     CaseParty link(UUID caseId, LinkPartyRequest request) {
         ActorRef actor = currentActor.require();
@@ -182,7 +188,7 @@ class PartyService {
         if (parties.isJudgmentLitigant(caseId, partyId)) {
             throw new ConflictException("the party is a litigant of a post-judgment record; it cannot be removed from the case");
         }
-        CaseParty removed = parties.unlink(caseId, partyId).orElseThrow(() -> new NotFoundException("case party"));
+        CaseParty removed = parties.unlink(caseId, partyId, actor.id()).orElseThrow(() -> new NotFoundException("case party"));
         timeline.append(caseId, CaseTimeline.PARTY_REMOVED, removed.name() + " removed as "
                 + (removed.side() == null ? removed.role() : removed.side()), actor.id());
     }

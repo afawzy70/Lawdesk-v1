@@ -143,7 +143,7 @@ describe('the registration screen', () => {
       title: 'Ministry v. Nile Trading',
       caseType: 'COMMERCIAL',
       subject: null,
-      openedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as string,
+      openedOn: '2026-01-12',
       firstInstance: { courtId: COURT, courtCaseNumber: '4471', courtCaseYear: 2026, filingDate: '2026-01-12' },
       authorityPosition: 'PLAINTIFF',
       parties: [],
@@ -313,6 +313,18 @@ describe('the registration screen', () => {
     await screen.findByText('Case LD-2026-00001 created.');
     expect(intakeBody(requests)).not.toHaveProperty('financialAmount');
     expect(intakeBody(requests).financialImpact).toBe('NO');
+  });
+
+  it('asks for none of the fields the registration no longer has', async () => {
+    serve();
+    renderCases('/cases/new');
+    await screen.findByRole('textbox', { name: /Case automated number/ });
+    for (const label of ['Chamber', 'Date received by the legal department', 'Referring unit',
+      'Referred by (if outside the structure)', 'Subject and summary of the facts', 'Amount claimed (KWD)', 'Internal notes',
+      'Phone']) {
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+    }
+    expect(screen.getByLabelText('Importance')).toBeInTheDocument();
   });
 
   it('will not let the same person be specialist and alternate, and lists only the offered members', async () => {

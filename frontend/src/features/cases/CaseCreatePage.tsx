@@ -9,13 +9,12 @@ import { usePageTitle } from '../../i18n/usePageTitle';
 import { CircuitPicker } from '../courts/CircuitPicker';
 import { listCourtsPage } from '../proceedings/proceedingsApi';
 import type { Court } from '../courts/courtsApi';
-import { CASE_TYPES, checkDuplicates, claimedAmountValid, type DuplicateResult, EMPTY_DETAILS, registerCase, type IntakeInput, type Side } from './api';
+import { CASE_TYPES, checkDuplicates, type DuplicateResult, EMPTY_DETAILS, registerCase, type IntakeInput, type Side } from './api';
 import { CaseDetailsFields } from './intake/CaseDetailsFields';
 import { DuplicateWarning } from './DuplicateWarning';
 import { FinancialImpactFields, type FinancialValue } from './intake/FinancialImpactFields';
 import { IntakePartiesSection, type DraftParty } from './intake/IntakePartiesSection';
 import { MemberFields } from './intake/MemberFields';
-import { todayIso } from './format';
 import { CASES_PATH, casePath } from './paths';
 import { problemMessage } from './problems';
 import './cases.css';
@@ -26,18 +25,17 @@ export interface CreatedState {
 }
 
 type Field =
-  | 'automatedNo' | 'title' | 'caseType' | 'subject' | 'openedOn' | 'courtId' | 'courtCaseNumber' | 'courtCaseYear'
+  | 'automatedNo' | 'title' | 'caseType' | 'subject' | 'courtId' | 'courtCaseNumber' | 'courtCaseYear'
   | 'filingDate' | 'authorityPosition' | 'parties' | 'primaryMemberId' | 'alternateMemberId' | 'financialImpact'
-  | 'financialAmount' | 'claimedAmount';
+  | 'financialAmount';
 type Errors = Partial<Record<Field, MessageKey>>;
 
 const SERVER_FIELDS: Record<string, Field> = {
-  automatedNo: 'automatedNo', title: 'title', caseType: 'caseType', subject: 'subject', openedOn: 'openedOn',
+  automatedNo: 'automatedNo', title: 'title', caseType: 'caseType', subject: 'subject', openedOn: 'filingDate',
   'firstInstance.courtId': 'courtId', 'firstInstance.courtCaseNumber': 'courtCaseNumber',
   'firstInstance.courtCaseYear': 'courtCaseYear', 'firstInstance.filingDate': 'filingDate',
   firstInstance: 'courtId', authorityPosition: 'authorityPosition', primaryMemberId: 'primaryMemberId',
   alternateMemberId: 'alternateMemberId', financialImpact: 'financialImpact', financialAmount: 'financialAmount',
-  'details.claimedAmount': 'claimedAmount',
 };
 
 const CODES: Record<string, MessageKey> = {
@@ -96,7 +94,6 @@ function check(v: IntakeInput, financial: FinancialValue, reviewPending: boolean
   required('automatedNo', v.automatedNo);
   required('title', v.title);
   required('caseType', v.caseType);
-  required('openedOn', v.openedOn);
   required('courtId', v.courtId);
   required('courtCaseNumber', v.courtCaseNumber);
   required('courtCaseYear', v.courtCaseYear);
@@ -104,7 +101,6 @@ function check(v: IntakeInput, financial: FinancialValue, reviewPending: boolean
   required('primaryMemberId', v.primaryMemberId);
   if (v.authorityPosition === '') errors.authorityPosition = 'cases.error.NotNull';
   if (reviewPending) errors.parties = 'intake.review.pending';
-  if (!claimedAmountValid(v.details.claimedAmount)) errors.claimedAmount = 'details.error.amount';
   if (financial.impact === '') errors.financialImpact = 'intake.financial.required';
   if (financial.impact === 'YES') {
     const amount = financial.amount.trim();
@@ -116,7 +112,8 @@ function check(v: IntakeInput, financial: FinancialValue, reviewPending: boolean
 /**
  * LD-045: registers a case for the authority's legal department in one screen — the case and its automated number, the
  * first litigation stage with its own number, the authority's position and the parties of both sides, the specialist
- * and alternate members, and the financial impact. The server validates everything again.
+ * and alternate members, and the financial impact. LD-066: the claim filing date is typed once (for the first stage) and
+ * is also the case's opening date. The server validates everything again.
  */
 export function CaseCreatePage() {
   const { locale, t } = useI18n();
@@ -124,7 +121,7 @@ export function CaseCreatePage() {
   const formId = useId();
   usePageTitle(t('intake.title'));
   const [values, setValues] = useState<IntakeInput>(() => ({
-    automatedNo: '', title: '', caseType: '', subject: '', openedOn: todayIso(), courtId: '', courtCaseNumber: '',
+    automatedNo: '', title: '', caseType: '', subject: '', openedOn: '', courtId: '', courtCaseNumber: '',
     courtCaseYear: '', filingDate: '', authorityPosition: '', parties: [], primaryMemberId: '', alternateMemberId: '',
     financialImpact: '', financialAmount: '', details: EMPTY_DETAILS,
   }));
@@ -161,7 +158,7 @@ export function CaseCreatePage() {
   const submit = async (event: SyntheticEvent) => {
     event.preventDefault();
     if (saving) return;
-    const input: IntakeInput = { ...values, parties: drafts.map((party) => party.entry) };
+    const input: IntakeInput = { ...values, openedOn: values.filingDate, parties: drafts.map((party) => party.entry) };
     const found = check(input, financial, reviewPending);
     setErrors(found);
     if (Object.keys(found).length > 0) {
@@ -260,9 +257,6 @@ export function CaseCreatePage() {
               <textarea id={`${formId}-subject`} rows={3} maxLength={4000} value={values.subject}
                 onChange={(event) => { set('subject')(event.target.value); }} />
             </div>
-            {field('openedOn', 'cases.field.openedOn', (props) => (
-              <input type="date" {...props} value={values.openedOn} onChange={(event) => { set('openedOn')(event.target.value); }} />
-            ))}
           </>
         ))}
         {section('intake.section.stage', (
@@ -345,7 +339,6 @@ export function CaseCreatePage() {
         <CaseDetailsFields
           value={values.details}
           onChange={(next) => { setValues((c) => ({ ...c, details: next })); }}
-          amountError={errors.claimedAmount}
         />
         <div className="case-actions">
           <button type="submit" className="primary" disabled={saving}>

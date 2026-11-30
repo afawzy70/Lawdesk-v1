@@ -29,6 +29,7 @@ final class CaseTestData {
         jdbc.update("delete from case_precedent_link");
         jdbc.update("delete from case_duplicate_hint");
         jdbc.update("delete from case_party_counsel");
+        jdbc.execute("truncate case_party_departed"); // append-only: rows are never deleted one by one
         // LD-053 (WP3): records that hang off cases, children before parents.
         // LD-054 (WP4): deadlines hang off cases and documents; the test-only rules, holidays and lead times go too.
         jdbc.update("update judgment set appeal_deadline_id = null where appeal_deadline_id is not null");

@@ -75,6 +75,7 @@ public final class OperationsTestData {
         jdbc.update("delete from proceeding");
         jdbc.update("delete from court");
         // Phase 3.
+        jdbc.execute("truncate case_party_departed"); // LD-066: append-only history of former parties
         jdbc.update("delete from case_party");
         jdbc.update("delete from case_event");
         jdbc.update("delete from legal_case");

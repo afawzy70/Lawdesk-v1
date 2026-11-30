@@ -118,6 +118,9 @@ export const casesEn = {
   'cases.parties.conflict': 'This party is already on the case, or its automated number belongs to another party.',
   'cases.parties.invalid': 'Please correct the party details.',
   'cases.parties.failed': 'The party could not be saved. Try again later.',
+  'cases.parties.former': 'Former parties',
+  'cases.parties.formerPeriod': 'From {from} to {to}',
+  'cases.parties.formerFailed': 'The former parties could not be loaded.',
 
   'cases.timeline.title': 'Timeline',
   'cases.timeline.empty': 'No events yet.',

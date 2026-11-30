@@ -54,6 +54,24 @@ describe('the edit form', () => {
 });
 
 describe('the parties of an intake case', () => {
+  it('lists the parties that left the case, with their position then', async () => {
+    serve(intakeCase(), [AUTHORITY], (path, method) => (method === 'GET' && path === `/api/v1/cases/${ID}/parties/former`
+      ? jsonResponse([
+        { partyId: 'f1', name: 'Gone Company', role: 'OPPONENT', side: 'DEFENDANT', joinedAt: '2026-01-05T08:00:00Z', leftAt: '2026-03-09T08:00:00Z' },
+        { partyId: 'f2', name: 'Older Person', role: 'OTHER', side: null, joinedAt: '2025-01-05T08:00:00Z', leftAt: '2025-02-09T08:00:00Z' },
+      ]) : undefined));
+    renderCases(`/cases/${ID}`);
+    const section = await screen.findByRole('region', { name: 'Former parties' });
+    expect(section).toHaveTextContent('Gone Company — Defendant — From 05/01/2026 to 09/03/2026');
+    expect(section).toHaveTextContent('Older Person');
+  });
+
+  it('says when the former parties cannot be read', async () => {
+    serve(intakeCase(), [AUTHORITY], (path) => (path.endsWith('/parties/former') ? problem(500) : undefined));
+    renderCases(`/cases/${ID}`);
+    expect(await screen.findByText('The former parties could not be loaded.')).toBeInTheDocument();
+  });
+
   it('finds a registered party and adds it on a side; refuses the authority being removed', async () => {
     const user = userEvent.setup();
     const { requests } = serve(intakeCase(), [AUTHORITY], (path, method) =>

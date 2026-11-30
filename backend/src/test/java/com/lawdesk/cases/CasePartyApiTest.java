@@ -4,6 +4,7 @@ import static com.lawdesk.cases.CaseTestData.insertCase;
 import static com.lawdesk.cases.CaseTestData.insertParty;
 import static com.lawdesk.security.TestActors.as;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -112,6 +113,30 @@ class CasePartyApiTest extends PostgresTestSupport {
         mvc.perform(get(parties()).with(as(Permission.CASE_VIEW))).andExpect(jsonPath("$.length()").value(0));
         assertThat(events()).extracting(e -> e.get("type")).containsExactly("PARTY_ADDED", "PARTY_REMOVED");
         assertThat((String) events().getLast().get("summary")).contains("Ahmed Hassan", "CLIENT");
+    }
+
+    @Test
+    void aPartyThatLeavesTheCaseStaysOnRecord() throws Exception {
+        link(client, "CLIENT");
+        var manager = as(CLERK, "clerk", Permission.PARTY_MANAGE, Permission.CASE_EDIT_IN_SCOPE);
+        mvc.perform(get(parties() + "/former").with(as(Permission.CASE_VIEW))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mvc.perform(delete(parties() + "/" + client).with(manager).with(csrf())).andExpect(status().isNoContent());
+        // Added again and removed again: each stay on the case is its own record.
+        link(client, "OPPONENT").andExpect(status().isCreated());
+        mvc.perform(delete(parties() + "/" + client).with(manager).with(csrf())).andExpect(status().isNoContent());
+
+        mvc.perform(get(parties() + "/former").with(as(Permission.CASE_VIEW))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].name", contains("Ahmed Hassan", "Ahmed Hassan")))
+                .andExpect(jsonPath("$[*].role", contains("OPPONENT", "CLIENT")))
+                .andExpect(jsonPath("$[0].joinedAt").isNotEmpty())
+                .andExpect(jsonPath("$[0].leftAt").isNotEmpty());
+        mvc.perform(get(parties()).with(as(Permission.CASE_VIEW))).andExpect(jsonPath("$.length()").value(0));
+        assertThat(jdbc.queryForList("select distinct left_by from case_party_departed", UUID.class)).containsExactly(CLERK);
+        assertThatThrownBy(() -> jdbc.update("delete from case_party_departed")).hasMessageContaining("append-only");
+        assertThatThrownBy(() -> jdbc.update("update case_party_departed set party_name = 'x'"))
+                .hasMessageContaining("append-only");
     }
 
     @Test

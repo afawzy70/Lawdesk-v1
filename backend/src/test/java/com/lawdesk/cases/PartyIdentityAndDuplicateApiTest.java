@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 import java.util.UUID;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -54,6 +55,11 @@ class PartyIdentityAndDuplicateApiTest extends GovernmentIntakeTestSupport {
                 .contentType(MediaType.APPLICATION_JSON).content(json)).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return UUID.fromString(JsonPath.read(body, "$.id"));
+    }
+
+    @AfterEach
+    void removeFormerParties() {
+        jdbc.execute("truncate case_party_departed"); // LD-066: other classes delete the cases afterwards
     }
 
     @Test

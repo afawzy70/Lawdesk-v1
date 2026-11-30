@@ -5,6 +5,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 
 import java.util.UUID;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -62,6 +63,11 @@ class PartyDirectoryAndDefectsTest extends Wp9TestSupport {
         return mvc.perform(MockMvcRequestBuilders.post("/api/v1/cases/" + caseId + "/parties").with(who).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(json("partyId", party.toString(), "role", "CLIENT")))
                 .andReturn().getResponse();
+    }
+
+    @AfterEach
+    void removeFormerParties() {
+        jdbc.execute("truncate case_party_departed"); // LD-066: other classes delete the cases afterwards
     }
 
     @Test
