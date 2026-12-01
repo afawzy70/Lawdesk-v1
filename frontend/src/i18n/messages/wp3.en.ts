@@ -265,6 +265,9 @@ export const wp3En = {
   'wp3.notification.INFO_REQUEST_OVERDUE': 'The reply to request {requestNo} (case {caseReferenceNo}) is overdue.',
   'wp3.notification.INFO_REQUEST_ESCALATED': 'Request {requestNo} (case {caseReferenceNo}) was escalated to you.',
   'wp3.notification.HEARING_NO_NEXT_DATE': 'The hearing of {hearingDate} in case {caseReferenceNo} was adjourned with no next date.',
+  'wp3.notification.CASE_REVIEW_REQUESTED': 'Case {caseReferenceNo} is waiting for your review.',
+  'wp3.notification.CASE_RETURNED': 'Case {caseReferenceNo} was returned for completion.',
+  'wp3.notification.CASE_REVIEW_LATE': 'The review of case {caseReferenceNo} is late.',
   'wp3.notification.RISK_HIGH': 'Case {caseReferenceNo} now has a high risk level ({level}).',
   'wp3.notification.unknown': 'You have a notification.',
 } as const;

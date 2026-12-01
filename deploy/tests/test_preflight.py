@@ -129,9 +129,11 @@ class DataChangeTest(unittest.TestCase):
         self.assertEqual(["audit", "gone", "legal_case"], sorted(preflight.unexpected_changes(before, after, set())))
         self.assertEqual(["gone", "legal_case"], sorted(preflight.unexpected_changes(before, after, {"audit"})))
 
-    def test_the_expected_changes_file_of_this_release_is_empty(self):
+    def test_this_release_names_exactly_the_tables_it_means_to_change(self):
         import preflight
-        self.assertEqual(set(), preflight.expected_changes(DEPLOY_DIR / "preflight" / "expected-data-changes.txt"))
+        # LD-068: V968 adds the CASE_REVIEW rows to role_permission. Back to an empty set in the next release.
+        self.assertEqual({"role_permission"},
+                         preflight.expected_changes(DEPLOY_DIR / "preflight" / "expected-data-changes.txt"))
 
 
 if __name__ == "__main__":

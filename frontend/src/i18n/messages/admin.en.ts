@@ -156,4 +156,5 @@ export const adminEn = {
   'admin.permission.CALENDAR_VIEW': 'View the judicial calendar',
   'admin.permission.CALENDAR_MANAGE': 'Enter manual calendar dates',
   'admin.permission.ASSISTANT_USE': 'Use the legal assistant (non-production test mode)',
+  'admin.permission.CASE_REVIEW': 'Review and approve cases',
 } as const;

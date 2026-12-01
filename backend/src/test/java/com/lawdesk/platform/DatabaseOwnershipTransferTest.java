@@ -56,7 +56,7 @@ class DatabaseOwnershipTransferTest {
                 "judgment_appeal_document", "appeal_deadline_setting", "appeal_deadline_setting_version", "complaint", "complaint_access", "complaint_archive_decision",
                 "complaint_document", "complaint_grievance_decision", "complaint_referral_draft", "complaint_request", "complaint_respondent",
                 "complaint_session", "complaint_status_history", "complaint_alert_setting",
-                "case_party_departed", "case_assignment"}) {
+                "case_party_departed", "case_assignment", "case_review", "case_review_setting"}) {
             expectedNew.put(table, "0:d41d8cd98f00b204e9800998ecf8427e");
         }
         Map<String, String> expected = new LinkedHashMap<>(before);
@@ -152,8 +152,10 @@ class DatabaseOwnershipTransferTest {
         Map<String, String> result = new LinkedHashMap<>();
         for (String table : admin.queryForList("select tablename from pg_tables where schemaname = 'lawdesk'"
                 + " and tablename not in ('flyway_schema_history', 'app_release') order by 1", String.class)) {
+            // LD-068 (V968) adds the CASE_REVIEW rows; every other row of the table must stay as it was.
+            String keep = table.equals("role_permission") ? " where permission <> 'CASE_REVIEW'" : "";
             result.put(table, admin.queryForObject("select count(*) || ':' || md5(coalesce(string_agg(t::text, ',' order by t::text), ''))"
-                    + " from lawdesk." + table + " t", String.class));
+                    + " from lawdesk." + table + " t" + keep, String.class));
         }
         return result;
     }

@@ -328,7 +328,10 @@ jobs:
           export LAWDESK_SECRETS_DIR="$home/secrets"
           digest() {
             for t in $(db "select tablename from pg_tables where schemaname = 'lawdesk' and tablename not in ('flyway_schema_history', 'app_release') order by 1"); do
-              echo "$t $(db "select count(*) || ':' || md5(coalesce(string_agg(x::text, ',' order by x::text), '')) from lawdesk.$t x")"
+              # LD-068 (V968) adds the CASE_REVIEW rows; every other row of the table must stay as it was.
+              keep=true
+              [ "$t" = role_permission ] && keep="permission <> 'CASE_REVIEW'"
+              echo "$t $(db "select count(*) || ':' || md5(coalesce(string_agg(x::text, ',' order by x::text), '')) from lawdesk.$t x where $keep")"
             done
           }
           owner() { db "select pg_get_userbyid(nspowner) from pg_namespace where nspname = 'lawdesk'"; }
@@ -386,11 +389,12 @@ jobs:
           grep -qx "FAIL ownership and privilege inspection" "$home/finding.log"
           db "revoke truncate on lawdesk.legal_case from lawdesk_app"
           digest > "$home/after.txt"
+          db "select count(*) from lawdesk.role_permission where permission = 'CASE_REVIEW'" | grep -qx 3
           echo "schema owner: $before -> $(owner)"
           # Every table that existed before is identical; the only new tables are those named below (LD-060's three V960 tables,
           # owner-authorised, LD-061's four V961 tables and LD-062's three V962 tables and LD-063's two V963 tables and LD-064's ten V964 tables and LD-065's one V965 table and LD-066's one V966 table and LD-067's one V967 table) and each holds zero rows. Any other addition, removal or change fails.
           { cat "$home/before.txt"
-            for t in appeal_deadline_setting appeal_deadline_setting_version case_assignment case_party_departed complaint complaint_access complaint_alert_setting complaint_archive_decision complaint_document complaint_grievance_decision complaint_referral_draft complaint_request complaint_respondent complaint_session complaint_status_history court_circuit court_circuit_import_run proceeding_circuit judgment_appeal judgment_appeal_decision judgment_appeal_document judgment_litigant judgment_party_deadline judgment_procedural judgment_status_history; do echo "$t 0:d41d8cd98f00b204e9800998ecf8427e"; done
+            for t in appeal_deadline_setting appeal_deadline_setting_version case_assignment case_party_departed case_review case_review_setting complaint complaint_access complaint_alert_setting complaint_archive_decision complaint_document complaint_grievance_decision complaint_referral_draft complaint_request complaint_respondent complaint_session complaint_status_history court_circuit court_circuit_import_run proceeding_circuit judgment_appeal judgment_appeal_decision judgment_appeal_document judgment_litigant judgment_party_deadline judgment_procedural judgment_status_history; do echo "$t 0:d41d8cd98f00b204e9800998ecf8427e"; done
           } | sort -u > "$home/expected-after.txt"
           sort "$home/after.txt" | diff "$home/expected-after.txt" -
           echo "data unchanged by the transfer: $(wc -l < "$home/after.txt") tables"

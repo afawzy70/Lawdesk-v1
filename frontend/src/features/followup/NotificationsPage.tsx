@@ -37,6 +37,9 @@ const NOTIFICATION_TYPES = [
   'TASK_DUE_SOON',
   'INFO_REQUEST_ESCALATED',
   'HEARING_NO_NEXT_DATE',
+  'CASE_REVIEW_REQUESTED',
+  'CASE_RETURNED',
+  'CASE_REVIEW_LATE',
 ] as const;
 
 function textKey(type: string, params: Record<string, string> = {}): MessageKey {

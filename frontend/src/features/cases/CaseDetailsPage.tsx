@@ -15,6 +15,7 @@ import { CasePleadings } from '../pleadings/CasePleadings';
 import { CaseAccessSection } from '../access/CaseAccessSection';
 import { CaseCounselSection } from './CaseCounselSection';
 import { CaseTeamSection } from './CaseTeamSection';
+import { CaseReviewSection } from '../review/CaseReviewSection';
 import { CaseDetailsView } from './CaseDetailsView';
 import { CaseInvolvementsSection } from './CaseInvolvementsSection';
 import { CaseAssignmentSection } from './intake/CaseAssignmentSection';
@@ -199,6 +200,13 @@ function CaseDetails({ id }: { id: string }) {
             legalCase={legalCase}
             onChanged={() => {
               refresh('intake.assign.done');
+            }}
+          />
+          <CaseReviewSection
+            caseId={legalCase.id}
+            generation={legalCase.version}
+            onChanged={() => {
+              refresh(null);
             }}
           />
           <CaseTeamSection caseId={legalCase.id} editable={!archived} generation={legalCase.version} />

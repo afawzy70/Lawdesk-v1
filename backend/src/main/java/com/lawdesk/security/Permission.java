@@ -68,7 +68,8 @@ public enum Permission {
     DOCUMENT_ARCHIVE_ADMIN,
     CALENDAR_VIEW,
     CALENDAR_MANAGE,
-    ASSISTANT_USE;
+    ASSISTANT_USE,
+    CASE_REVIEW;
 
     /** {@code @PreAuthorize} expressions, one per permission: {@code @PreAuthorize(Permission.Codes.CASE_CREATE)}. */
     public static final class Codes {
@@ -135,6 +136,7 @@ public enum Permission {
         public static final String CALENDAR_VIEW = "hasAuthority('CALENDAR_VIEW')";
         public static final String CALENDAR_MANAGE = "hasAuthority('CALENDAR_MANAGE')";
         public static final String ASSISTANT_USE = "hasAuthority('ASSISTANT_USE')";
+        public static final String CASE_REVIEW = "hasAuthority('CASE_REVIEW')";
 
         private Codes() {
         }

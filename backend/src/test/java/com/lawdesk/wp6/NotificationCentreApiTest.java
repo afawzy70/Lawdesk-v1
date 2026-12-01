@@ -55,8 +55,9 @@ class NotificationCentreApiTest extends Wp6TestSupport {
         mvc.perform(getJson(mine, "/api/v1/notifications/types")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.core==true)].code").value(Matchers.contains(ELEVEN.toArray())))
                 .andExpect(jsonPath("$[?(@.core==false)].code").value(Matchers.containsInAnyOrder("TASK_ASSIGNED",
-                        "TASK_DUE_SOON", "INFO_REQUEST_ESCALATED", "HEARING_NO_NEXT_DATE")))
-                .andExpect(jsonPath("$.length()").value(15));
+                        "TASK_DUE_SOON", "INFO_REQUEST_ESCALATED", "HEARING_NO_NEXT_DATE", "CASE_REVIEW_REQUESTED", "CASE_RETURNED",
+                        "CASE_REVIEW_LATE")))
+                .andExpect(jsonPath("$.length()").value(18));
     }
 
     // ---- reading ----------------------------------------------------------------------------------------------------
@@ -116,7 +117,7 @@ class NotificationCentreApiTest extends Wp6TestSupport {
     @Test
     void everyKindIsOnUntilTheUserSwitchesItOff() throws Exception {
         mvc.perform(getJson(mine, "/api/v1/notifications/preferences")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(15))
+                .andExpect(jsonPath("$.length()").value(18))
                 .andExpect(jsonPath("$[?(@.enabled==false)]").value(Matchers.hasSize(0)));
         mvc.perform(putJson(mine, "/api/v1/notifications/preferences/TASK_OVERDUE", "{\"enabled\":false}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.type").value("TASK_OVERDUE"))
