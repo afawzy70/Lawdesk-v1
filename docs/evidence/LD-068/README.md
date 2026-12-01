@@ -17,7 +17,7 @@ alerts for a late review and a coming hearing.
 ## Data changes
 - New tables `case_review` and `case_review_setting`, empty.
 - Three rows added to `role_permission`; declared in `deploy/preflight/expected-data-changes.txt`, which must be
-  emptied again in the next release. The upgrade test checks that every earlier row is unchanged.
+  emptied again in the next release, together with its pin in `deploy/tests/test_preflight.py`. The upgrade test checks that every earlier row is unchanged.
 
 ## Limits
 - Signed-in users receive the new permission when they sign in again.
@@ -29,4 +29,4 @@ alerts for a late review and a coming hearing.
 
 ## Checks
 Backend `mvnw clean verify`: 1506 tests, 0 failures, 6 skipped. Frontend: 1025 tests, branch coverage 90.12%, typecheck,
-lint and build. Repository tool tests: 186.
+lint and build. Repository tool tests: 186. Deploy script tests: 195.
