@@ -212,6 +212,8 @@ export const casesEn = {
   'cases.event.CASE_REVIEW_SUBMITTED': 'Case sent for review',
   'cases.event.CASE_REVIEW_APPROVED': 'Case approved',
   'cases.event.CASE_REVIEW_RETURNED': 'Case returned for completion',
+  'cases.event.HEARING_ASSIGNEE_REQUESTED': 'Change of a hearing’s responsible member requested',
+  'cases.event.HEARING_ASSIGNEE_REJECTED': 'Change of a hearing’s responsible member rejected',
   'review.title': 'Review and approval',
   'review.state.NONE': 'Not sent for review',
   'review.state.PENDING': 'Waiting for review',

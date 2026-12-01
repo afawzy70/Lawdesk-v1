@@ -108,8 +108,9 @@ class CaseTeamApiTest extends GovernmentIntakeTestSupport {
         // Handing work to someone else is not assisting.
         task(helper, colleague).andExpect(status().isForbidden());
         UUID hearing = jdbc.queryForObject("select id from hearing where case_id = ?", UUID.class, caseId);
+        // LD-069: handing it to someone else only asks the head of the department; nothing moves yet.
         send(only(helper), "/api/v1/hearings/" + hearing + "/reassign", "{\"memberId\":\"%s\"}".formatted(colleague))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.responsibleMemberId").value(helper.toString()));
 
         mvc.perform(get(assignments() + "/open-items?memberId=" + helper).with(supervisor())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.tasks.length()").value(1))

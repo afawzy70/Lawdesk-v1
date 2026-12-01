@@ -56,6 +56,8 @@ export interface Hearing {
   noNextDate: boolean;
   noNextDateReason: string | null;
   followUp: boolean;
+  /** LD-069: the member an assistant asked for, while the head of the department has not decided. */
+  pendingResponsibleMemberName?: string | null;
 }
 
 export interface HearingPage {
@@ -211,4 +213,27 @@ export function scheduleNextHearing(id: string, input: NextHearingInput): Promis
       version: input.version,
     },
   });
+}
+
+/** LD-069: an assistant's request to hand a hearing to another member, waiting for the head of the department. */
+export interface AssigneeRequest {
+  id: string;
+  hearingId: string;
+  caseId: string;
+  caseReferenceNo: string;
+  hearingDate: string;
+  currentMemberName: string | null;
+  requestedMemberName: string;
+  requestedByName: string | null;
+  requestedAt: string;
+  ownRequest: boolean;
+}
+
+export function listAssigneeRequests(caseId: string | undefined, signal?: AbortSignal): Promise<AssigneeRequest[]> {
+  const query = caseId === undefined ? '' : `?caseId=${encodeURIComponent(caseId)}`;
+  return api<AssigneeRequest[]>(`/api/v1/hearings/assignee-requests${query}`, signal ? { signal } : {});
+}
+
+export function decideAssigneeRequest(id: string, approve: boolean): Promise<unknown> {
+  return api(`/api/v1/hearings/assignee-requests/${encodeURIComponent(id)}/decision`, { method: 'POST', body: { approve } });
 }

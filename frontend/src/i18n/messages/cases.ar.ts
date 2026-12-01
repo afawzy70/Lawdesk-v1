@@ -212,6 +212,8 @@ export const casesAr: Record<keyof typeof casesEn, string> = {
   'cases.event.CASE_REVIEW_SUBMITTED': 'إرسال القضية للمراجعة',
   'cases.event.CASE_REVIEW_APPROVED': 'اعتماد القضية',
   'cases.event.CASE_REVIEW_RETURNED': 'إعادة القضية للاستكمال',
+  'cases.event.HEARING_ASSIGNEE_REQUESTED': 'طلب تغيير المسؤول عن جلسة',
+  'cases.event.HEARING_ASSIGNEE_REJECTED': 'رفض تغيير المسؤول عن جلسة',
   'review.title': 'المراجعة والاعتماد',
   'review.state.NONE': 'لم تُرسل للمراجعة',
   'review.state.PENDING': 'في انتظار المراجعة',

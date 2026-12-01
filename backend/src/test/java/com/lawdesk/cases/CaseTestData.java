@@ -55,6 +55,7 @@ final class CaseTestData {
         jdbc.update("delete from case_party");
         jdbc.update("delete from party");
         jdbc.update("delete from case_event");
+        jdbc.execute("truncate hearing_assignee_request"); // LD-069: history rows
         jdbc.execute("truncate case_review"); // LD-068: append-only review steps
         jdbc.execute("truncate case_assignment"); // LD-067: history rows are never deleted one by one
         jdbc.update("delete from legal_case");

@@ -272,6 +272,8 @@ export const wp3Ar: Record<Keys, string> = {
   'wp3.notification.CASE_REVIEW_REQUESTED': 'القضية {caseReferenceNo} في انتظار مراجعتك.',
   'wp3.notification.CASE_RETURNED': 'أُعيدت القضية {caseReferenceNo} لاستكمال النواقص.',
   'wp3.notification.CASE_REVIEW_LATE': 'تأخرت مراجعة القضية {caseReferenceNo}.',
+  'wp3.notification.HEARING_ASSIGNEE_REQUESTED': 'طلب تغيير المسؤول عن جلسة {hearingDate} في القضية {caseReferenceNo} ينتظر موافقتك.',
+  'wp3.notification.HEARING_ASSIGNEE_DECIDED': 'صدر قرار في طلبك تغيير المسؤول عن جلسة {hearingDate} في القضية {caseReferenceNo}.',
   'wp3.notification.RISK_HIGH': 'أصبح مستوى المخاطر في القضية {caseReferenceNo} مرتفعًا ({level}).',
   'wp3.notification.unknown': 'لديك إشعار.',
 };

@@ -124,11 +124,14 @@ function MonthGrid({ view, onOpen }: { view: CalendarView; onOpen: (date: string
 function ConflictList({ conflicts, canReassign, onChanged }: { conflicts: Conflict[]; canReassign: boolean; onChanged: () => void }) {
   const { locale, t } = useI18n();
   const [failed, setFailed] = useState(false);
+  const [asked, setAsked] = useState<string | null>(null);
   if (conflicts.length === 0) return null;
   const reassign = (hearingId: string, memberId: string) => {
     reassignHearing(hearingId, memberId).then(
-      () => {
+      (hearing) => {
         setFailed(false);
+        // LD-069: an assistant's reassignment waits for the head of the department.
+        setAsked(hearing?.pendingResponsibleMemberName ?? null);
         onChanged();
       },
       () => {
@@ -139,6 +142,7 @@ function ConflictList({ conflicts, canReassign, onChanged }: { conflicts: Confli
   return (
     <section className="case-notice wp6-conflicts" aria-label={t('wp6.calendar.conflicts')}>
       <h3>{t('wp6.calendar.conflicts')}</h3>
+      {asked === null ? null : <p role="status">{t('operations.assignee.asked', { name: asked })}</p>}
       <ul>
         {conflicts.map((c) => (
           <li key={`${c.ownerId}-${c.startsAt}`}>

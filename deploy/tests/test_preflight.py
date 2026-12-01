@@ -131,8 +131,8 @@ class DataChangeTest(unittest.TestCase):
 
     def test_this_release_names_exactly_the_tables_it_means_to_change(self):
         import preflight
-        # LD-068: V968 adds the CASE_REVIEW rows to role_permission. Back to an empty set in the next release.
-        self.assertEqual({"role_permission"},
+        # This release changes no existing row: the list is empty.
+        self.assertEqual(set(),
                          preflight.expected_changes(DEPLOY_DIR / "preflight" / "expected-data-changes.txt"))
 
 

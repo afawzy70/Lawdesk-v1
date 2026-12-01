@@ -5,6 +5,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -24,14 +25,17 @@ import com.lawdesk.api.FieldErrorException;
 import com.lawdesk.api.NotFoundException;
 import com.lawdesk.cases.CaseAccessPolicy;
 import com.lawdesk.cases.CaseLookup;
+import com.lawdesk.cases.CaseReviewers;
 import com.lawdesk.cases.CaseSummary;
 import com.lawdesk.courts.Court;
 import com.lawdesk.courts.CourtService;
 import com.lawdesk.notifications.NotificationPublisher;
+import com.lawdesk.notifications.NotificationTypes;
 import com.lawdesk.proceedings.ProceedingLookup;
 import com.lawdesk.proceedings.ProceedingLookup.ProceedingSummary;
 import com.lawdesk.security.ActorRef;
 import com.lawdesk.security.CurrentActor;
+import com.lawdesk.security.Permission;
 import com.lawdesk.users.UserDirectory;
 
 /**
@@ -60,9 +64,14 @@ class HearingService {
     private final CurrentActor currentActor;
     private final UserDirectory users;
     private final NotificationPublisher notifications;
+    private final AssigneeRequests requests;
+    private final CaseReviewers supervisors;
 
     HearingService(HearingRepository hearings, CaseLookup cases, CaseAccessPolicy access, ProceedingLookup proceedings,
-            CourtService courts, CurrentActor currentActor, UserDirectory users, NotificationPublisher notifications) {
+            CourtService courts, CurrentActor currentActor, UserDirectory users, NotificationPublisher notifications,
+            AssigneeRequests requests, CaseReviewers supervisors) {
+        this.requests = requests;
+        this.supervisors = supervisors;
         this.users = users;
         this.notifications = notifications;
         this.hearings = hearings;
@@ -85,11 +94,16 @@ class HearingService {
         Hearing hearing = new Hearing(proceeding.caseId(), proceedingId, null, actor, LegalDay.now());
         hearing.plan(request.hearingDate(), request.hearingTime(), request.purpose(), request.notes());
         requireMember(request.responsibleMemberId());
-        hearing.describe(request.chamber(), request.kind(), request.judgeOrExpert(), request.responsibleMemberId(),
-                request.attendees(), request.proceedingsSummary(), request.opponentsRequests(), request.requiredAction());
+        boolean held = needsApproval(proceeding.caseId(), null, request.responsibleMemberId(), actor);
+        hearing.describe(request.chamber(), request.kind(), request.judgeOrExpert(),
+                held ? null : request.responsibleMemberId(), request.attendees(), request.proceedingsSummary(),
+                request.opponentsRequests(), request.requiredAction());
         Hearing stored = store(hearing);
         cases.recordWorkEvent(proceeding.caseId(), HEARING_SCHEDULED, "Hearing scheduled for %s (%s) in proceeding %s"
                 .formatted(stored.getHearingDate(), stored.getPurpose(), numberOf(proceeding)));
+        if (held) {
+            ask(stored, legalCase, request.responsibleMemberId(), actor);
+        }
         return new Lookups().respond(stored, legalCase, proceeding, null, today);
     }
 
@@ -136,10 +150,19 @@ class HearingService {
                 || !Objects.equals(request.hearingTime(), hearing.getHearingTime());
         hearing.plan(request.hearingDate(), request.hearingTime(), request.purpose(), request.notes());
         requireMember(request.responsibleMemberId());
-        hearing.describe(request.chamber(), request.kind(), request.judgeOrExpert(), request.responsibleMemberId(),
-                request.attendees(), request.proceedingsSummary(), request.opponentsRequests(), request.requiredAction());
+        UUID current = hearing.getResponsibleMemberId();
+        boolean changed = !Objects.equals(current, request.responsibleMemberId());
+        boolean held = changed && needsApproval(hearing.getCaseId(), current, request.responsibleMemberId(), actor);
+        hearing.describe(request.chamber(), request.kind(), request.judgeOrExpert(),
+                held ? current : request.responsibleMemberId(), request.attendees(), request.proceedingsSummary(),
+                request.opponentsRequests(), request.requiredAction());
         hearing.touch(actor, LegalDay.now());
         Hearing stored = store(hearing);
+        if (held) {
+            ask(stored, legalCase, request.responsibleMemberId(), actor);
+        } else if (changed) {
+            requests.lapse(id, actor.id());
+        }
         if (moved) {
             cases.recordWorkEvent(hearing.getCaseId(), HEARING_RESCHEDULED, "Hearing in proceeding %s moved to %s%s"
                     .formatted(numberOf(proceeding), stored.getHearingDate(), timeSuffix(stored.getHearingTime())));
@@ -156,8 +179,6 @@ class HearingService {
                 ? hearings.lockById(id).orElseThrow(() -> new NotFoundException("hearing"))
                 : lockedCurrent(id, request.version());
         CaseSummary legalCase = writableCase(hearing.getCaseId());
-        // Handing a hearing to someone else distributes work: an assistant does not.
-        access.requireChange(hearing.getCaseId());
         requireScheduled(hearing);
         if (users.find(request.memberId()).isEmpty()) {
             throw new FieldErrorException("memberId", "Invalid");
@@ -166,13 +187,54 @@ class HearingService {
             throw new BusinessRuleException("HEARING_ALREADY_ASSIGNED", "the member is already responsible for the hearing");
         }
         ProceedingSummary proceeding = lockedProceeding(hearing.getProceedingId());
-        hearing.reassignTo(request.memberId());
-        hearing.touch(actor, LegalDay.now());
-        Hearing stored = store(hearing);
-        cases.recordWorkEvent(hearing.getCaseId(), "HEARING_REASSIGNED", "Hearing of %s in proceeding %s reassigned"
-                .formatted(stored.getHearingDate(), numberOf(proceeding)));
+        Hearing stored = hearing;
+        if (needsApproval(hearing.getCaseId(), hearing.getResponsibleMemberId(), request.memberId(), actor)) {
+            ask(hearing, legalCase, request.memberId(), actor);
+        } else {
+            requests.lapse(id, actor.id());
+            stored = handOver(hearing, proceeding, request.memberId(), actor);
+        }
         Lookups lookups = new Lookups();
         return lookups.respond(stored, legalCase, proceeding, lookups.nextOf(stored.getId()), LegalDay.today());
+    }
+
+    /** The open requests the signed-in supervisor may decide. */
+    @Transactional(readOnly = true)
+    List<AssigneeRequests.Pending> pendingAssignees(UUID caseId) {
+        return requests.pending(access.changeable("c"), caseId, currentActor.require().id());
+    }
+
+    /** The supervisor approves (the hearing changes hands) or rejects (it does not) an assistant's request. */
+    @Transactional
+    void decideAssignee(UUID requestId, HearingRequests.AssigneeDecision decision) {
+        ActorRef actor = currentActor.require();
+        AssigneeRequests.Open request = requests.find(requestId);
+        if (request == null) {
+            throw new NotFoundException("assignee request");
+        }
+        Hearing hearing = hearings.lockById(request.hearingId()).orElseThrow(() -> new NotFoundException("hearing"));
+        access.requireDistribute(request.caseId(), Permission.ASSIGN_CASE);
+        CaseSummary legalCase = writableCase(request.caseId());
+        requireScheduled(hearing);
+        if (request.requestedBy().equals(actor.id())) {
+            throw new BusinessRuleException(Rules.HEARING_ASSIGNEE_OWN_REQUEST, "somebody else decides this request");
+        }
+        // Read again under the hearing's lock: the request may have been decided or overtaken meanwhile.
+        if (!requests.decide(requestId, decision.approve(), decision.note(), actor.id())) {
+            throw new ConflictException("the request was decided already");
+        }
+        ProceedingSummary proceeding = lockedProceeding(hearing.getProceedingId());
+        if (decision.approve()) {
+            requireMember(request.memberId());
+            handOver(hearing, proceeding, request.memberId(), actor);
+        } else {
+            cases.recordWorkEvent(hearing.getCaseId(), "HEARING_ASSIGNEE_REJECTED",
+                    "Change of responsible member for the hearing of %s in proceeding %s rejected"
+                            .formatted(hearing.getHearingDate(), numberOf(proceeding)));
+        }
+        notifications.publish(request.requestedBy(), NotificationTypes.HEARING_ASSIGNEE_DECIDED, request.caseId(),
+                "HEARING:" + hearing.getId(), Map.of("caseReferenceNo", legalCase.referenceNo(),
+                        "hearingDate", hearing.getHearingDate().toString()), requestId.toString());
     }
 
     @Transactional
@@ -225,6 +287,7 @@ class HearingService {
             hearing.adjournment(request.adjournmentReason(), noDate, request.noNextDateReason());
         }
         Hearing stored = store(hearing);
+        requests.lapse(id, actor.id());
         String held = "Hearing of %s in proceeding %s".formatted(stored.getHearingDate(), numberOf(proceeding));
         UUID nextId = null;
         if (outcome == HearingStatus.ADJOURNED && noDate) {
@@ -283,6 +346,46 @@ class HearingService {
         next.describe(previous.getChamber(), previous.getKind(), previous.getJudgeOrExpert(),
                 previous.getResponsibleMemberId(), null, null, null, null);
         return next;
+    }
+
+    /**
+     * True when the signed-in user only assists on the case and is not merely taking a hearing nobody is responsible
+     * for: the change then waits for the head of the department. An assistant never leaves a hearing without a member.
+     */
+    private boolean needsApproval(UUID caseId, UUID current, UUID wanted, ActorRef actor) {
+        if (access.mayChange(caseId) || (current == null && (wanted == null || wanted.equals(actor.id())))) {
+            return false;
+        }
+        if (wanted == null) {
+            throw new BusinessRuleException(Rules.HEARING_ASSIGNEE_REQUIRED, "name the member who takes the hearing");
+        }
+        return true;
+    }
+
+    /** Stores the request, replacing an open one for another member, and tells the supervisors of the case. */
+    private void ask(Hearing hearing, CaseSummary legalCase, UUID member, ActorRef actor) {
+        AssigneeRequests.Open open = requests.openFor(hearing.getId());
+        if (open != null && open.memberId().equals(member)) {
+            return;
+        }
+        requests.lapse(hearing.getId(), actor.id());
+        UUID requestId = requests.add(hearing.getId(), hearing.getCaseId(), member, actor.id());
+        cases.recordWorkEvent(hearing.getCaseId(), "HEARING_ASSIGNEE_REQUESTED",
+                "Change of responsible member requested for the hearing of %s".formatted(hearing.getHearingDate()));
+        for (UUID supervisor : supervisors.holding(Permission.ASSIGN_CASE, hearing.getCaseId())) {
+            notifications.publish(supervisor, NotificationTypes.HEARING_ASSIGNEE_REQUESTED, hearing.getCaseId(),
+                    "HEARING:" + hearing.getId(), Map.of("caseReferenceNo", legalCase.referenceNo(),
+                            "hearingDate", hearing.getHearingDate().toString()), requestId.toString());
+        }
+    }
+
+    private Hearing handOver(Hearing hearing, ProceedingSummary proceeding, UUID member, ActorRef actor) {
+        hearing.reassignTo(member);
+        hearing.touch(actor, LegalDay.now());
+        Hearing stored = store(hearing);
+        cases.recordWorkEvent(hearing.getCaseId(), "HEARING_REASSIGNED", "Hearing of %s in proceeding %s reassigned"
+                .formatted(stored.getHearingDate(), numberOf(proceeding)));
+        return stored;
     }
 
     private void requireMember(UUID userId) {
@@ -395,6 +498,7 @@ class HearingService {
         private final Map<UUID, ProceedingSummary> proceedingSummaries = new HashMap<>();
         private final Map<UUID, Court> courtRecords = new HashMap<>();
         private final Map<UUID, String> memberNames = new HashMap<>();
+        private Map<UUID, AssigneeRequests.Open> openRequests;
 
         String memberName(UUID id) {
             return id == null ? null : memberNames.computeIfAbsent(id,
@@ -422,8 +526,13 @@ class HearingService {
                 UUID nextHearingId, LocalDate today) {
             Court court = courtRecords.computeIfAbsent(proceeding.courtId(),
                     key -> courts.find(key).orElseThrow(() -> new NotFoundException("court")));
+            if (openRequests == null) {
+                openRequests = requests.allOpen();
+            }
+            AssigneeRequests.Open open = openRequests.get(hearing.getId());
             return HearingRequests.Response.of(hearing, legalCase, proceeding, court, nextHearingId, today,
-                    memberName(hearing.getResponsibleMemberId()));
+                    memberName(hearing.getResponsibleMemberId()),
+                    open == null ? null : memberName(open.memberId()));
         }
     }
 }

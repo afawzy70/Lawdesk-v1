@@ -173,6 +173,7 @@ class HearingDatabaseIntegrityTest extends HearingTestSupport {
         }
         assertThat(filingOf(proceeding)).isEqualTo(LocalDate.parse(FILED));
         assertThat(rows("hearing")).isEqualTo(1);
+        jdbc.execute("truncate hearing_assignee_request"); // LD-069: history rows
         jdbc.update("delete from hearing");
 
         // The correction is under way first: the hearing waits for it, then sees the new filing date.
