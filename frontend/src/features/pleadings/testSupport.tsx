@@ -55,7 +55,7 @@ export function problem(status: number, extra: Record<string, unknown> = {}): Re
   });
 }
 
-export function signedIn(permissions: readonly Permission[]) {
+export function signedIn(permissions: readonly Permission[], roles: readonly string[] = []) {
   return {
     state: {
       status: 'signedIn' as const,
@@ -65,7 +65,7 @@ export function signedIn(permissions: readonly Permission[]) {
         displayName: 'Maha',
         email: 'maha@example.invalid',
         locale: 'en' as const,
-        roles: [],
+        roles: [...roles],
         permissions: [...permissions],
         mustChangePassword: false,
       },
@@ -77,12 +77,12 @@ export function signedIn(permissions: readonly Permission[]) {
 }
 
 /** Renders `ui` with a signed-in user holding `permissions` (everyone by default), in English or Arabic. */
-export function renderWith(ui: ReactNode, { permissions = PERMISSIONS, lang = 'en' }: { permissions?: readonly Permission[]; lang?: 'en' | 'ar' } = {}) {
+export function renderWith(ui: ReactNode, { permissions = PERMISSIONS, lang = 'en', roles = [] }: { permissions?: readonly Permission[]; lang?: 'en' | 'ar'; roles?: readonly string[] } = {}) {
   document.cookie = 'XSRF-TOKEN=test-token';
   return render(
     <MemoryRouter initialEntries={[`/?lang=${lang}`]}>
       <LocaleProvider>
-        <AuthContext.Provider value={signedIn(permissions)}>{ui}</AuthContext.Provider>
+        <AuthContext.Provider value={signedIn(permissions, roles)}>{ui}</AuthContext.Provider>
       </LocaleProvider>
     </MemoryRouter>,
   );

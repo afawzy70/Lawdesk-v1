@@ -256,4 +256,6 @@ export const casesEn = {
   'review.setting.save': 'Save the period',
   'review.setting.saved': 'Saved.',
   'review.setting.failed': 'The period could not be saved.',
+  'cases.event.JUDGMENT_ATTENDANCE_RECORDED': 'Attendance and service recorded',
+  'cases.event.LEGAL_DOCUMENT_FILED': 'Filing of a memo recorded',
 } as const;

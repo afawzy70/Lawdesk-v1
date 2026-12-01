@@ -8,6 +8,8 @@ import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Arrays;
 import java.util.Set;
 import java.util.UUID;
 
@@ -16,6 +18,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -35,7 +38,7 @@ import com.lawdesk.security.Permission;
 
 /**
  * Memos and correspondence of a case with their approval cycle (requirements section 12; docs/design/LD-DOC-05 section 7):
- * DRAFT, IN_REVIEW, APPROVED, SENT, ARCHIVED. Approving needs MEMO_APPROVE and the right to see the case, not to change it
+ * DRAFT, IN_REVIEW, APPROVED, SENT, FILED (LD-070), ARCHIVED. Approving needs MEMO_APPROVE and the right to see the case, not to change it
  * (viewing, changing and approving are separate rights, owner decision D3). SENT is a member's record that the document was
  * sent; {@code sent_via_integration} stays false because no sending integration exists.
  */
@@ -46,6 +49,9 @@ class LegalDocumentService {
     static final String IN_REVIEW = "IN_REVIEW";
     static final String APPROVED = "APPROVED";
     static final String SENT = "SENT";
+    static final String FILED = "FILED";
+    static final String NOT_FILABLE = "LEGAL_DOCUMENT_NOT_FILABLE";
+    static final String PROOF_IS_THE_DOCUMENT = "LEGAL_DOCUMENT_PROOF_IS_ITSELF";
     static final String ARCHIVED = "ARCHIVED";
 
     /** Stable rule codes, answered with 422. */
@@ -62,13 +68,23 @@ class LegalDocumentService {
                    l.description, l.document_id, d.file_name, d.current_version_no, l.status, l.submitted_by, l.submitted_at,
                    l.approved_by, ap.display_name as approved_name, l.approved_at, l.approval_note, l.sent_recorded, l.sent_on,
                    l.sent_method, l.sent_reference, l.sent_recorded_by, l.sent_recorded_at, l.sent_via_integration,
-                   l.archived_at, l.version, l.created_at, l.created_by, l.updated_at
+                   l.archived_at, l.version, l.created_at, l.created_by, l.updated_at,
+                   coalesce(cat.code in ('STATEMENT_OF_CLAIM', 'DEFENSE_MEMO', 'APPEAL_PLEADING'), false) as filable,
+                   f.filed_on, f.proof_document_id, pd.file_name as proof_file_name, f.reference as filing_reference,
+                   pl.due_on, pl.hearing_id, h.hearing_date,
+                   array(select claim_id from legal_document_claim k where k.legal_document_id = l.id order by 1) as claim_ids,
+                   array(select defense_id from legal_document_defense x where x.legal_document_id = l.id order by 1)
+                       as defense_ids
             from legal_document l
             join legal_case c on c.id = l.case_id
             left join lookup_value cat on cat.id = l.category_id
             left join app_user rm on rm.id = l.responsible_member_id
             left join app_user ap on ap.id = l.approved_by
-            left join case_document d on d.id = l.document_id""";
+            left join case_document d on d.id = l.document_id
+            left join legal_document_filing f on f.legal_document_id = l.id
+            left join case_document pd on pd.id = f.proof_document_id
+            left join legal_document_plan pl on pl.legal_document_id = l.id
+            left join hearing h on h.id = pl.hearing_id""";
 
     private final JdbcClient jdbc;
     private final CaseAccessPolicy access;
@@ -99,7 +115,7 @@ class LegalDocumentService {
     /** The register across the cases the user may see, filtered by status, case or category. */
     @Transactional(readOnly = true)
     Page<LegalDocumentRequests.View> register(String status, UUID caseId, UUID categoryId, Pageable pageable) {
-        if (status != null && !Set.of(DRAFT, IN_REVIEW, APPROVED, SENT, ARCHIVED).contains(status)) {
+        if (status != null && !Set.of(DRAFT, IN_REVIEW, APPROVED, SENT, FILED, ARCHIVED).contains(status)) {
             throw new FieldErrorException("status", "Unknown");
         }
         CaseAccessPolicy.Predicate visible = access.visibleCaseIds("l.case_id");
@@ -158,6 +174,7 @@ class LegalDocumentService {
                 values (:case, :category, :title, :date, :issuer, :addressee, :member, :description, :document, :actor,
                         :actor) returning id""").param("case", caseId).params(values(body)).param("actor", actor.id())
                 .query(UUID.class).single();
+        link(id, body);
         event(id, null, DRAFT, null, actor);
         cases.recordEvent(legalCase.id(), "LEGAL_DOCUMENT_ADDED", "Memo or letter \"%s\" registered (draft)"
                 .formatted(clip(body.title())));
@@ -181,6 +198,7 @@ class LegalDocumentService {
         if (updated == 0) {
             throw new ConflictException("memo or letter " + id + " was changed by someone else");
         }
+        link(id, body);
         cases.recordEvent(current.caseId(), "LEGAL_DOCUMENT_CHANGED", "Memo or letter \"%s\" changed".formatted(clip(body.title())));
         audit.recordWithChange("LEGAL_DOCUMENT_UPDATE", actor.id(), actor.username(), "LEGAL_DOCUMENT", id.toString(), null);
         return find(id);
@@ -300,14 +318,85 @@ class LegalDocumentService {
         return find(id);
     }
 
-    /** APPROVED or SENT to ARCHIVED (محفوظ). */
+    /**
+     * APPROVED or SENT to FILED (مودعة): only a memo or pleading, and only with the day and a document of the case that
+     * proves the filing. The system files nothing itself.
+     */
+    @Transactional
+    LegalDocumentRequests.View recordFiled(UUID id, LegalDocumentRequests.FiledRecord body) {
+        ActorRef actor = currentActor.require();
+        LegalDocumentRequests.View current = find(id);
+        writable(current.caseId());
+        if (!Set.of(APPROVED, SENT).contains(current.status())) {
+            throw new BusinessRuleException(TRANSITION, "only an approved or sent document is filed");
+        }
+        if (!current.filable()) {
+            throw new BusinessRuleException(NOT_FILABLE, "only a statement of claim, a defence memo or an appeal pleading is filed");
+        }
+        if (body.filedOn() == null) {
+            throw new FieldErrorException("filedOn", "NotNull");
+        }
+        if (body.filedOn().isAfter(LocalDate.now(KUWAIT))) {
+            throw new FieldErrorException("filedOn", "PastOrPresent");
+        }
+        if (body.proofDocumentId() == null) {
+            throw new FieldErrorException("proofDocumentId", "NotNull");
+        }
+        inCase("select exists (select 1 from case_document where id = :id and case_id = :c and withdrawn_at is null)",
+                body.proofDocumentId(), current.caseId(), "proofDocumentId");
+        if (body.proofDocumentId().equals(current.documentId())) {
+            throw new BusinessRuleException(PROOF_IS_THE_DOCUMENT, "the memo's own copy does not prove that it was filed");
+        }
+        String reference = optional(body.reference(), "reference", 200);
+        move(id, body.version(), current.status(), FILED, "archived_at = archived_at", actor, reference);
+        jdbc.sql("""
+                insert into legal_document_filing (legal_document_id, filed_on, proof_document_id, reference, recorded_by)
+                values (:id, :on, :proof, :reference, :actor)""").param("id", id).param("on", body.filedOn())
+                .param("proof", body.proofDocumentId()).param("reference", reference).param("actor", actor.id()).update();
+        cases.recordEvent(current.caseId(), "LEGAL_DOCUMENT_FILED", "Filing of memo or pleading \"%s\" on %s recorded"
+                .formatted(clip(current.title()), body.filedOn()));
+        return find(id);
+    }
+
+    @Transactional(readOnly = true)
+    LegalDocumentRequests.AlertSettings alertSettings() {
+        return new LegalDocumentRequests.AlertSettings(jdbc.sql("select lead_days from memo_alert_setting")
+                .query((rs, n) -> (Integer) rs.getObject("lead_days")).list().stream().filter(Objects::nonNull)
+                .findFirst().orElse(null));
+    }
+
+    /** The administrator or the legal affairs manager, as for the other alert periods. */
+    @Transactional
+    LegalDocumentRequests.AlertSettings saveAlertSettings(LegalDocumentRequests.AlertSettings input) {
+        ActorRef actor = currentActor.require();
+        boolean allowed = jdbc.sql("""
+                        select exists (select 1 from user_role ur join app_role r on r.id = ur.role_id
+                                       where ur.user_id = :user and r.code in ('ADMIN', 'LEGAL_MANAGER'))""")
+                .param("user", actor.id()).query(Boolean.class).single();
+        if (!allowed) {
+            throw new AccessDeniedException("the memo alert is set by the administrator or the legal affairs manager");
+        }
+        if (input.leadDays() != null && (input.leadDays() < 0 || input.leadDays() > 365)) {
+            throw new FieldErrorException("leadDays", "Range");
+        }
+        Integer before = alertSettings().leadDays();
+        jdbc.sql("""
+                        insert into memo_alert_setting (lead_days, updated_by) values (:days, :actor)
+                        on conflict (id) do update set lead_days = :days, updated_at = now(), updated_by = :actor""")
+                .param("days", input.leadDays()).param("actor", actor.id()).update();
+        audit.recordWithChange("MEMO_ALERT_SETTINGS", actor.id(), actor.username(), "MEMO_ALERT_SETTING", "settings",
+                before + " -> " + input.leadDays());
+        return input;
+    }
+
+    /** APPROVED, SENT or FILED to ARCHIVED (محفوظ). */
     @Transactional
     LegalDocumentRequests.View archive(UUID id, LegalDocumentRequests.Note body) {
         ActorRef actor = currentActor.require();
         LegalDocumentRequests.View current = find(id);
         writable(current.caseId());
-        if (!Set.of(APPROVED, SENT).contains(current.status())) {
-            throw new BusinessRuleException(TRANSITION, "only an approved or sent document is archived");
+        if (!Set.of(APPROVED, SENT, FILED).contains(current.status())) {
+            throw new BusinessRuleException(TRANSITION, "only an approved, sent or filed document is archived");
         }
         move(id, body.version(), current.status(), ARCHIVED, "archived_at = now()", actor, note(body.note()));
         cases.recordEvent(current.caseId(), "LEGAL_DOCUMENT_ARCHIVED", "Memo or letter \"%s\" archived"
@@ -408,6 +497,45 @@ class LegalDocumentService {
                 .param("id", body.documentId()).param("c", caseId).query(Boolean.class).single()) {
             throw new FieldErrorException("documentId", "NotInCase");
         }
+        inCase("select exists (select 1 from hearing where id = :id and case_id = :c)", body.hearingId(), caseId, "hearingId");
+        for (UUID claim : distinct(body.claimIds())) {
+            inCase("select exists (select 1 from claim where id = :id and case_id = :c)", claim, caseId, "claimIds");
+        }
+        for (UUID defense : distinct(body.defenseIds())) {
+            inCase("select exists (select 1 from defense where id = :id and case_id = :c)", defense, caseId, "defenseIds");
+        }
+    }
+
+    /** The due date, the hearing, the requests and the defences the memo is for; each save states them all. */
+    private void link(UUID id, LegalDocumentRequests.Body body) {
+        jdbc.sql("""
+                insert into legal_document_plan (legal_document_id, due_on, hearing_id) values (:id, :due, :hearing)
+                on conflict (legal_document_id) do update set due_on = :due, hearing_id = :hearing""")
+                .param("id", id).param("due", body.dueOn()).param("hearing", body.hearingId()).update();
+        jdbc.sql("delete from legal_document_claim where legal_document_id = :id").param("id", id).update();
+        jdbc.sql("delete from legal_document_defense where legal_document_id = :id").param("id", id).update();
+        for (UUID claim : distinct(body.claimIds())) {
+            jdbc.sql("insert into legal_document_claim (legal_document_id, claim_id) values (:id, :other)")
+                    .param("id", id).param("other", claim).update();
+        }
+        for (UUID defense : distinct(body.defenseIds())) {
+            jdbc.sql("insert into legal_document_defense (legal_document_id, defense_id) values (:id, :other)")
+                    .param("id", id).param("other", defense).update();
+        }
+    }
+
+    private static List<UUID> distinct(List<UUID> ids) {
+        return ids == null ? List.of() : ids.stream().filter(Objects::nonNull).distinct().toList();
+    }
+
+    private void inCase(String sql, UUID id, UUID caseId, String field) {
+        if (id != null && !jdbc.sql(sql).param("id", id).param("c", caseId).query(Boolean.class).single()) {
+            throw new FieldErrorException(field, "NotInCase");
+        }
+    }
+
+    private static List<UUID> uuids(ResultSet rs, String column) throws SQLException {
+        return Arrays.stream((Object[]) rs.getArray(column).getArray()).map(UUID.class::cast).toList();
     }
 
     private static Map<String, Object> values(LegalDocumentRequests.Body body) {
@@ -473,7 +601,12 @@ class LegalDocumentService {
                 rs.getBoolean("sent_recorded"), rs.getObject("sent_on", LocalDate.class), rs.getString("sent_method"),
                 rs.getString("sent_reference"), rs.getObject("sent_recorded_by", UUID.class), instant(rs, "sent_recorded_at"),
                 rs.getBoolean("sent_via_integration"), instant(rs, "archived_at"), rs.getLong("version"),
-                instant(rs, "created_at"), rs.getObject("created_by", UUID.class), instant(rs, "updated_at"));
+                instant(rs, "created_at"), rs.getObject("created_by", UUID.class), instant(rs, "updated_at"),
+                rs.getBoolean("filable"), rs.getObject("filed_on", LocalDate.class),
+                rs.getObject("proof_document_id", UUID.class), rs.getString("proof_file_name"),
+                rs.getString("filing_reference"), rs.getObject("due_on", LocalDate.class),
+                rs.getObject("hearing_id", UUID.class), rs.getObject("hearing_date", LocalDate.class), uuids(rs, "claim_ids"),
+                uuids(rs, "defense_ids"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

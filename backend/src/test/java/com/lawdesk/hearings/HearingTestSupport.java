@@ -55,6 +55,7 @@ abstract class HearingTestSupport extends PostgresTestSupport {
     void removeOperationsRecords() {
         dropPause();
         jdbc.execute("truncate hearing_assignee_request"); // LD-069: history rows
+        jdbc.execute("truncate judgment_attendance, legal_document_filing, legal_document_plan, legal_document_claim, legal_document_defense, memo_alert_setting"); // LD-070
         jdbc.update("delete from hearing where adjourned_from_id is not null");
         jdbc.update("delete from hearing");
         jdbc.update("delete from special_decision");

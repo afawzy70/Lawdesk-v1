@@ -198,7 +198,7 @@ export const listCategories = (signal?: AbortSignal) => read<CategoryValue[]>('/
 
 // ---- memos and correspondence --------------------------------------------------------------------------------------
 
-export const LEGAL_STATUSES = ['DRAFT', 'IN_REVIEW', 'APPROVED', 'SENT', 'ARCHIVED'] as const;
+export const LEGAL_STATUSES = ['DRAFT', 'IN_REVIEW', 'APPROVED', 'SENT', 'FILED', 'ARCHIVED'] as const;
 export type LegalStatus = (typeof LEGAL_STATUSES)[number];
 
 export interface LegalDocument {
@@ -237,6 +237,16 @@ export interface LegalDocument {
   version: number;
   createdAt: string;
   updatedAt: string;
+  filable: boolean;
+  filedOn: string | null;
+  proofDocumentId: string | null;
+  proofFileName: string | null;
+  filingReference: string | null;
+  dueOn: string | null;
+  hearingId: string | null;
+  hearingDate: string | null;
+  claimIds: string[];
+  defenseIds: string[];
 }
 
 export interface LegalDocumentBody {
@@ -248,6 +258,10 @@ export interface LegalDocumentBody {
   responsibleMemberId: string | null;
   description: string | null;
   documentId: string | null;
+  dueOn: string | null;
+  hearingId: string | null;
+  claimIds: string[];
+  defenseIds: string[];
   version?: number;
 }
 
@@ -292,6 +306,18 @@ export const recordSent = (id: string, sentOn: string, method: string, reference
     reference: reference.trim() === '' ? null : reference.trim(),
     version,
   });
+
+export const recordFiled = (id: string, filedOn: string, proofDocumentId: string, reference: string, version: number) =>
+  send<LegalDocument>('POST', `${legalPath(id)}/record-filed`, {
+    filedOn,
+    proofDocumentId,
+    reference: reference.trim() === '' ? null : reference.trim(),
+    version,
+  });
+
+const MEMO_ALERT = '/api/v1/legal-documents/alert-settings';
+export const getMemoAlert = (signal?: AbortSignal) => read<{ leadDays: number | null }>(MEMO_ALERT, signal);
+export const saveMemoAlert = (leadDays: number | null) => send<{ leadDays: number | null }>('PUT', MEMO_ALERT, { leadDays });
 
 // ---- enforcement -----------------------------------------------------------------------------------------------------
 

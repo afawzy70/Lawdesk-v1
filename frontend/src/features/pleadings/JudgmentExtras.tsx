@@ -12,9 +12,11 @@ interface Props {
   extras: Extras;
   /** The judgment's own summary, offered as the operative text when completing a judgment recorded before section 9. */
   summary: string | null;
+  /** True while a new judgment is being recorded: every claim then needs a result. */
+  recording?: boolean;
 }
 
-export function JudgmentExtras({ caseId, extras, summary }: Props) {
+export function JudgmentExtras({ caseId, extras, summary, recording = false }: Props) {
   const { t, locale } = useI18n();
   const claims = useLoad((signal) => listClaims(caseId, signal), [caseId]);
   const defenses = useLoad((signal) => listDefenses(caseId, signal), [caseId]);
@@ -91,6 +93,7 @@ export function JudgmentExtras({ caseId, extras, summary }: Props) {
       <fieldset className="case-fieldset">
         <legend>{t('pl.judgment.claimResults')}</legend>
         {(claims.data ?? []).length === 0 ? <p>{t('pl.judgment.noClaims')}</p> : null}
+        {recording && (claims.data ?? []).length > 0 ? <p className="case-field-hint">{t('pl.judgment.everyClaim')}</p> : null}
         {(claims.data ?? []).map((c) => {
           const entry = extras.claims[c.id] ?? BLANK;
           return (

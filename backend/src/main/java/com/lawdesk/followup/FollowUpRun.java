@@ -35,9 +35,11 @@ public class FollowUpRun {
     private final DateReminders dates;
 
     private final CaseReviewReminders reviews;
+    private final MemoReminders memos;
 
     FollowUpRun(JdbcClient jdbc, NotificationPublisher notifications, TaskFollowUp tasks, DateReminders dates,
-            CaseReviewReminders reviews) {
+            CaseReviewReminders reviews, MemoReminders memos) {
+        this.memos = memos;
         this.reviews = reviews;
         this.jdbc = jdbc;
         this.notifications = notifications;
@@ -92,6 +94,7 @@ public class FollowUpRun {
         raised += taskOutcome.notifications();
         raised += dates.raise();
         raised += reviews.raise();
+        raised += memos.raise(today);
         return new Result(marked, raised, taskOutcome.lateTasks());
     }
 
