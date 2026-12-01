@@ -1,6 +1,7 @@
 package com.lawdesk.hearings;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
@@ -78,6 +79,21 @@ class HearingController {
     @PreAuthorize(Permission.Codes.HEARING_MANAGE)
     HearingRequests.Response reassign(@PathVariable UUID id, @Valid @RequestBody HearingRequests.Reassign request) {
         return service.reassign(id, request);
+    }
+
+    /** LD-069: the requests of assistants awaiting the caller's decision, of one case when given. */
+    @GetMapping("/hearings/assignee-requests")
+    @PreAuthorize(Permission.Codes.ASSIGN_CASE)
+    List<AssigneeRequests.Pending> assigneeRequests(@RequestParam(required = false) UUID caseId) {
+        return service.pendingAssignees(caseId);
+    }
+
+    @PostMapping("/hearings/assignee-requests/{requestId}/decision")
+    @PreAuthorize(Permission.Codes.ASSIGN_CASE)
+    ResponseEntity<Void> decideAssignee(@PathVariable UUID requestId,
+            @Valid @RequestBody HearingRequests.AssigneeDecision decision) {
+        service.decideAssignee(requestId, decision);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/hearings/{id}/next-hearing")

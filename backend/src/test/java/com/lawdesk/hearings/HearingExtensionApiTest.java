@@ -34,6 +34,7 @@ class HearingExtensionApiTest extends HearingTestSupport {
     void removeUsers() {
         // Runs before the base class clean-up: notifications and hearings refer to the users and must go first.
         dropPause();
+        jdbc.execute("truncate hearing_assignee_request"); // LD-069: history rows
         jdbc.update("delete from hearing where adjourned_from_id is not null");
         jdbc.update("delete from hearing");
         com.lawdesk.platform.OperationsTestData.deleteAll(jdbc);

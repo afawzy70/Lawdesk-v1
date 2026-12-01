@@ -10,6 +10,7 @@ import { casePath } from '../../cases/paths';
 import { numberOf } from '../../proceedings/dates';
 import { addDays, formatDay, formatTime, legalToday } from '../days';
 import { loadError } from '../formErrors';
+import { AssigneeRequests } from './AssigneeRequests';
 import { HearingFollowUp } from './HearingFollowUp';
 import { HearingResultForm, RescheduleHearingForm } from './HearingForms';
 import {
@@ -50,6 +51,7 @@ export function HearingsPage() {
   const [result, setResult] = useState<Result | null>(null);
   const [open, setOpen] = useState<Open>(null);
   const [saved, setSaved] = useState(false);
+  const [asked, setAsked] = useState<string | null>(null);
   const requestKey = `${JSON.stringify(filter)}#${String(reload)}`;
 
   useEffect(() => {
@@ -73,13 +75,15 @@ export function HearingsPage() {
     return <AccessDeniedPage />;
   }
 
-  const onSaved = () => {
+  const onSaved = (hearing?: Hearing) => {
+    setAsked(hearing?.pendingResponsibleMemberName ?? null);
     setOpen(null);
     setSaved(true);
     setReload((n) => n + 1);
   };
   const show = (next: Open) => {
     setSaved(false);
+    setAsked(null);
     setOpen(next);
   };
 
@@ -101,6 +105,11 @@ export function HearingsPage() {
       <td>
         {t(`operations.hearingStatus.${h.status}`)}
         {h.awaitingResult ? <span className="ops-badge ops-badge-warn">{t('operations.hearing.awaiting')}</span> : null}
+        {h.pendingResponsibleMemberName ? (
+          <span className="ops-badge ops-badge-warn">
+            {t('operations.assignee.pending', { name: h.pendingResponsibleMemberName })}
+          </span>
+        ) : null}
       </td>
       <td>
         {h.status === 'SCHEDULED' ? (
@@ -185,6 +194,7 @@ export function HearingsPage() {
       {saved ? (
         <p role="status" className="ops-saved">
           {t('operations.hearing.saved')}
+          {asked === null ? null : ` ${t('operations.assignee.asked', { name: asked })}`}
         </p>
       ) : null}
 
@@ -208,6 +218,8 @@ export function HearingsPage() {
           }}
         />
       ) : null}
+
+      <AssigneeRequests refresh={reload} onDecided={() => { setReload((n) => n + 1); }} />
 
       <HearingFollowUp refresh={reload} />
 

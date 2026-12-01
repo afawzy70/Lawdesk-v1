@@ -173,6 +173,6 @@ export function changeManualDateStatus(id: string, status: ManualDate['status'],
 }
 
 /** Hands a scheduled hearing to another member without moving it (the one-click answer to a conflict: the case's alternate). */
-export function reassignHearing(hearingId: string, memberId: string): Promise<unknown> {
-  return api(`/api/v1/hearings/${encodeURIComponent(hearingId)}/reassign`, { method: 'POST', body: { memberId } });
+export function reassignHearing(hearingId: string, memberId: string): Promise<{ pendingResponsibleMemberName?: string | null } | undefined> {
+  return api<{ pendingResponsibleMemberName?: string | null } | undefined>(`/api/v1/hearings/${encodeURIComponent(hearingId)}/reassign`, { method: 'POST', body: { memberId } });
 }

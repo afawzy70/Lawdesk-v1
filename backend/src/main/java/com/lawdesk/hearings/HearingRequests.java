@@ -60,6 +60,14 @@ final class HearingRequests {
     record Reassign(@NotNull UUID memberId, Long version) {
     }
 
+    /** The supervisor's answer to an assistant's request to hand a hearing to another member (LD-069). */
+    record AssigneeDecision(@NotNull Boolean approve, @Size(max = 500) String note) {
+
+        AssigneeDecision {
+            note = LegalDay.trimToNull(note);
+        }
+    }
+
     /** Only a scheduled hearing changes; case, proceeding and the hearing it continues stay. */
     record Update(
             @NotNull LocalDate hearingDate,
@@ -135,10 +143,10 @@ final class HearingRequests {
             String chamber, HearingKind kind, String judgeOrExpert, UUID responsibleMemberId,
             String responsibleMemberName, String attendees, String proceedingsSummary, String opponentsRequests,
             String requiredAction, String adjournmentReason, boolean noNextDate, String noNextDateReason,
-            boolean followUp) {
+            boolean followUp, String pendingResponsibleMemberName) {
 
         static Response of(Hearing h, CaseSummary legalCase, ProceedingSummary proceeding, Court court,
-                UUID nextHearingId, LocalDate today, String responsibleMemberName) {
+                UUID nextHearingId, LocalDate today, String responsibleMemberName, String pendingResponsibleMemberName) {
             return new Response(h.getId(), h.getCaseId(), legalCase.referenceNo(), legalCase.title(),
                     h.getProceedingId(), proceeding.stage(), court.getId(), court.getCode(), court.getNameAr(),
                     court.getNameEn(), proceeding.courtCaseNumber(), proceeding.courtCaseYear(), h.getHearingDate(),
@@ -147,7 +155,7 @@ final class HearingRequests {
                     h.getUpdatedAt(), h.getChamber(), h.getKind(), h.getJudgeOrExpert(), h.getResponsibleMemberId(),
                     responsibleMemberName, h.getAttendees(), h.getProceedingsSummary(), h.getOpponentsRequests(),
                     h.getRequiredAction(), h.getAdjournmentReason(), h.isNoNextDate(), h.getNoNextDateReason(),
-                    h.isFollowUpFlag());
+                    h.isFollowUpFlag(), pendingResponsibleMemberName);
         }
     }
 }

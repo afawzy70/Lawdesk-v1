@@ -16,6 +16,11 @@ final class Rules {
     /** QAD-032: answered by the proceeding update when its filing date would move after one of its hearings. */
     static final String FILING_AFTER_DEPENDENT_HEARING = "FILING_AFTER_DEPENDENT_HEARING";
 
+    /** LD-069: an assistant does not leave a hearing without a responsible member. */
+    static final String HEARING_ASSIGNEE_REQUIRED = "HEARING_ASSIGNEE_REQUIRED";
+    /** LD-069: whoever asked for the change does not decide it. */
+    static final String HEARING_ASSIGNEE_OWN_REQUEST = "HEARING_ASSIGNEE_OWN_REQUEST";
+
     private Rules() {
     }
 }

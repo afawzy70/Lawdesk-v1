@@ -90,7 +90,7 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
             Map.entry("precedents", "case_precedent_link"), Map.entry("followups", "gap_followup"),
             Map.entry("grants", "case_grant"), Map.entry("involvements", "case_org_involvement"),
             Map.entry("assertions", "proceeding"), Map.entry("versions", "#int"), Map.entry("counsel", "case_party_counsel"),
-            Map.entry("links", "evidence_link"), Map.entry("assignments", "case_assignment"), Map.entry("facts", "case_fact"), Map.entry("parties", "party"));
+            Map.entry("links", "evidence_link"), Map.entry("assignments", "case_assignment"), Map.entry("assignee-requests", "hearing_assignee_request"), Map.entry("facts", "case_fact"), Map.entry("parties", "party"));
 
     /**
      * Handlers whose body cannot be generated from the DTO alone (cross-field rules, ids of other records, business enums).
@@ -323,6 +323,9 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
                         'SYNTH-DOC assigned', 'x', true, gen_random_uuid(), gen_random_uuid()) returning id"""), USER));
         ids.put("case_review", insert("""
                 insert into case_review (case_id, action, acted_by) values (?, 'SUBMITTED', ?) returning id""", legalCase, USER));
+        ids.put("hearing_assignee_request", insert("""
+                insert into hearing_assignee_request (hearing_id, case_id, member_id, requested_by) values (?, ?, ?, ?)
+                returning id""", ids.get("hearing"), legalCase, legal, USER));
         ids.put("case_org_involvement", insert("""
                 insert into case_org_involvement (case_id, sector_name_snapshot, created_by, updated_by) values (?, 'SYNTH-DOC', ?, ?) returning id""",
                 legalCase, USER, USER));

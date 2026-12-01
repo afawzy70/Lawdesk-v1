@@ -86,6 +86,7 @@ class CaseVisibilityPredicateEquivalenceTest extends PostgresTestSupport {
         TestActors.signOut();
         jdbc.update("delete from task where title = 'eqv'");
         jdbc.update("delete from case_grant where case_id in (select id from legal_case where reference_no like 'EQV-%')");
+        jdbc.execute("truncate hearing_assignee_request"); // LD-069: history rows
         jdbc.execute("truncate case_review"); // LD-068: append-only review steps
         jdbc.execute("truncate case_assignment"); // LD-067: history rows are never deleted one by one
         jdbc.update("delete from legal_case where reference_no like 'EQV-%'");

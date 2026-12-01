@@ -125,6 +125,8 @@ export const wp6En = {
   'wp6.notification.type.CASE_REVIEW_REQUESTED': 'Cases waiting for review',
   'wp6.notification.type.CASE_RETURNED': 'Cases returned for completion',
   'wp6.notification.type.CASE_REVIEW_LATE': 'Late case reviews',
+  'wp6.notification.type.HEARING_ASSIGNEE_REQUESTED': 'Requests to change a hearing’s member',
+  'wp6.notification.type.HEARING_ASSIGNEE_DECIDED': 'Decisions on those requests',
   'wp6.notification.CASE_NEW': 'A new case {caseReferenceNo} was assigned to you.',
   'wp6.notification.HEARING_UPCOMING': 'A hearing of case {caseReferenceNo} is on {date} {time}.',
   'wp6.notification.EXPERT_SESSION_UPCOMING': 'An expert session in case {caseReferenceNo} is on {date} {time}.',

@@ -268,6 +268,8 @@ export const wp3En = {
   'wp3.notification.CASE_REVIEW_REQUESTED': 'Case {caseReferenceNo} is waiting for your review.',
   'wp3.notification.CASE_RETURNED': 'Case {caseReferenceNo} was returned for completion.',
   'wp3.notification.CASE_REVIEW_LATE': 'The review of case {caseReferenceNo} is late.',
+  'wp3.notification.HEARING_ASSIGNEE_REQUESTED': 'A change of the responsible member for the hearing of {hearingDate} in case {caseReferenceNo} awaits your approval.',
+  'wp3.notification.HEARING_ASSIGNEE_DECIDED': 'Your request about the hearing of {hearingDate} in case {caseReferenceNo} was decided.',
   'wp3.notification.RISK_HIGH': 'Case {caseReferenceNo} now has a high risk level ({level}).',
   'wp3.notification.unknown': 'You have a notification.',
 } as const;

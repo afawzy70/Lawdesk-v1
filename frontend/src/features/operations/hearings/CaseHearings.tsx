@@ -6,6 +6,7 @@ import { numberOf } from '../../proceedings/dates';
 import { listProceedings, type Proceeding } from '../../proceedings/proceedingsApi';
 import { formatDay, formatTime } from '../days';
 import { loadError } from '../formErrors';
+import { AssigneeRequests } from './AssigneeRequests';
 import { HearingResultForm, NextHearingForm, RescheduleHearingForm, ScheduleHearingForm } from './HearingForms';
 import { listCaseHearings, type Hearing } from './hearingsApi';
 
@@ -37,6 +38,7 @@ export function CaseHearings({ caseId }: Props) {
   const [result, setResult] = useState<Result | null>(null);
   const [open, setOpen] = useState<Open>(null);
   const [saved, setSaved] = useState(false);
+  const [asked, setAsked] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -57,7 +59,8 @@ export function CaseHearings({ caseId }: Props) {
   }, [caseId, reload]);
 
   const current = result?.key === reload ? result : null;
-  const onSaved = () => {
+  const onSaved = (hearing?: Hearing) => {
+    setAsked(hearing?.pendingResponsibleMemberName ?? null);
     setOpen(null);
     setSaved(true);
     setReload((n) => n + 1);
@@ -67,6 +70,7 @@ export function CaseHearings({ caseId }: Props) {
   };
   const show = (next: Open) => {
     setSaved(false);
+    setAsked(null);
     setOpen(next);
   };
 
@@ -170,6 +174,13 @@ export function CaseHearings({ caseId }: Props) {
                     {h.noNextDateReason}
                   </p>
                 )}
+                {h.pendingResponsibleMemberName ? (
+                  <p className="ops-wrap">
+                    <span className="ops-badge ops-badge-warn">
+                      {t('operations.assignee.pending', { name: h.pendingResponsibleMemberName })}
+                    </span>
+                  </p>
+                ) : null}
                 {h.notes === null ? null : <p className="ops-wrap ops-hint">{h.notes}</p>}
                 {h.followUp ? (
                   <div className="ops-actions">
@@ -225,8 +236,10 @@ export function CaseHearings({ caseId }: Props) {
       {saved ? (
         <p role="status" className="ops-saved">
           {t('operations.hearing.saved')}
+          {asked === null ? null : ` ${t('operations.assignee.asked', { name: asked })}`}
         </p>
       ) : null}
+      <AssigneeRequests caseId={caseId} refresh={reload} onDecided={() => { setReload((n) => n + 1); }} />
       {body()}
     </section>
   );

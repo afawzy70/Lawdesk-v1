@@ -129,6 +129,8 @@ export const wp6Ar: Record<Keys, string> = {
   'wp6.notification.type.CASE_REVIEW_REQUESTED': 'قضايا تنتظر المراجعة',
   'wp6.notification.type.CASE_RETURNED': 'قضايا أُعيدت للاستكمال',
   'wp6.notification.type.CASE_REVIEW_LATE': 'تأخر مراجعة القضايا',
+  'wp6.notification.type.HEARING_ASSIGNEE_REQUESTED': 'طلبات تغيير مسؤول الجلسة',
+  'wp6.notification.type.HEARING_ASSIGNEE_DECIDED': 'قرارات طلبات تغيير مسؤول الجلسة',
   'wp6.notification.CASE_NEW': 'أُسندت إليك قضية جديدة {caseReferenceNo}.',
   'wp6.notification.HEARING_UPCOMING': 'جلسة في القضية {caseReferenceNo} بتاريخ {date} {time}.',
   'wp6.notification.EXPERT_SESSION_UPCOMING': 'جلسة خبراء في القضية {caseReferenceNo} بتاريخ {date} {time}.',
