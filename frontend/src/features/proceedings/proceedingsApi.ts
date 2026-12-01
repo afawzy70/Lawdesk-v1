@@ -3,7 +3,7 @@ import { LIST_PAGE_SIZE, listAll } from '../../api/pagedList';
 import type { PagedResult } from '../../components/PagedSelect';
 import type { CircuitSummary } from '../courts/circuitsApi';
 import type { Court } from '../courts/courtsApi';
-import type { JudgmentDetailsInput } from '../pleadings/api';
+import type { JudgmentDetailsInput, ClaimResultInput } from '../pleadings/api';
 
 /** Proceedings, judgments and special decisions of a case (LD-019…LD-023, docs/delivery/PHASE-4-ACCEPTANCE.md). */
 export const STAGES = ['FIRST_INSTANCE', 'APPEAL', 'CASSATION', 'CONSTITUTIONAL', 'ENFORCEMENT', 'GRIEVANCE'] as const;
@@ -130,6 +130,8 @@ export interface JudgmentInput {
   summary: string | null;
   /** Left out, the extended fields are untouched; given, it replaces all of them. */
   details?: JudgmentDetailsInput;
+  /** Only when recording: the result on every registered claim, stored with the judgment or not at all. */
+  claimResults?: ClaimResultInput[];
   version?: number;
 }
 

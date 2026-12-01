@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Permission } from '../../api/permissions';
-import { CASE, problem, renderWith, serve } from '../pleadings/testSupport';
+import { CASE, page, problem, renderWith, serve } from '../pleadings/testSupport';
 import type { LegalDocument } from './api';
 import { CaseLegalDocuments } from './CaseLegalDocuments';
 
@@ -46,6 +46,16 @@ const legal = (id: string, status: LegalDocument['status'], extra: Partial<Legal
   version: 3,
   createdAt: '2026-05-01T08:00:00Z',
   updatedAt: '2026-05-01T08:00:00Z',
+  filable: false,
+  filedOn: null,
+  proofDocumentId: null,
+  proofFileName: null,
+  filingReference: null,
+  dueOn: null,
+  hearingId: null,
+  hearingDate: null,
+  claimIds: [],
+  defenseIds: [],
   ...extra,
 });
 
@@ -247,5 +257,89 @@ describe('memos and correspondence of a case', () => {
     expect(screen.getByText('مسودة')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'تسجيل مذكرة أو كتاب' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /إرسال للمراجعة/ })).not.toBeInTheDocument();
+  });
+
+  it('files an approved memo only with a date and a document that proves it (LD-070)', async () => {
+    const user = userEvent.setup();
+    const backend = serve({
+      ...base,
+      [`GET ${LIST}`]: [legal('l1', 'APPROVED', { filable: true, dueOn: '2026-05-20', hearingDate: '2026-05-21' })],
+      [`GET /api/v1/cases/${CASE}/documents`]: page([
+        { id: 'doc1', title: 'The memo itself' },
+        { id: 'receipt', title: 'Filing receipt' },
+      ]),
+      'POST /api/v1/legal-documents/l1/record-filed': legal('l1', 'FILED', { filable: true }),
+    });
+    renderWith(<CaseLegalDocuments caseId={CASE} editable />, { permissions: AUTHOR });
+    expect(await screen.findByText('Due: 20/05/2026')).toBeVisible();
+    expect(screen.getByText('For the hearing of 21/05/2026')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Record filing' }));
+    const group = screen.getByRole('group', { name: 'Record filing' });
+    await user.click(within(group).getByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter the filing date');
+    await within(group).findByRole('option', { name: 'Filing receipt' });
+    expect(within(group).queryByRole('option', { name: 'The memo itself' })).not.toBeInTheDocument();
+    fireEvent.change(within(group).getByLabelText('Filing date'), { target: { value: '2026-05-05' } });
+    await user.selectOptions(within(group).getByLabelText('Document that proves the filing'), 'receipt');
+    await user.click(within(group).getByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByText('The document moved to “Filed”.')).toBeVisible();
+    expect(backend.to('POST', '/api/v1/legal-documents/l1/record-filed')[0]?.body).toEqual({
+      filedOn: '2026-05-05',
+      proofDocumentId: 'receipt',
+      reference: null,
+      version: 3,
+    });
+  });
+
+  it('shows a recorded filing, and links a new memo to its due date, hearing, request and defence (LD-070)', async () => {
+    const user = userEvent.setup();
+    const backend = serve({
+      ...base,
+      [`GET ${LIST}`]: [legal('l1', 'FILED', { filable: true, filedOn: '2026-05-05', proofDocumentId: 'receipt', filingReference: 'E-9' })],
+      [`GET /api/v1/cases/${CASE}/hearings`]: page([{ id: 'h1', hearingDate: '2026-06-01' }]),
+      [`GET /api/v1/cases/${CASE}/claims`]: [{ id: 'c1', seq: 1, text: 'Compensation' }],
+      [`GET /api/v1/cases/${CASE}/defenses`]: [{ id: 'd1', seq: 1, title: 'Late filing' }],
+      [`POST ${LIST}`]: legal('l9', 'DRAFT'),
+    });
+    renderWith(<CaseLegalDocuments caseId={CASE} editable />, { permissions: AUTHOR });
+    expect(await screen.findByText(/Filed on 05\/05\/2026/)).toHaveTextContent('E-9');
+    expect(screen.getByRole('link', { name: 'Proof of filing' })).toHaveAttribute('href', '/api/v1/documents/receipt/content');
+    await user.click(screen.getByRole('button', { name: 'Register a memo or letter' }));
+    const form = screen.getByRole('form', { name: 'Register a memo or letter' });
+    await user.type(within(form).getByLabelText('Name'), 'Memo no. 3');
+    fireEvent.change(within(form).getByLabelText('Due date'), { target: { value: '2026-05-30' } });
+    await within(form).findByRole('option', { name: '01/06/2026' });
+    await user.selectOptions(within(form).getByLabelText('For the hearing of'), 'h1');
+    await user.click(await within(form).findByLabelText('1. Compensation'));
+    await user.click(await within(form).findByLabelText('1. Late filing'));
+    await user.click(within(form).getByLabelText('1. Late filing'));
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+    await waitFor(() => { expect(backend.to('POST', LIST)).toHaveLength(1); });
+    expect(backend.to('POST', LIST)[0]?.body).toMatchObject({ dueOn: '2026-05-30', hearingId: 'h1', claimIds: ['c1'], defenseIds: [] });
+  });
+
+  it('lets the roles that set alert periods set the memo alert, and nobody else see it (LD-070)', async () => {
+    const user = userEvent.setup();
+    const answers = [problem(403), { leadDays: null }];
+    const backend = serve({
+      ...base,
+      [`GET ${LIST}`]: [],
+      'GET /api/v1/legal-documents/alert-settings': { leadDays: 4 },
+      'PUT /api/v1/legal-documents/alert-settings': () => answers.shift(),
+    });
+    const manager = renderWith(<CaseLegalDocuments caseId={CASE} editable />, { permissions: AUTHOR, roles: ['LEGAL_MANAGER'] });
+    const days = await screen.findByLabelText('Days before the due date');
+    expect(days).toHaveValue(4);
+    await user.click(screen.getByRole('button', { name: 'Save the alert' }));
+    expect(await screen.findByRole('status')).toBeVisible();
+    await user.clear(days);
+    await user.click(screen.getByRole('button', { name: 'Save the alert' }));
+    expect(await screen.findByText('Alert saved.')).toBeVisible();
+    expect(backend.to('PUT', '/api/v1/legal-documents/alert-settings').map((r) => r.body)).toEqual([{ leadDays: 4 }, { leadDays: null }]);
+    manager.unmount();
+
+    renderWith(<CaseLegalDocuments caseId={CASE} editable />, { permissions: AUTHOR });
+    await screen.findByText('No memos or letters registered yet.');
+    expect(screen.queryByLabelText('Days before the due date')).not.toBeInTheDocument();
   });
 });

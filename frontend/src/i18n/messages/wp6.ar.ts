@@ -142,4 +142,5 @@ export const wp6Ar: Record<Keys, string> = {
   'wp6.notification.DATE_CONFLICT': 'يتعارض {count} من مواعيدك بتاريخ {date} في الساعة {time}.',
   'wp6.notification.TASK_ASSIGNED': 'أُسندت إليك المهمة «{taskTitle}».',
   'wp6.notification.TASK_DUE_SOON': 'المهمة «{taskTitle}» موعدها {dueDate}.',
+  'wp6.notification.type.MEMO_DUE': 'مواعيد تقديم المذكرات',
 };

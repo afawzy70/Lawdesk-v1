@@ -99,6 +99,9 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
      * fails the walk.
      */
     private static final Map<String, BiFunction<Map<String, UUID>, Long, String>> BUILT_BODIES = Map.ofEntries(
+            Map.entry("AttendanceController#record /api/v1/judgments/{id}/attendance POST",
+                    (ids, v) -> "{\"entries\":[{\"casePartyId\":\"" + ids.get("x_case_party")
+                            + "\",\"attendance\":\"PRESENT\"}]}"),
             // LD-062: the body must pass validation so the access check is what answers.
             Map.entry("PostJudgmentController#file /api/v1/judgments/{id}/post-judgment/appeals POST",
                     (ids, v) -> "{\"litigantId\":\"" + ids.get("judgment_litigant") + "\",\"existingProceedingId\":\""
@@ -295,7 +298,9 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
         UUID party = insert("""
                 insert into party (kind, name, created_by, updated_by) values ('PERSON', 'SYNTH-DOC', ?, ?) returning id""", USER, USER);
         ids.put("party", party);
-        jdbc.update("insert into case_party (case_id, party_id, role, created_by) values (?, ?, 'CLIENT', ?)", legalCase, party, USER);
+        ids.put("x_case_party", insert(
+                "insert into case_party (case_id, party_id, role, created_by) values (?, ?, 'CLIENT', ?) returning id",
+                legalCase, party, USER));
         ids.put("x_party2", insert("""
                 insert into party (kind, name, created_by, updated_by) values ('PERSON', 'SYNTH-DOC second', ?, ?) returning id""",
                 USER, USER));

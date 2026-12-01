@@ -18,8 +18,8 @@ RANGES = {2: (100, 199, range(7, 12)), 3: (200, 299, range(12, 18)), 4: (300, 39
           # LD-056 tasks and notifications, LD-057 settlements and search, LD-058 reports, LD-059 assistant, LD-060 court circuits,
           # LD-061 post-judgment records (R6 M1), LD-062 appeal decisions and filings (R6), LD-063 appeal-deadline settings entries,
           # LD-064 prosecution complaints, LD-065 complaint alert periods, LD-066 former case parties, LD-067 case assignments, LD-068 case review,
-          # LD-069 hearing assignee requests.
-          7: (600, 999, range(50, 70))}
+          # LD-069 hearing assignee requests, LD-070 judgment attendance and memo filing.
+          7: (600, 999, range(50, 71))}
 
 _MIGRATION_RE = re.compile(r"V(?P<version>\d+)__(?:LD-(?P<story>\d{3})_)?[a-z0-9_]+\.sql")
 

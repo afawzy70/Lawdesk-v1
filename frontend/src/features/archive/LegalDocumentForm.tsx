@@ -2,8 +2,12 @@ import { useState } from 'react';
 import { useI18n } from '../../i18n/I18nContext';
 import type { MessageKey } from '../../i18n/catalog';
 import type { DirectoryUser } from '../operations/tasks/tasksApi';
-import { AreaField, ChoiceField, Notice, TextField } from '../pleadings/ui';
-import { createLegalDocument, updateLegalDocument, type CategoryValue, type LegalDocument } from './api';
+import { listCaseHearings } from '../operations/hearings/hearingsApi';
+import { listClaims, listDefenses } from '../pleadings/api';
+import { AreaField, CheckField, ChoiceField, Notice, TextField } from '../pleadings/ui';
+import { useLoad } from '../pleadings/useLoad';
+import { formatDate } from '../cases/format';
+import { asList, createLegalDocument, updateLegalDocument, type CategoryValue, type LegalDocument } from './api';
 import { archiveError } from './errors';
 
 interface Props {
@@ -26,6 +30,15 @@ export function LegalDocumentForm({ caseId, existing, categories, members, onSav
   const [addressee, setAddressee] = useState(existing?.addressee ?? '');
   const [memberId, setMemberId] = useState(existing?.responsibleMemberId ?? '');
   const [description, setDescription] = useState(existing?.description ?? '');
+  const [dueOn, setDueOn] = useState(existing?.dueOn ?? '');
+  const [hearingId, setHearingId] = useState(existing?.hearingId ?? '');
+  const [claimIds, setClaimIds] = useState<readonly string[]>(existing?.claimIds ?? []);
+  const [defenseIds, setDefenseIds] = useState<readonly string[]>(existing?.defenseIds ?? []);
+  // What the memo may be linked to; a list the user may not read is simply not offered, and the existing links are kept.
+  const hearings = useLoad((signal) => listCaseHearings(caseId, signal), [caseId]);
+  const claims = useLoad((signal) => listClaims(caseId, signal), [caseId]);
+  const defenses = useLoad((signal) => listDefenses(caseId, signal), [caseId]);
+  const toggle = (ids: readonly string[], id: string, on: boolean) => (on ? [...ids, id] : ids.filter((other) => other !== id));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ failed: boolean; key: MessageKey } | null>(null);
   const [invalid, setInvalid] = useState(false);
@@ -50,6 +63,10 @@ export function LegalDocumentForm({ caseId, existing, categories, members, onSav
       responsibleMemberId: orNull(memberId),
       description: orNull(description),
       documentId: null,
+      dueOn: orNull(dueOn),
+      hearingId: orNull(hearingId),
+      claimIds: [...claimIds],
+      defenseIds: [...defenseIds],
     };
     try {
       if (existing === undefined) {
@@ -61,6 +78,10 @@ export function LegalDocumentForm({ caseId, existing, categories, members, onSav
         setAddressee('');
         setMemberId('');
         setDescription('');
+        setDueOn('');
+        setHearingId('');
+        setClaimIds([]);
+        setDefenseIds([]);
       } else {
         await updateLegalDocument(existing.id, { ...body, version: existing.version });
       }
@@ -102,6 +123,30 @@ export function LegalDocumentForm({ caseId, existing, categories, members, onSav
         empty={t('wp5.notSpecified')}
       />
       <AreaField label={t('wp5.legal.description')} value={description} onChange={setDescription} />
+      <TextField label={t('wp5.legal.dueOn')} type="date" value={dueOn} onChange={setDueOn} />
+      <ChoiceField
+        label={t('wp5.legal.hearing')}
+        value={hearingId}
+        onChange={setHearingId}
+        options={asList(hearings.data).map((h) => [h.id, formatDate(h.hearingDate, locale)] as const)}
+        empty={t('wp5.notSpecified')}
+      />
+      {asList(claims.data).length === 0 ? null : (
+        <fieldset className="case-fieldset">
+          <legend>{t('wp5.legal.claims')}</legend>
+          {asList(claims.data).map((c) => (
+            <CheckField key={c.id} label={`${String(c.seq)}. ${c.text}`} checked={claimIds.includes(c.id)} onChange={(on) => { setClaimIds(toggle(claimIds, c.id, on)); }} />
+          ))}
+        </fieldset>
+      )}
+      {asList(defenses.data).length === 0 ? null : (
+        <fieldset className="case-fieldset">
+          <legend>{t('wp5.legal.defenses')}</legend>
+          {asList(defenses.data).map((d) => (
+            <CheckField key={d.id} label={`${String(d.seq)}. ${d.title}`} checked={defenseIds.includes(d.id)} onChange={(on) => { setDefenseIds(toggle(defenseIds, d.id, on)); }} />
+          ))}
+        </fieldset>
+      )}
       {message === null ? null : <Notice failed={message.failed}>{t(message.key)}</Notice>}
       <div className="archive-actions">
         <button type="submit" disabled={busy}>

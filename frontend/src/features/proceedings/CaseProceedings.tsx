@@ -16,6 +16,7 @@ import {
 import { JudgmentDeadlines } from '../deadlines/JudgmentDeadlines';
 import { JudgmentEnforcement } from '../archive/JudgmentEnforcement';
 import { JudgmentDetailsView } from '../pleadings/JudgmentDetailsView';
+import { JudgmentAttendance } from './JudgmentAttendance';
 import { PostJudgmentPanel } from './PostJudgmentPanel';
 import './proceedings.css';
 
@@ -193,6 +194,7 @@ export function CaseProceedings({ caseId, automatedNo = null }: Props) {
                       </p>
                       {judgment.summary === null ? null : <p>{judgment.summary}</p>}
                       <JudgmentDetailsView details={judgment.details} />
+                      <JudgmentAttendance judgmentId={judgment.id} caseId={caseId} />
                       <PostJudgmentPanel
                         judgmentId={judgment.id}
                         judgmentDate={judgment.judgmentDate}

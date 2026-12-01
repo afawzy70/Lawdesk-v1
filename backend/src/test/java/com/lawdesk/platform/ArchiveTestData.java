@@ -17,6 +17,7 @@ public final class ArchiveTestData {
         jdbc.update("delete from document_link");
         jdbc.update("delete from enforcement_action");
         jdbc.update("delete from enforcement_file");
+        jdbc.execute("truncate judgment_attendance, legal_document_filing, legal_document_plan, legal_document_claim, legal_document_defense, memo_alert_setting"); // LD-070
         jdbc.update("delete from legal_document_event");
         jdbc.update("delete from legal_document");
     }

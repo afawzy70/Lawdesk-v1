@@ -124,26 +124,26 @@ describe('recording a judgment with a result for every claim', () => {
         status: 'NOTIFIED',
         copyDocumentId: 'd1',
       },
-    });
-    expect(backend.to('PUT', '/api/v1/judgments/j2/claim-results')[0]?.body).toEqual({
-      results: [
+      claimResults: [
         { claimId: 'c1', result: 'ACCEPTED', operative: null, reasons: 'r1', awardedAmount: '1500.250', notes: null },
         { claimId: 'c2', result: 'REJECTED', operative: null, reasons: null, awardedAmount: null, notes: null },
       ],
     });
+    // The results went with the judgment (LD-070); they are not written a second time.
+    expect(backend.to('PUT', '/api/v1/judgments/j2/claim-results')).toHaveLength(0);
     expect(backend.to('PUT', '/api/v1/judgments/j2/defense-positions')[0]?.body).toEqual({
       positions: [{ defenseId: 'd1', position: 'REJECTED', reasons: 'dr', operative: null }],
     });
     // Typing the whole form character by character is slow under load.
   }, 30000);
 
-  it('does not record the judgment twice when only saving the results failed', async () => {
+  it('does not record the judgment twice when only saving the positions failed', async () => {
     const user = userEvent.setup();
     let attempts = 0;
     const backend = serve({
       ...base,
       'POST /api/v1/proceedings/p2/judgment': judgment({ id: 'j2', proceedingId: 'p2' }),
-      'PUT /api/v1/judgments/j2/claim-results': () => (++attempts === 1 ? problem(500) : []),
+      'PUT /api/v1/judgments/j2/defense-positions': () => (++attempts === 1 ? problem(500) : []),
     });
     renderWith(<CaseProceedings caseId={CASE} />);
     const appeal = await screen.findByRole('article', { name: 'Appeal 7/2026' });
@@ -152,12 +152,14 @@ describe('recording a judgment with a result for every claim', () => {
     await user.type(within(form).getByLabelText('Judgment date'), '2026-09-28');
     await user.selectOptions(within(form).getByLabelText('Outcome'), 'PARTIAL');
     await user.selectOptions(await within(form).findByLabelText('Result on claim 3'), 'DEFERRED');
+    expect(within(form).getByText('Every request needs a result before the judgment is saved.')).toBeVisible();
+    await user.selectOptions(within(form).getByLabelText('Position on defence 1'), 'REJECTED');
     await user.click(within(form).getByRole('button', { name: 'Save' }));
     expect(await within(form).findByRole('alert')).toBeVisible();
     await user.click(within(form).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved.')).toBeVisible();
     expect(backend.to('POST', '/api/v1/proceedings/p2/judgment')).toHaveLength(1);
-    expect(backend.to('PUT', '/api/v1/judgments/j2/claim-results')).toHaveLength(2);
+    expect(backend.to('PUT', '/api/v1/judgments/j2/defense-positions')).toHaveLength(2);
   });
 
   it('says so when the case has no registered claim', async () => {
@@ -166,7 +168,7 @@ describe('recording a judgment with a result for every claim', () => {
     renderWith(<CaseProceedings caseId={CASE} />);
     const appeal = await screen.findByRole('article', { name: 'Appeal 7/2026' });
     await user.click(within(appeal).getByRole('button', { name: 'Record judgment' }));
-    expect(await within(appeal).findByText('No claims are registered for this case.')).toBeVisible();
+    expect(await within(appeal).findByText('No request is registered for this case, so the judgment is saved without request results.')).toBeVisible();
     expect(within(appeal).queryByText('Position on each defence')).not.toBeInTheDocument();
   });
 });

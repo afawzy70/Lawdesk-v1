@@ -138,4 +138,5 @@ export const wp6En = {
   'wp6.notification.DATE_CONFLICT': '{count} of your dates conflict on {date} at {time}.',
   'wp6.notification.TASK_ASSIGNED': 'The task "{taskTitle}" was assigned to you.',
   'wp6.notification.TASK_DUE_SOON': 'The task "{taskTitle}" is due on {dueDate}.',
+  'wp6.notification.type.MEMO_DUE': 'Memo due dates',
 } as const;

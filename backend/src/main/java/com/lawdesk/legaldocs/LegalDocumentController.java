@@ -112,6 +112,24 @@ class LegalDocumentController {
         return service.recordSent(id, body);
     }
 
+    @PostMapping("/api/v1/legal-documents/{id}/record-filed")
+    @PreAuthorize(Permission.Codes.DOCUMENT_MANAGE)
+    LegalDocumentRequests.View recordFiled(@PathVariable UUID id, @RequestBody LegalDocumentRequests.FiledRecord body) {
+        return service.recordFiled(id, body);
+    }
+
+    @GetMapping("/api/v1/legal-documents/alert-settings")
+    @PreAuthorize(Permission.Codes.DOCUMENT_VIEW)
+    LegalDocumentRequests.AlertSettings alertSettings() {
+        return service.alertSettings();
+    }
+
+    @PutMapping("/api/v1/legal-documents/alert-settings")
+    @PreAuthorize(Permission.Codes.MEMO_APPROVE)
+    LegalDocumentRequests.AlertSettings saveAlertSettings(@RequestBody LegalDocumentRequests.AlertSettings body) {
+        return service.saveAlertSettings(body);
+    }
+
     @PostMapping("/api/v1/legal-documents/{id}/archive")
     @PreAuthorize(Permission.Codes.DOCUMENT_MANAGE)
     LegalDocumentRequests.View archive(@PathVariable UUID id, @RequestBody LegalDocumentRequests.Note body) {
