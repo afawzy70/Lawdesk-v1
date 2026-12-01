@@ -66,6 +66,7 @@ export const PERMISSIONS = [
   'CALENDAR_VIEW',
   'CALENDAR_MANAGE',
   'ASSISTANT_USE',
+  'CASE_REVIEW',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

@@ -158,4 +158,5 @@ export const adminAr: Record<keyof typeof adminEn, string> = {
   'admin.permission.CALENDAR_VIEW': 'عرض التقويم القضائي',
   'admin.permission.CALENDAR_MANAGE': 'إدخال مواعيد يدوية في التقويم',
   'admin.permission.ASSISTANT_USE': 'استخدام المساعد القانوني (وضع الاختبار غير التشغيلي)',
+  'admin.permission.CASE_REVIEW': 'مراجعة القضايا واعتمادها',
 };

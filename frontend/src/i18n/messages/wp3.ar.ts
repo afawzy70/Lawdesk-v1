@@ -269,6 +269,9 @@ export const wp3Ar: Record<Keys, string> = {
   'wp3.notification.INFO_REQUEST_OVERDUE': 'تأخر الرد على الطلب {requestNo} (القضية {caseReferenceNo}).',
   'wp3.notification.INFO_REQUEST_ESCALATED': 'صُعِّد إليك الطلب {requestNo} (القضية {caseReferenceNo}).',
   'wp3.notification.HEARING_NO_NEXT_DATE': 'تأجلت جلسة {hearingDate} في القضية {caseReferenceNo} دون موعد تالٍ.',
+  'wp3.notification.CASE_REVIEW_REQUESTED': 'القضية {caseReferenceNo} في انتظار مراجعتك.',
+  'wp3.notification.CASE_RETURNED': 'أُعيدت القضية {caseReferenceNo} لاستكمال النواقص.',
+  'wp3.notification.CASE_REVIEW_LATE': 'تأخرت مراجعة القضية {caseReferenceNo}.',
   'wp3.notification.RISK_HIGH': 'أصبح مستوى المخاطر في القضية {caseReferenceNo} مرتفعًا ({level}).',
   'wp3.notification.unknown': 'لديك إشعار.',
 };

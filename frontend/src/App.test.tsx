@@ -30,6 +30,7 @@ const BANNER = {
 const NAV = [
   { path: '/', en: 'Dashboard', ar: 'لوحة المعلومات' },
   { path: '/cases', en: 'Cases', ar: 'القضايا' },
+  { path: '/case-reviews', en: 'Case reviews', ar: 'مراجعة القضايا' },
   { path: '/courts', en: 'Courts', ar: 'المحاكم' },
   { path: '/hearings', en: 'Hearings', ar: 'الجلسات' },
   { path: '/judgments', en: 'Judgments', ar: 'الأحكام' },

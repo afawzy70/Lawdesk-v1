@@ -41,13 +41,15 @@ class IntakeService {
     private final AuditLog audit;
     private final String authorityName;
     private final DuplicateCheck duplicates;
+    private final CaseReviewService reviews;
 
     static final String DUPLICATE_SUSPECTED = "DUPLICATE_SUSPECTED";
 
     IntakeService(CaseService caseService, CaseRepository cases, PartyRepository parties, PartyService partyService,
             CaseTimeline timeline, FirstInstanceRecorder firstInstance, UserDirectory users, CurrentActor currentActor,
             AuditLog audit, @Value("${lawdesk.authority.name:الهيئة}") String authorityName,
-            DuplicateCheck duplicates) {
+            DuplicateCheck duplicates, CaseReviewService reviews) {
+        this.reviews = reviews;
         this.duplicates = duplicates;
         this.caseService = caseService;
         this.cases = cases;
@@ -125,6 +127,8 @@ class IntakeService {
         LegalCase registered = cases.find(caseId).orElseThrow();
         caseService.recordAssignment(registered, actor);
         audit.recordWithChange("CASE_CREATE", actor.id(), actor.username(), "CASE", caseId.toString(), "intake");
+        // LD-068: a case just registered waits for its review.
+        reviews.registered(registered, actor);
         return registered;
     }
 

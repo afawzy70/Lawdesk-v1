@@ -28,6 +28,10 @@ public final class NotificationTypes {
     public static final String TASK_DUE_SOON = "TASK_DUE_SOON";
     public static final String INFO_REQUEST_ESCALATED = "INFO_REQUEST_ESCALATED";
     public static final String HEARING_NO_NEXT_DATE = "HEARING_NO_NEXT_DATE";
+    // LD-068: the review of a case.
+    public static final String CASE_REVIEW_REQUESTED = "CASE_REVIEW_REQUESTED";
+    public static final String CASE_RETURNED = "CASE_RETURNED";
+    public static final String CASE_REVIEW_LATE = "CASE_REVIEW_LATE";
 
     /** One kind. {@code core} marks the eleven of the requirements; {@code position} is their order there. */
     public record Type(String code, boolean core, int position) {
@@ -40,7 +44,9 @@ public final class NotificationTypes {
             new Type(INFO_REQUEST_OVERDUE, true, 7), new Type(JUDGMENT_NEW, true, 8),
             new Type(DOCUMENT_MISSING, true, 9), new Type(DATE_CONFLICT, true, 10), new Type(RISK_HIGH, true, 11),
             new Type(TASK_ASSIGNED, false, 12), new Type(TASK_DUE_SOON, false, 13),
-            new Type(INFO_REQUEST_ESCALATED, false, 14), new Type(HEARING_NO_NEXT_DATE, false, 15));
+            new Type(INFO_REQUEST_ESCALATED, false, 14), new Type(HEARING_NO_NEXT_DATE, false, 15),
+            new Type(CASE_REVIEW_REQUESTED, false, 16), new Type(CASE_RETURNED, false, 17),
+            new Type(CASE_REVIEW_LATE, false, 18));
 
     private static final Set<String> CODES = ALL.stream().map(Type::code).collect(Collectors.toUnmodifiableSet());
 

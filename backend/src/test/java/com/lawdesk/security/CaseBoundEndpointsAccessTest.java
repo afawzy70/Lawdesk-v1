@@ -123,6 +123,8 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
                     (ids, v) -> "{\"kind\":\"LAWYER\",\"name\":\"SYNTH-DOC counsel\"}"),
             Map.entry("CaseTeamController#add /api/v1/cases/{id}/assignments POST",
                     (ids, v) -> "{\"memberId\":\"" + ids.get("x_legal") + "\",\"role\":\"ASSISTANT\"}"),
+            Map.entry("CaseReviewController#decide /api/v1/cases/{id}/review/decisions POST",
+                    (ids, v) -> "{\"submissionId\":\"" + ids.get("case_review") + "\",\"decision\":\"RETURN\",\"note\":\"SYNTH-DOC\"}"),
             Map.entry("PartyController#link /api/v1/cases/{id}/parties POST",
                     (ids, v) -> "{\"partyId\":\"" + ids.get("x_party2") + "\",\"role\":\"OPPONENT\"}"),
             Map.entry("ProceedingController#create /api/v1/cases/{caseId}/proceedings POST",
@@ -319,6 +321,8 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
                 insert into app_user (username, email, display_name, password_hash, enabled, created_by, updated_by)
                 values ('ca' || substr(gen_random_uuid()::text, 1, 8), 'ca' || substr(gen_random_uuid()::text, 1, 8) || '@example.invalid',
                         'SYNTH-DOC assigned', 'x', true, gen_random_uuid(), gen_random_uuid()) returning id"""), USER));
+        ids.put("case_review", insert("""
+                insert into case_review (case_id, action, acted_by) values (?, 'SUBMITTED', ?) returning id""", legalCase, USER));
         ids.put("case_org_involvement", insert("""
                 insert into case_org_involvement (case_id, sector_name_snapshot, created_by, updated_by) values (?, 'SYNTH-DOC', ?, ?) returning id""",
                 legalCase, USER, USER));

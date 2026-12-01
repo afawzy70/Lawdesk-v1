@@ -7,6 +7,9 @@ const KNOWN_EVENTS: Record<string, MessageKey> = {
   PARTY_ADDED: 'cases.event.PARTY_ADDED',
   PARTY_REMOVED: 'cases.event.PARTY_REMOVED',
   CASE_ASSIGNED: 'cases.event.CASE_ASSIGNED',
+  CASE_REVIEW_SUBMITTED: 'cases.event.CASE_REVIEW_SUBMITTED',
+  CASE_REVIEW_APPROVED: 'cases.event.CASE_REVIEW_APPROVED',
+  CASE_REVIEW_RETURNED: 'cases.event.CASE_REVIEW_RETURNED',
   // Recorded by other modules through CaseLookup#recordEvent (Phase 4; Phase 5, LD-029 activity history).
   PROCEEDING_RECORDED: 'cases.event.PROCEEDING_RECORDED',
   JUDGMENT_RECORDED: 'cases.event.JUDGMENT_RECORDED',

@@ -105,6 +105,7 @@ class SessionRevocationTest extends PostgresTestSupport {
     @AfterEach
     void tearDown() {
         jdbc.update("delete from case_event where case_id = ?", caseId);
+        jdbc.execute("truncate case_review"); // LD-068: append-only review steps
         jdbc.execute("truncate case_assignment"); // LD-067: history rows are never deleted one by one
         jdbc.update("delete from legal_case where id = ?", caseId);
         jdbc.update("delete from access_scope where subject_type = 'ROLE' and subject_ref = 'LEGAL_STAFF'");

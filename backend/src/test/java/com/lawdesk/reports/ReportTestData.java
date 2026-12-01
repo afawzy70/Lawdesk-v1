@@ -254,6 +254,7 @@ final class ReportTestData {
             jdbc.update(statement);
         }
         bulkCleanup.clear();
+        jdbc.execute("truncate case_review"); // LD-068: append-only review steps
         jdbc.execute("truncate case_assignment"); // LD-067: history rows are never deleted one by one
         while (!created.isEmpty()) {
             String[] row = created.pop();

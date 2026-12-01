@@ -35,7 +35,8 @@ class DateRemindersTest {
 
     private final CalendarEngine calendar = mock(CalendarEngine.class);
     private final NotificationPublisher publisher = mock(NotificationPublisher.class);
-    private final DateReminders reminders = new DateReminders(calendar, publisher, mock(JdbcClient.class), 3, 7);
+    private final DateReminders reminders = new DateReminders(calendar, publisher, mock(JdbcClient.class),
+            mock(com.lawdesk.cases.CaseReviewers.class), 3, 7);
 
     private CalendarEntry entry(String type, String status) {
         return CalendarEntry.of(type, "DEADLINE", UUID.randomUUID(), CASE, "LD-2027-00001", "Case", "OPEN", "Appeal", null,

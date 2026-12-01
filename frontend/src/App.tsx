@@ -20,6 +20,7 @@ import { calendarRoutes } from './features/calendar/routes';
 import { CourtsPage } from './features/courts/CourtsPage';
 import { deadlineRoutes } from './features/deadlines/routes';
 import { complaintRoutes } from './features/complaints/routes';
+import { ReviewQueuePage } from './features/review/ReviewQueuePage';
 import { archiveRoutes } from './features/archive/routes';
 import { libraryRoutes } from './features/library/routes';
 import { NotificationsPage } from './features/followup/NotificationsPage';
@@ -74,6 +75,7 @@ export function AppRoutes({ locale }: LocaleProps) {
               {libraryRoutes()}
               {deadlineRoutes()}
               {complaintRoutes()}
+              <Route path="/case-reviews" element={<ReviewQueuePage />} />
               {archiveRoutes()}
               {reportsRoutes()}
               {wp9Routes()}

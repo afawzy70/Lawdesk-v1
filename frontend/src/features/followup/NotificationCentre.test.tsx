@@ -17,7 +17,7 @@ const note = (overrides: Partial<AppNotification> = {}): AppNotification => ({
 const TYPES = [
   'CASE_NEW', 'HEARING_UPCOMING', 'EXPERT_SESSION_UPCOMING', 'APPEAL_DEADLINE', 'TASK_OVERDUE', 'HEARING_NO_RESULT',
   'INFO_REQUEST_OVERDUE', 'JUDGMENT_NEW', 'DOCUMENT_MISSING', 'DATE_CONFLICT', 'RISK_HIGH', 'TASK_ASSIGNED', 'TASK_DUE_SOON',
-  'INFO_REQUEST_ESCALATED', 'HEARING_NO_NEXT_DATE',
+  'INFO_REQUEST_ESCALATED', 'HEARING_NO_NEXT_DATE', 'CASE_REVIEW_REQUESTED', 'CASE_RETURNED', 'CASE_REVIEW_LATE',
 ];
 const preferences = (off: string[] = []): NotificationPreference[] =>
   TYPES.map((type, index) => ({ type, core: index < 11, position: index + 1, enabled: !off.includes(type) }));
@@ -80,7 +80,7 @@ describe('filters', () => {
     mount(<NotificationsPage />);
     await screen.findAllByRole('listitem');
     const kinds = screen.getByLabelText('Kind');
-    expect(within(kinds).getAllByRole('option')).toHaveLength(16);
+    expect(within(kinds).getAllByRole('option')).toHaveLength(19);
     await user.selectOptions(kinds, 'Late tasks');
     await waitFor(() => { expect(requests.at(-1)?.query.getAll('type')).toEqual(['TASK_OVERDUE']); });
     await user.selectOptions(screen.getByLabelText('State'), 'Unread');
@@ -153,7 +153,7 @@ describe('preferences', () => {
     await user.click(screen.getByRole('button', { name: 'Choose the notifications I receive' }));
     const group = await screen.findByRole('group', { name: 'My notifications' });
     const boxes = within(group).getAllByRole('checkbox');
-    expect(boxes).toHaveLength(15);
+    expect(boxes).toHaveLength(18);
     boxes.forEach((box) => { expect(box).toBeChecked(); });
     expect(group).toHaveTextContent('Notifications stay inside LawDesk.');
     await user.click(within(group).getByRole('checkbox', { name: 'Late tasks' }));

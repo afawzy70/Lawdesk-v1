@@ -18,6 +18,7 @@ import com.lawdesk.calendar.CalendarEntry;
 import com.lawdesk.calendar.CalendarQuery;
 import com.lawdesk.calendar.CalendarScope;
 import com.lawdesk.calendar.CalendarTime;
+import com.lawdesk.cases.CaseReviewers;
 import com.lawdesk.notifications.NotificationPublisher;
 import com.lawdesk.notifications.NotificationTypes;
 
@@ -46,9 +47,12 @@ public class DateReminders {
     private final int upcomingDays;
     private final int recentDays;
 
-    DateReminders(CalendarEngine calendar, NotificationPublisher notifications, JdbcClient jdbc,
+    private final CaseReviewers reviewers;
+
+    DateReminders(CalendarEngine calendar, NotificationPublisher notifications, JdbcClient jdbc, CaseReviewers reviewers,
             @Value("${lawdesk.notifications.upcoming-days:3}") int upcomingDays,
             @Value("${lawdesk.notifications.recent-days:7}") int recentDays) {
+        this.reviewers = reviewers;
         this.calendar = calendar;
         this.notifications = notifications;
         this.jdbc = jdbc;
@@ -89,7 +93,12 @@ public class DateReminders {
             }
             params.put("title", entry.title());
             String token = entry.date() + (entry.startTime() == null ? "" : "T" + entry.startTime());
-            for (UUID person : entry.recipients()) {
+            Set<UUID> people = new java.util.LinkedHashSet<>(entry.recipients());
+            // LD-068: while a case still waits for its review or was returned, its reviewers hear of the hearing too.
+            if ("HEARING".equals(entry.type()) && entry.caseId() != null && reviewers.awaiting(entry.caseId())) {
+                people.addAll(reviewers.of(entry.caseId()));
+            }
+            for (UUID person : people) {
                 if (notifications.publish(person, type, entry.caseId(), entry.refType() + ":" + entry.refId(), params,
                         token)) {
                     raised++;
