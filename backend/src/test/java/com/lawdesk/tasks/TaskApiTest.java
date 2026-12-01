@@ -65,7 +65,7 @@ class TaskApiTest extends TaskTestSupport {
                 .andReturn();
         String id = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
         assertThat(result.getResponse().getHeader("Location")).endsWith("/api/v1/tasks/" + id);
-        verify(caseLookup).recordEvent(eq(caseId), eq("TASK_CREATED"), contains("File the appeal memorandum"));
+        verify(caseLookup).recordWorkEvent(eq(caseId), eq("TASK_CREATED"), contains("File the appeal memorandum"));
 
         mvc.perform(get("/api/v1/tasks/" + id).with(as(CLERK, "clerk", Permission.TASK_VIEW)))
                 .andExpect(status().isOk())
@@ -82,7 +82,7 @@ class TaskApiTest extends TaskTestSupport {
                 .andExpect(jsonPath("$.caseReferenceNo").value(Matchers.nullValue()))
                 .andExpect(jsonPath("$.dueDate").value(Matchers.nullValue()))
                 .andExpect(jsonPath("$.priority").value("NORMAL"));
-        verify(caseLookup, never()).recordEvent(org.mockito.ArgumentMatchers.any(), anyString(), anyString());
+        verify(caseLookup, never()).recordWorkEvent(org.mockito.ArgumentMatchers.any(), anyString(), anyString());
     }
 
     @Test
@@ -327,7 +327,7 @@ class TaskApiTest extends TaskTestSupport {
         UUID assignee = user("Rollback", true);
         UUID id = create("Kept", caseId, assignee, null);
         doThrow(new IllegalStateException("timeline unavailable")).when(caseLookup)
-                .recordEvent(eq(caseId), anyString(), anyString());
+                .recordWorkEvent(eq(caseId), anyString(), anyString());
         doThrow(new IllegalStateException("timeline unavailable")).when(caseLookup)
                 .recordTaskEvent(eq(caseId), anyString(), anyString());
         mvc.perform(postTask(task("Lost", caseId, assignee, null, null))).andExpect(status().isInternalServerError());

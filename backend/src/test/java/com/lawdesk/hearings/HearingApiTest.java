@@ -78,8 +78,8 @@ class HearingApiTest extends HearingTestSupport {
         assertThat(result.getResponse().getHeader("Location")).endsWith("/api/v1/hearings/" + id);
         assertThat(jdbc.queryForObject("select created_by from hearing where id = ?::uuid", UUID.class, id))
                 .isEqualTo(CLERK);
-        verify(caseLookup).recordEvent(eq(caseId), eq("HEARING_SCHEDULED"), contains(date.toString()));
-        verify(caseLookup).recordEvent(eq(caseId), eq("HEARING_SCHEDULED"), contains("1234/2025"));
+        verify(caseLookup).recordWorkEvent(eq(caseId), eq("HEARING_SCHEDULED"), contains(date.toString()));
+        verify(caseLookup).recordWorkEvent(eq(caseId), eq("HEARING_SCHEDULED"), contains("1234/2025"));
 
         mvc.perform(get("/api/v1/hearings/" + id).with(as(Permission.HEARING_VIEW)))
                 .andExpect(status().isOk())
@@ -243,7 +243,7 @@ class HearingApiTest extends HearingTestSupport {
                 .andExpect(jsonPath("$.version").value(1));
         assertThat(jdbc.queryForObject("select updated_by from hearing where id = ?", UUID.class, id))
                 .isEqualTo(editor);
-        verify(caseLookup).recordEvent(eq(caseId), eq("HEARING_RESCHEDULED"), contains("2025-02-08"));
+        verify(caseLookup).recordWorkEvent(eq(caseId), eq("HEARING_RESCHEDULED"), contains("2025-02-08"));
         clearInvocations(caseLookup);
 
         // Only the notes change: no timeline entry.
@@ -251,7 +251,7 @@ class HearingApiTest extends HearingTestSupport {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(update("2025-02-08", "10:15", "EVIDENCE", "two witnesses", 1)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2));
-        verify(caseLookup, never()).recordEvent(eq(caseId), anyString(), anyString());
+        verify(caseLookup, never()).recordWorkEvent(eq(caseId), anyString(), anyString());
 
         mvc.perform(put("/api/v1/hearings/" + id).with(as(Permission.HEARING_MANAGE)).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -277,7 +277,7 @@ class HearingApiTest extends HearingTestSupport {
                 .andExpect(jsonPath("$.awaitingResult").value(false))
                 .andExpect(jsonPath("$.nextHearingId").value(Matchers.nullValue()))
                 .andExpect(jsonPath("$.version").value(1));
-        verify(caseLookup).recordEvent(eq(caseId), eq("HEARING_HELD"), contains("2025-02-01"));
+        verify(caseLookup).recordWorkEvent(eq(caseId), eq("HEARING_HELD"), contains("2025-02-01"));
         assertThat(jdbc.queryForObject("select result_recorded_by from hearing where id = ?", UUID.class, id))
                 .isEqualTo(CLERK);
 
@@ -307,7 +307,7 @@ class HearingApiTest extends HearingTestSupport {
                 .andExpect(jsonPath("$.nextHearingId").isString())
                 .andReturn();
         String next = JsonPath.read(adjourned.getResponse().getContentAsString(), "$.nextHearingId");
-        verify(caseLookup).recordEvent(eq(caseId), eq("HEARING_ADJOURNED"), contains("2025-03-15"));
+        verify(caseLookup).recordWorkEvent(eq(caseId), eq("HEARING_ADJOURNED"), contains("2025-03-15"));
 
         mvc.perform(get("/api/v1/hearings/" + next).with(as(Permission.HEARING_VIEW)))
                 .andExpect(jsonPath("$.status").value("SCHEDULED"))
@@ -381,7 +381,7 @@ class HearingApiTest extends HearingTestSupport {
         mvc.perform(postResult(id, result("CANCELLED", "struck off the roll", null, 0)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELLED"));
-        verify(caseLookup).recordEvent(eq(caseId), eq("HEARING_CANCELLED"), anyString());
+        verify(caseLookup).recordWorkEvent(eq(caseId), eq("HEARING_CANCELLED"), anyString());
         // A cancelled hearing frees its day.
         schedule(proceeding, today().plusDays(1));
     }
@@ -491,7 +491,7 @@ class HearingApiTest extends HearingTestSupport {
         UUID proceeding = createProceeding(caseId, "110");
         UUID id = schedule(proceeding, "2025-02-01");
         doThrow(new IllegalStateException("timeline unavailable")).when(caseLookup)
-                .recordEvent(eq(caseId), anyString(), anyString());
+                .recordWorkEvent(eq(caseId), anyString(), anyString());
 
         mvc.perform(postHearing(proceeding, hearing("2025-02-02", null, "OTHER", null)))
                 .andExpect(status().isInternalServerError());

@@ -88,7 +88,7 @@ class HearingService {
         hearing.describe(request.chamber(), request.kind(), request.judgeOrExpert(), request.responsibleMemberId(),
                 request.attendees(), request.proceedingsSummary(), request.opponentsRequests(), request.requiredAction());
         Hearing stored = store(hearing);
-        cases.recordEvent(proceeding.caseId(), HEARING_SCHEDULED, "Hearing scheduled for %s (%s) in proceeding %s"
+        cases.recordWorkEvent(proceeding.caseId(), HEARING_SCHEDULED, "Hearing scheduled for %s (%s) in proceeding %s"
                 .formatted(stored.getHearingDate(), stored.getPurpose(), numberOf(proceeding)));
         return new Lookups().respond(stored, legalCase, proceeding, null, today);
     }
@@ -141,7 +141,7 @@ class HearingService {
         hearing.touch(actor, LegalDay.now());
         Hearing stored = store(hearing);
         if (moved) {
-            cases.recordEvent(hearing.getCaseId(), HEARING_RESCHEDULED, "Hearing in proceeding %s moved to %s%s"
+            cases.recordWorkEvent(hearing.getCaseId(), HEARING_RESCHEDULED, "Hearing in proceeding %s moved to %s%s"
                     .formatted(numberOf(proceeding), stored.getHearingDate(), timeSuffix(stored.getHearingTime())));
         }
         Lookups lookups = new Lookups();
@@ -156,6 +156,8 @@ class HearingService {
                 ? hearings.lockById(id).orElseThrow(() -> new NotFoundException("hearing"))
                 : lockedCurrent(id, request.version());
         CaseSummary legalCase = writableCase(hearing.getCaseId());
+        // Handing a hearing to someone else distributes work: an assistant does not.
+        access.requireChange(hearing.getCaseId());
         requireScheduled(hearing);
         if (users.find(request.memberId()).isEmpty()) {
             throw new FieldErrorException("memberId", "Invalid");
@@ -167,7 +169,7 @@ class HearingService {
         hearing.reassignTo(request.memberId());
         hearing.touch(actor, LegalDay.now());
         Hearing stored = store(hearing);
-        cases.recordEvent(hearing.getCaseId(), "HEARING_REASSIGNED", "Hearing of %s in proceeding %s reassigned"
+        cases.recordWorkEvent(hearing.getCaseId(), "HEARING_REASSIGNED", "Hearing of %s in proceeding %s reassigned"
                 .formatted(stored.getHearingDate(), numberOf(proceeding)));
         Lookups lookups = new Lookups();
         return lookups.respond(stored, legalCase, proceeding, lookups.nextOf(stored.getId()), LegalDay.today());
@@ -226,16 +228,16 @@ class HearingService {
         String held = "Hearing of %s in proceeding %s".formatted(stored.getHearingDate(), numberOf(proceeding));
         UUID nextId = null;
         if (outcome == HearingStatus.ADJOURNED && noDate) {
-            cases.recordEvent(hearing.getCaseId(), "HEARING_ADJOURNED", held + " adjourned without a next date");
+            cases.recordWorkEvent(hearing.getCaseId(), "HEARING_ADJOURNED", held + " adjourned without a next date");
             notifications.publishHearingWithoutDate(stored.getId(), actor.id());
         } else if (outcome == HearingStatus.ADJOURNED) {
             Hearing next = continuation(hearing, request.nextHearingDate(), request.nextHearingTime(),
                     request.nextHearingPurpose(), actor);
             nextId = store(next).getId();
-            cases.recordEvent(hearing.getCaseId(), "HEARING_ADJOURNED", held + " adjourned to "
+            cases.recordWorkEvent(hearing.getCaseId(), "HEARING_ADJOURNED", held + " adjourned to "
                     + request.nextHearingDate() + timeSuffix(request.nextHearingTime()));
         } else {
-            cases.recordEvent(hearing.getCaseId(), "HEARING_" + outcome.name(), held + " "
+            cases.recordWorkEvent(hearing.getCaseId(), "HEARING_" + outcome.name(), held + " "
                     + outcome.name().toLowerCase(Locale.ROOT));
         }
         return new Lookups().respond(stored, legalCase, proceeding, nextId, today);
@@ -268,7 +270,7 @@ class HearingService {
         Hearing stored = store(next);
         hearing.endFollowUp(actor, LegalDay.now());
         store(hearing);
-        cases.recordEvent(hearing.getCaseId(), "HEARING_NEXT_SET", "Next hearing of %s set for %s%s".formatted(
+        cases.recordWorkEvent(hearing.getCaseId(), "HEARING_NEXT_SET", "Next hearing of %s set for %s%s".formatted(
                 hearing.getHearingDate(), stored.getHearingDate(), timeSuffix(stored.getHearingTime())));
         return new Lookups().respond(stored, legalCase, proceeding, null, today);
     }
@@ -301,7 +303,7 @@ class HearingService {
 
     private CaseSummary writableCase(UUID caseId) {
         CaseSummary legalCase = cases.find(caseId).orElseThrow(() -> new NotFoundException("case"));
-        access.requireChange(caseId);
+        access.requireWork(caseId);
         if ("ARCHIVED".equals(legalCase.status())) {
             throw new BusinessRuleException(Rules.CASE_ARCHIVED, "an archived case is read-only");
         }

@@ -141,7 +141,7 @@ class DocumentApiTest extends PostgresTestSupport {
                 .andReturn();
         String id = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
         assertThat(result.getResponse().getHeader("Location")).endsWith("/api/v1/documents/" + id);
-        verify(caseLookup).recordEvent(eq(caseId), eq("DOCUMENT_ATTACHED"), contains("Statement of claim"));
+        verify(caseLookup).recordWorkEvent(eq(caseId), eq("DOCUMENT_ATTACHED"), contains("Statement of claim"));
 
         mvc.perform(get("/api/v1/documents/" + id).with(as(Permission.DOCUMENT_VIEW)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.fileName").value("صحيفة الدعوى.pdf"));
@@ -379,6 +379,8 @@ class DocumentApiTest extends PostgresTestSupport {
     void aFailingTimelineEventStoresNothing() throws Exception {
         UUID caseId = createCase("Rollback");
         UUID id = attach(caseId, "kept.pdf");
+        doThrow(new IllegalStateException("timeline unavailable")).when(caseLookup)
+                .recordWorkEvent(eq(caseId), anyString(), anyString());
         doThrow(new IllegalStateException("timeline unavailable")).when(caseLookup)
                 .recordEvent(eq(caseId), anyString(), anyString());
         mvc.perform(upload(caseId, file("lost.pdf", "application/pdf", pdf("lost"))))

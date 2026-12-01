@@ -79,7 +79,7 @@ class DocumentService {
         if (chosenTitle != null && chosenTitle.length() > MAX_TITLE) {
             throw new FieldErrorException("title", "Size");
         }
-        CaseSummary legalCase = writableCase(caseId);
+        CaseSummary legalCase = workableCase(caseId);
 
         store.lockCase(caseId);
         int limit = settings.limits().maxDocumentsPerCase();
@@ -89,7 +89,7 @@ class DocumentService {
         CaseDocument stored = store.insert(caseId, chosenTitle == null ? truncate(fileName, MAX_TITLE) : chosenTitle,
                 fileName, checked.mediaType(), checked.content(), sha256(checked.content()), actor.id());
         texts.index(stored.id(), stored.id(), checked.mediaType(), checked.content());
-        cases.recordEvent(legalCase.id(), "DOCUMENT_ATTACHED", "Document \"%s\" attached (%s, %d bytes)"
+        cases.recordWorkEvent(legalCase.id(), "DOCUMENT_ATTACHED", "Document \"%s\" attached (%s, %d bytes)"
                 .formatted(stored.title(), stored.fileName(), stored.sizeBytes()));
         return stored;
     }
@@ -104,7 +104,7 @@ class DocumentService {
             throw new FieldErrorException("note", "Size");
         }
         CaseDocument document = get(documentId);
-        CaseSummary legalCase = writableCase(document.caseId());
+        CaseSummary legalCase = workableCase(document.caseId());
         // Lock the head so two uploads cannot take the same number.
         document = store.findForUpdate(documentId).orElseThrow(() -> new NotFoundException("document"));
         requireInCaseFile(document);
@@ -120,7 +120,7 @@ class DocumentService {
                 sha256(checked.content()), changeNote, actor.id());
         store.makeCurrent(documentId, version, actor.id());
         texts.index(version.id(), documentId, checked.mediaType(), checked.content());
-        cases.recordEvent(legalCase.id(), "DOCUMENT_VERSION_ADDED", "Version %d of document \"%s\" added (%s)"
+        cases.recordWorkEvent(legalCase.id(), "DOCUMENT_VERSION_ADDED", "Version %d of document \"%s\" added (%s)"
                 .formatted(number, document.title(), version.fileName()));
         return version;
     }
@@ -385,6 +385,16 @@ class DocumentService {
     }
 
     // ---- rules -------------------------------------------------------------------------------------------------
+
+    /** Adding a document or a new version of one: day-to-day work that an assistant member shares (LD-067). */
+    private CaseSummary workableCase(UUID caseId) {
+        CaseSummary legalCase = cases.find(caseId).orElseThrow(() -> new NotFoundException("case"));
+        access.requireWork(caseId);
+        if ("ARCHIVED".equals(legalCase.status())) {
+            throw new BusinessRuleException(Rules.CASE_ARCHIVED, "an archived case is read-only");
+        }
+        return legalCase;
+    }
 
     private CaseSummary writableCase(UUID caseId) {
         CaseSummary legalCase = cases.find(caseId).orElseThrow(() -> new NotFoundException("case"));

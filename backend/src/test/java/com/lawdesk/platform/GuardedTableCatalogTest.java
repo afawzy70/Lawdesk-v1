@@ -45,6 +45,8 @@ class GuardedTableCatalogTest {
                         // LD-061: freezes date, outcome, finality and pointer of a judgment with a post-judgment record; it only refuses.
                         "judgment BEFORE post_judgment_guard O",
                         "judgment BEFORE search_vec_judgment O",
+                        // LD-067: mirrors the primary and alternate members into case_assignment; it changes no guarded row.
+                        "legal_case AFTER legal_case_assignment_mirror O",
                         "legal_case AFTER search_case_insert O",
                         "legal_case AFTER search_case_update O");
     }
