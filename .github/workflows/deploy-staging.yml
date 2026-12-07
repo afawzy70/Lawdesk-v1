@@ -3,6 +3,8 @@
 # the host: its key is bound to the forced command deploy/host/lawdesk-deploy-gate, which fetches develop itself,
 # refuses commits that are not on it, builds the images on the host and rolls back on failed health checks.
 # tools/tests/test_cd_workflow.py pins down this contract. Operator setup: docs/operations/STAGING-RUNBOOK.md.
+# The repository is public: the account, address and URL of staging are secrets (masked in logs), and everything the host
+# says passes through "$RUNNER_TEMP/redact". The unfiltered log stays on the host.
 name: Deploy staging
 
 on:
@@ -34,13 +36,14 @@ jobs:
     # GitHub-hosted only: a secure self-hosted deployment path is not independently verified, so deployment privileges
     # never move to the shared Contabo runner (docs/operations/CI-RUNNER.md).
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Above the host's own limits for the long phases (preflight 30 min, each recovery phase 15 min) plus the image build.
+    timeout-minutes: 75
     environment:
       name: staging
-      url: ${{ vars.LAWDESK_STAGING_URL }}
     env:
       SHA: ${{ inputs.sha }}
-      LAWDESK_SSH_TARGET: ${{ vars.LAWDESK_STAGING_SSH_TARGET }}
+      LAWDESK_SSH_TARGET: ${{ secrets.LAWDESK_STAGING_SSH_TARGET }}
+      LAWDESK_URL: ${{ secrets.LAWDESK_STAGING_URL }}
     steps:
       - name: Validate the release commit
         id: release
@@ -96,7 +99,7 @@ jobs:
           KNOWN_HOSTS: ${{ secrets.LAWDESK_STAGING_KNOWN_HOSTS }}
         run: |
           if [[ -z $SSH_KEY || -z $KNOWN_HOSTS || ! $LAWDESK_SSH_TARGET =~ ^[a-z_][a-z0-9_-]*@[A-Za-z0-9.-]+$ ]]; then
-            echo "::error::staging SSH secrets or the LAWDESK_STAGING_SSH_TARGET variable are not configured"
+            echo "::error::the staging SSH secrets (key, known hosts, target) are not configured"
             exit 1
           fi
           # The runner is persistent and also runs pull request code: the key lives in the job's temp directory only
@@ -112,14 +115,53 @@ jobs:
           exec ssh -i "$RUNNER_TEMP/gate-credentials/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/gate-credentials/known_hosts" -o ConnectTimeout=20 -o ServerAliveInterval=30 "$LAWDESK_SSH_TARGET" "$1"
           EOF
           chmod 700 "$RUNNER_TEMP/gate"
+          # Substitutes infrastructure identifiers line by line; it never drops a line, so errors and verdicts stay.
+          cat > "$RUNNER_TEMP/redact" <<'EOF'
+          #!/usr/bin/env -S python3 -I
+          import os, re, sys
+          account, _, server = os.environ.get("LAWDESK_SSH_TARGET", "").rpartition("@")
+          url = os.environ.get("LAWDESK_URL", "")
+          # first, while a path is still whole: the file name stays, the directories go (URL paths after a host are kept)
+          rules = [(r"(?<![\w.>-])/(?:srv|home|root|opt|etc|var|usr|mnt|data|tmp)(?:/[\w.+@-]+)*/([\w.+@-]+)/?", r"<path>/\1")]
+          for value, label in ((os.environ.get("LAWDESK_SSH_TARGET", ""), "<account>@<server>"), (url, "<staging-url>"),
+                               (url.split("://")[-1], "<staging-host>"), (server, "<server>")):
+              if value:
+                  rules.append((re.escape(value), label))
+          if account:
+              rules.append((r"\b%s\b" % re.escape(account), "<account>"))
+          ipv4 = r"(?:\d{1,3}\.){3}\d{1,3}"
+          rules += [
+              # host names that carry the address (name.1-2-3-4.sslip.io and the dotted form)
+              (r"\b(?:[\w-]+\.)*\d{1,3}(?:-\d{1,3}){3}(?:\.[A-Za-z][\w-]*)+", "<staging-host>"),
+              (r"\b(?:[\w-]+\.)*%s(?:\.[A-Za-z][\w-]*)+" % ipv4, "<staging-host>"),
+              (r"[A-Za-z_][\w.-]*@(?=%s)" % ipv4, "<account>@"),
+              (r"(?<![\w.])%s(?![\d_]|\.\d)" % ipv4, "<ip>"),
+              (r"(?<![\w:])(?:[0-9A-Fa-f]{1,4}:){4,7}[0-9A-Fa-f]{1,4}(?![\w:])", "<ip>"),
+              (r"(?<![\w:])(?:[0-9A-Fa-f]{1,4}:){1,6}:(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,5})?(?![\w:])", "<ip>"),
+              (r"\bvmi\d+\b", "<server>"),
+          ]
+          rules = [(re.compile(pattern), label) for pattern, label in rules]
+          for raw in sys.stdin.buffer:
+              line = raw.decode("utf-8", "replace")
+              for pattern, label in rules:
+                  line = pattern.sub(label, line)
+              sys.stdout.write(line)
+              sys.stdout.flush()
+          EOF
+          chmod 700 "$RUNNER_TEMP/redact"
 
       - name: Deploy the release on the host
         id: deploy
         if: steps.release.outputs.skip == 'false'
         run: |
           set +e
-          "$RUNNER_TEMP/gate" "deploy $SHA" 2>&1 | tee "$RUNNER_TEMP/deploy.log"
-          status=${PIPESTATUS[0]}
+          "$RUNNER_TEMP/gate" "deploy $SHA" 2>&1 | "$RUNNER_TEMP/redact" | tee "$RUNNER_TEMP/deploy.log"
+          parts=("${PIPESTATUS[@]}")
+          status=${parts[0]}
+          if [[ ${parts[1]} != 0 ]]; then
+            echo "::error::the log filter failed (gate exit $status); read the deployment log on the host"
+            exit 1
+          fi
           {
             echo "### Staging deployment of \`$SHA\`"
             echo "Gate exit code: $status (0 deployed, 1 failed and rolled back, 4 rollback failed, 5 not on develop, 6 build failed)"
@@ -132,15 +174,16 @@ jobs:
       - name: Confirm the running release
         if: steps.release.outputs.skip == 'false'
         run: |
-          "$RUNNER_TEMP/gate" "status" | tee "$RUNNER_TEMP/status.txt"
+          set -o pipefail
+          "$RUNNER_TEMP/gate" "status" 2>&1 | "$RUNNER_TEMP/redact" | tee "$RUNNER_TEMP/status.txt"
           { echo '#### Release state'; echo '```'; cat "$RUNNER_TEMP/status.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           grep -qx "current=$SHA" "$RUNNER_TEMP/status.txt"
 
       - name: Verify the public HTTPS endpoint
-        if: steps.release.outputs.skip == 'false' && vars.LAWDESK_STAGING_URL != ''
-        env:
-          URL: ${{ vars.LAWDESK_STAGING_URL }}
+        if: steps.release.outputs.skip == 'false' && env.LAWDESK_URL != ''
         run: |
+          set -o pipefail
+          URL=$LAWDESK_URL
           if [[ ! $URL =~ ^https://[a-z0-9.-]+$ ]]; then
             echo "::error::LAWDESK_STAGING_URL must be https://<host>"
             exit 1
@@ -160,23 +203,27 @@ jobs:
             echo "::error::$URL$1 answered $code, expected $2${3:+ containing $3}"
             return 1
           }
-          expect /healthz 200
-          expect / 200 '<title>LawDesk'
-          expect /actuator/health/readiness 200 '"status":"UP"'
-          expect /api/v1/cases 401
-          expect /actuator/env 404
+          checks() {
+            expect /healthz 200 &&
+              expect / 200 '<title>LawDesk' &&
+              expect /actuator/health/readiness 200 '"status":"UP"' &&
+              expect /api/v1/cases 401 &&
+              expect /actuator/env 404
+          }
+          checks 2>&1 | "$RUNNER_TEMP/redact"
           {
             echo '#### Public endpoint'
             echo '```'
-            curl -sS --proto =https -v -o /dev/null "$URL/healthz" 2>&1 | grep -E 'subject:|issuer:|expire date:|SSL certificate verify' || true
+            curl -sS --proto =https -v -o /dev/null "$URL/healthz" 2>&1 | grep -E 'subject:|issuer:|expire date:|SSL certificate verify' |
+              "$RUNNER_TEMP/redact" || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Roll back after failed public verification
         if: failure() && steps.deploy.outcome == 'success'
         run: |
-          "$RUNNER_TEMP/gate" "rollback" || true
-          "$RUNNER_TEMP/gate" "status" | tee -a "$GITHUB_STEP_SUMMARY"
+          "$RUNNER_TEMP/gate" "rollback" 2>&1 | "$RUNNER_TEMP/redact" || true
+          "$RUNNER_TEMP/gate" "status" 2>&1 | "$RUNNER_TEMP/redact" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Publish the deployment evidence
         # Public repository: only what deploy.sh and the preflight print for publication (verdicts, versions, hashes).
@@ -192,7 +239,7 @@ jobs:
             echo "deploy step: $DEPLOY_OUTCOME"
             echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             sed -n '/BEGIN LAWDESK EVIDENCE/,/END LAWDESK EVIDENCE/p' "$log"
-            grep -E 'Successfully (validated|applied)|Migrating schema|privilege audit|verified the running|verification FAILED|backed up database|refused|failed|rolled back|deployed [0-9a-f]{40}' "$log" |
+            grep -E 'Successfully (validated|applied)|Migrating schema|privilege audit|verified the running|verification FAILED|preflight (took|exceeded)|recovery [a-z]+ took|backed up database|refused|failed|rolled back|deployed [0-9a-f]{40}' "$log" |
               grep -v '^ok ' | tail -n 40 || true
           } > "$RUNNER_TEMP/evidence.txt"
           { echo '#### Evidence'; echo '```'; cat "$RUNNER_TEMP/evidence.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -219,4 +266,4 @@ jobs:
         if: always()
         run: |
           shred -u "$RUNNER_TEMP/gate-credentials/key" 2> /dev/null || true
-          rm -rf "$RUNNER_TEMP/gate-credentials" "$RUNNER_TEMP/gate"
+          rm -rf "$RUNNER_TEMP/gate-credentials" "$RUNNER_TEMP/redact" "$RUNNER_TEMP/gate"

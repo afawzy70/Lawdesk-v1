@@ -180,8 +180,10 @@ CD PENDING: this account has no authenticated GitHub CLI. From the owner's works
   ssh $ssh_target 'cat ~/.ssh/lawdesk_ci_deploy' | gh secret set LAWDESK_STAGING_SSH_KEY --repo $github_repo \\
     && ssh $ssh_target 'shred -u ~/.ssh/lawdesk_ci_deploy'
   gh secret set LAWDESK_STAGING_KNOWN_HOSTS --repo $github_repo --body "${ssh_target#*@} $(cut -d ' ' -f 1,2 "$host_key_file")"
-  for v in LAWDESK_STAGING_SSH_TARGET=$ssh_target LAWDESK_STAGING_URL=https://$public_host LAWDESK_DEVELOP_POLICY=uat \\
-           LAWDESK_STAGING_DEPLOY=enabled; do gh variable set "\${v%%=*}" --repo $github_repo --body "\${v#*=}"; done
+  gh secret set LAWDESK_STAGING_SSH_TARGET --repo $github_repo --body "$ssh_target"
+  gh secret set LAWDESK_STAGING_URL --repo $github_repo --body "https://$public_host"
+  for v in LAWDESK_DEVELOP_POLICY=uat LAWDESK_STAGING_DEPLOY=enabled; do
+    gh variable set "\${v%%=*}" --repo $github_repo --body "\${v#*=}"; done
 EOF
         echo "LAWDESK INSTALLED $release: https://$public_host/ (CD pending)"
         return 0
@@ -193,8 +195,9 @@ EOF
     fi
     gh secret set LAWDESK_STAGING_KNOWN_HOSTS --repo "$github_repo" \
         --body "${ssh_target#*@} $(cut -d ' ' -f 1,2 "$host_key_file")" < /dev/null
-    gh variable set LAWDESK_STAGING_SSH_TARGET --repo "$github_repo" --body "$ssh_target"
-    gh variable set LAWDESK_STAGING_URL --repo "$github_repo" --body "https://$public_host"
+    # Secrets, not variables: the job log of this public repository masks them.
+    gh secret set LAWDESK_STAGING_SSH_TARGET --repo "$github_repo" --body "$ssh_target" < /dev/null
+    gh secret set LAWDESK_STAGING_URL --repo "$github_repo" --body "https://$public_host" < /dev/null
     gh variable set LAWDESK_DEVELOP_POLICY --repo "$github_repo" --body uat
     gh variable set LAWDESK_STAGING_DEPLOY --repo "$github_repo" --body enabled
     echo "LAWDESK INSTALLED $release: https://$public_host/ (CD enabled)"

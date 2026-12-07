@@ -166,8 +166,11 @@ class InstallTest(unittest.TestCase):
         self.assertLess(self.index("attach"), self.index("curl https://lawdesk.167-86-90-174.sslip.io/healthz"))
         self.assertIn("gh secret set LAWDESK_STAGING_SSH_KEY private=yes", self.events_list())
         self.assertTrue(self.has("gh secret set LAWDESK_STAGING_KNOWN_HOSTS"))
-        for variable in ["LAWDESK_STAGING_SSH_TARGET", "LAWDESK_STAGING_URL", "LAWDESK_DEVELOP_POLICY"]:
-            self.assertTrue(self.has(f"gh variable set {variable}"), variable)
+        for secret in ["LAWDESK_STAGING_SSH_TARGET", "LAWDESK_STAGING_URL"]:
+            # secrets, not variables: the job log of this public repository masks them
+            self.assertTrue(self.has(f"gh secret set {secret}"), secret)
+            self.assertFalse(self.has(f"gh variable set {secret}"), secret)
+        self.assertTrue(self.has("gh variable set LAWDESK_DEVELOP_POLICY"))
         enable = self.index("gh variable set LAWDESK_STAGING_DEPLOY")
         self.assertEqual(len(self.events_list()) - 1, enable, "CD is switched on last, after HTTPS was verified")
         self.assertIn(f"LAWDESK INSTALLED {self.sha}", result.stdout)
