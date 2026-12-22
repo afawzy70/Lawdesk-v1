@@ -111,11 +111,11 @@ describe('the directives register', () => {
     expect(within(addressee).queryByRole('option', { name: 'Left The Team' })).not.toBeInTheDocument();
     await user.selectOptions(addressee, 'Mona Saleh');
     await user.selectOptions(within(form).getByLabelText('Kind'), 'Prepare a memorandum');
-    await user.type(within(form).getByLabelText('Due date'), '2026-12-01');
+    await user.type(within(form).getByLabelText('Due date'), '2099-12-01');
     await user.click(within(form).getByRole('button', { name: 'Record a directive' }));
     expect(await screen.findByText('The directive was recorded.')).toBeInTheDocument();
     const post = requests.find((r) => r.method === 'POST');
-    expect(post?.body).toMatchObject({ caseId: CASE_ROW.id, kind: 'PREPARE_MEMO', title: 'Prepare the reply', source: 'Department manager', addresseeUserId: 'u1', addresseeText: null, dueDate: '2026-12-01' });
+    expect(post?.body).toMatchObject({ caseId: CASE_ROW.id, kind: 'PREPARE_MEMO', title: 'Prepare the reply', source: 'Department manager', addresseeUserId: 'u1', addresseeText: null, dueDate: '2099-12-01' });
     expect(within(form).getByLabelText('What is asked')).toHaveValue('');
   });
 
