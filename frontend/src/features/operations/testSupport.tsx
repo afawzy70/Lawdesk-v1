@@ -9,6 +9,9 @@ import { jsonResponse } from '../../test/http';
 import type { Proceeding } from '../proceedings/proceedingsApi';
 import { CaseOperations } from './CaseOperations';
 import type { Hearing } from './hearings/hearingsApi';
+import { DocumentsPage } from './documents/DocumentsPage';
+import { HearingsPage } from './hearings/HearingsPage';
+import { TasksPage } from './tasks/TasksPage';
 import { operationsRoutes } from './routes';
 import type { CaseDocument } from './documents/documentsApi';
 import type { Expert, Referral } from './experts/expertsApi';
@@ -39,6 +42,14 @@ const allPermissions = {
   refresh: () => Promise.resolve(),
 };
 
+/** The screens now reached through merged ones are tested on their own, at their old address. */
+function standalone(path: string): ReactNode {
+  if (path === '/hearings') return <HearingsPage />;
+  if (path === '/tasks') return <TasksPage />;
+  if (path === '/documents') return <DocumentsPage />;
+  return undefined;
+}
+
 /** The operations routes inside the locale provider, as App.tsx mounts them, plus a case page with CaseOperations. */
 export function renderOperations(path: string) {
   const router = createMemoryRouter(
@@ -54,7 +65,7 @@ export function renderOperations(path: string) {
         children: [
           ...operationsRoutes().map((route) => ({
             path: (route.props as { path: string }).path,
-            element: (route.props as { element: ReactNode }).element,
+            element: standalone((route.props as { path: string }).path) ?? (route.props as { element: ReactNode }).element,
           })),
           { path: '/cases/:id', element: <CaseOperations caseId={CASE} /> },
         ],

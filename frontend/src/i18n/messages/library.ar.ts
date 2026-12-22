@@ -2,7 +2,6 @@ import type { libraryEn } from './library.en';
 
 /** رسائل مكتبة الأحكام والسوابق القضائية (LD-052، القسم السادس عشر من المتطلبات). */
 export const libraryAr: Record<keyof typeof libraryEn, string> = {
-  'nav.library': 'مكتبة الأحكام',
   'admin.permission.LIBRARY_VIEW': 'الاطلاع على مكتبة الأحكام والسوابق القضائية',
   'admin.permission.LIBRARY_MANAGE': 'إضافة الأحكام والمبادئ والقوائم في المكتبة وتعديلها',
   'cases.event.PRECEDENT_LINKED': 'ربط حكم من المكتبة',

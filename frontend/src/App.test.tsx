@@ -30,24 +30,14 @@ const BANNER = {
 const NAV = [
   { path: '/', en: 'Dashboard', ar: 'لوحة المعلومات' },
   { path: '/cases', en: 'Cases', ar: 'القضايا' },
-  { path: '/case-reviews', en: 'Case reviews', ar: 'مراجعة القضايا' },
   { path: '/courts', en: 'Courts', ar: 'المحاكم' },
-  { path: '/hearings', en: 'Hearings', ar: 'الجلسات' },
-  { path: '/judgments', en: 'Judgments', ar: 'الأحكام' },
   { path: '/complaints', en: 'Prosecution complaints', ar: 'شكاوى النيابة' },
-  { path: '/library', en: 'Judgments library', ar: 'مكتبة الأحكام' },
+  { path: '/library', en: 'Legal library', ar: 'المكتبة القانونية' },
   { path: '/experts', en: 'Experts', ar: 'الخبراء' },
-  { path: '/documents', en: 'Documents', ar: 'المستندات' },
-  { path: '/deadlines', en: 'Legal deadlines', ar: 'المواعيد القانونية' },
-  { path: '/archive', en: 'Archive search', ar: 'البحث في الأرشيف' },
   { path: '/enforcement', en: 'Enforcement', ar: 'تنفيذ الأحكام' },
-  { path: '/tasks', en: 'Tasks', ar: 'المهام' },
-  { path: '/directives', en: 'Decisions and assignments', ar: 'القرارات والتكليفات' },
-  { path: '/templates', en: 'Legal templates', ar: 'النماذج القانونية' },
-  { path: '/defense-wording', en: 'Defence wording', ar: 'صياغات الدفوع' },
+  { path: '/directives', en: 'Decisions, assignments and tasks', ar: 'القرارات والتكليفات والمهام' },
   { path: '/info-requests/report', en: 'Responsiveness report', ar: 'تقرير الاستجابة' },
-  { path: '/calendar', en: 'Calendar', ar: 'التقويم' },
-  { path: '/assistant', en: 'Legal assistant', ar: 'المساعد القانوني' },
+  { path: '/calendar', en: 'Calendar and sessions', ar: 'التقويم والجلسات' },
   { path: '/reports', en: 'Reports', ar: 'التقارير' },
   { path: '/admin', en: 'Administration', ar: 'الإدارة' },
 ] as const;
@@ -260,7 +250,7 @@ describe('responsive navigation', () => {
     await renderAt('/');
     const menu = screen.getByRole('button', { name: 'Menu' });
     await user.click(menu);
-    await user.click(within(primaryNav()).getByRole('link', { name: 'Hearings' }));
+    await user.click(within(primaryNav()).getByRole('link', { name: 'Calendar and sessions' }));
     expect(menu).toHaveAttribute('aria-expanded', 'false');
 
     await user.click(menu);

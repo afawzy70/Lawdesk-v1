@@ -9,7 +9,6 @@ import { NotFoundPage } from '../../pages/NotFoundPage';
 import { AccessDeniedPage } from '../auth/AccessDeniedPage';
 import { getCase, type LegalCase } from './api';
 import { CaseOperations } from '../operations/CaseOperations';
-import { CaseLibrarySection } from '../library/CaseLibrarySection';
 import { CaseProceedings } from '../proceedings/CaseProceedings';
 import { CasePleadings } from '../pleadings/CasePleadings';
 import { CaseAccessSection } from '../access/CaseAccessSection';
@@ -23,7 +22,6 @@ import { CasePartiesSection } from './CasePartiesSection';
 import { CaseStatusForm } from './CaseStatusForm';
 import { CaseFollowUp } from '../followup/CaseFollowUp';
 import { CaseWp9 } from '../wp9/CaseWp9';
-import { CaseAssistantPanel } from '../assistant/CaseAssistantPanel';
 import { CaseBriefPanel } from '../casebrief/CaseBriefPanel';
 import { CaseSummaryPanel } from '../followup/CaseSummaryPanel';
 import { CaseTimelineList } from './CaseTimelineList';
@@ -237,11 +235,9 @@ function CaseDetails({ id }: { id: string }) {
           <CaseProceedings caseId={legalCase.id} automatedNo={legalCase.automatedNo ?? null} />
           <CasePleadings caseId={legalCase.id} editable={!archived} />
           <CaseOperations caseId={legalCase.id} archived={archived} />
-          <CaseLibrarySection caseId={legalCase.id} editable={!archived} />
           <CaseFollowUp caseId={legalCase.id} archived={archived} generation={generation} />
           <CaseWp9 caseId={legalCase.id} archived={archived} />
           <CaseBriefPanel caseId={legalCase.id} />
-          <CaseAssistantPanel caseId={legalCase.id} />
         </div>
       </div>
     </>

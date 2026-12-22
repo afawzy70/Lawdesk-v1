@@ -272,129 +272,6 @@ export function addFollowUp(requestId: string, input: NewFollowUp): Promise<Info
   });
 }
 
-// ---- risk assessment ------------------------------------------------------------------------------------------------
-
-export const RISK_LEVELS = ['LOW', 'MEDIUM', 'HIGH', 'VERY_HIGH'] as const;
-export type RiskLevel = (typeof RISK_LEVELS)[number];
-export const RISK_RATINGS = ['NOT_ASSESSED', 'LOW', 'MEDIUM', 'HIGH', 'VERY_HIGH'] as const;
-export type RiskRating = (typeof RISK_RATINGS)[number];
-export const RISK_TRIGGERS = ['NEW_DOCUMENT', 'JUDGMENT', 'DECISION', 'POSITION_CHANGE', 'PERIODIC', 'MANUAL'] as const;
-export type RiskTrigger = (typeof RISK_TRIGGERS)[number];
-export const RISK_ELEMENTS = [
-  'LEGAL_POSITION_STRENGTH',
-  'EVIDENCE_STRENGTH',
-  'ADMINISTRATIVE_PROCEDURE_SOUNDNESS',
-  'POTENTIAL_PROCEDURAL_DEFECTS',
-  'SIMILAR_PRECEDENTS',
-  'JUDICIAL_TREND_STABILITY',
-  'POTENTIAL_FINANCIAL_LOSS',
-  'ADMINISTRATIVE_IMPACT',
-  'SPILLOVER_TO_OTHER_CASES',
-  'INFORMATION_AVAILABILITY',
-] as const;
-export type RiskElementCode = (typeof RISK_ELEMENTS)[number];
-export const REMEDIATION_STATUSES = ['OPEN', 'IN_PROGRESS', 'DONE', 'CANCELLED'] as const;
-export type RemediationStatus = (typeof REMEDIATION_STATUSES)[number];
-
-export interface RiskElement {
-  code: RiskElementCode;
-  rating: RiskRating;
-  reason: string | null;
-}
-
-export interface Remediation {
-  id: string;
-  assessmentId: string;
-  cause: string;
-  action: string;
-  documents: string | null;
-  defenses: string | null;
-  unitToAddress: string | null;
-  ownerName: string | null;
-  targetDate: string | null;
-  status: RemediationStatus;
-  version: number;
-}
-
-export interface RiskAssessment {
-  id: string;
-  caseId: string;
-  versionNo: number;
-  level: RiskLevel;
-  levelReasons: string;
-  /** Dinars with three decimals, as text. */
-  potentialLoss: string | null;
-  trigger: RiskTrigger;
-  triggerNote: string | null;
-  assessedByName: string | null;
-  assessedAt: string;
-  elements: RiskElement[];
-  remediation: Remediation[];
-}
-
-export interface NewAssessment {
-  level: RiskLevel;
-  levelReasons: string;
-  potentialLoss: string;
-  trigger: RiskTrigger;
-  triggerNote: string;
-  elements: Record<RiskElementCode, { rating: RiskRating; reason: string }>;
-  plan: { cause: string; action: string; unitToAddress: string; targetDate: string };
-}
-
-export async function listAssessments(caseId: string, signal?: AbortSignal): Promise<RiskAssessment[]> {
-  const result = await api<{ items: RiskAssessment[] }>(
-    `/api/v1/cases/${encodeURIComponent(caseId)}/risk-assessments`,
-    signal === undefined ? {} : { signal },
-  );
-  return result.items;
-}
-
-export function assess(caseId: string, input: NewAssessment): Promise<RiskAssessment> {
-  const needsPlan = input.level === 'HIGH' || input.level === 'VERY_HIGH';
-  return api<RiskAssessment>(`/api/v1/cases/${encodeURIComponent(caseId)}/risk-assessments`, {
-    method: 'POST',
-    body: {
-      level: input.level,
-      levelReasons: input.levelReasons,
-      potentialLoss: blankToNull(input.potentialLoss),
-      trigger: input.trigger,
-      triggerNote: blankToNull(input.triggerNote),
-      elements: RISK_ELEMENTS.filter((code) => input.elements[code].rating !== 'NOT_ASSESSED').map((code) => ({
-        code,
-        rating: input.elements[code].rating,
-        reason: blankToNull(input.elements[code].reason),
-      })),
-      remediation: needsPlan
-        ? [
-            {
-              cause: input.plan.cause,
-              action: input.plan.action,
-              unitToAddress: blankToNull(input.plan.unitToAddress),
-              targetDate: blankToNull(input.plan.targetDate),
-            },
-          ]
-        : [],
-    },
-  });
-}
-
-export function setRemediationStatus(step: Remediation, status: RemediationStatus): Promise<Remediation> {
-  return api<Remediation>(`/api/v1/risk-remediations/${encodeURIComponent(step.id)}`, {
-    method: 'PUT',
-    body: {
-      cause: step.cause,
-      action: step.action,
-      documents: step.documents,
-      defenses: step.defenses,
-      unitToAddress: step.unitToAddress,
-      targetDate: step.targetDate,
-      status,
-      version: step.version,
-    },
-  });
-}
-
 // ---- executive summary and unified timeline ---------------------------------------------------------------------------
 
 export interface HearingBrief {
@@ -435,7 +312,6 @@ export interface CaseSummaryData {
     nextHearing: HearingBrief | null;
   } | null;
   lastJudgment: { id: string; judgmentDate: string; outcome: string; summary: string | null } | null;
-  risk: { versionNo: number; level: RiskLevel; potentialLoss: string | null; openRemediation: number } | null;
   infoRequests: {
     open: number;
     overdue: number;
@@ -464,7 +340,6 @@ export const TIMELINE_KINDS = [
   'INFO_REQUEST',
   'INFO_REQUEST_DUE',
   'INFO_REPLY',
-  'RISK',
   'JUDGMENT',
   'LINK',
   'DEADLINE',

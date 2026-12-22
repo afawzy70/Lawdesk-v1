@@ -20,8 +20,8 @@ import { gapsEn } from './gaps.en';
 import { wp5En } from './wp5.en';
 import { wp6En } from './wp6.en';
 import { wp8En } from './wp8.en';
-import { assistantEn } from './assistant.en';
 import { casebriefEn } from './casebrief.en';
+import { hubsEn } from './hubs.en';
 
 /**
  * English message catalog. This object defines the set of message keys: every other catalog is typed as
@@ -52,9 +52,7 @@ export const en = {
   'nav.experts': 'Experts',
   'nav.documents': 'Documents',
   'nav.tasks': 'Tasks',
-  'nav.calendar': 'Calendar',
   'nav.reports': 'Reports',
-  'nav.directives': 'Decisions and assignments',
   'nav.templates': 'Legal templates',
   'nav.admin': 'Administration',
 
@@ -93,8 +91,8 @@ export const en = {
   ...wp5En,
   ...wp6En,
   ...wp8En,
-  ...assistantEn,
   ...casebriefEn,
+  ...hubsEn,
 };
 
 export type MessageKey = keyof typeof en;

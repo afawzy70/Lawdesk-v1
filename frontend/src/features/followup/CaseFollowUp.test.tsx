@@ -10,7 +10,7 @@ function backend() {
   return serve((r) => {
     if (r.path.endsWith('/links')) return jsonResponse({ items: [], hiddenCount: 0 });
     if (r.path.endsWith('/unified-timeline')) return jsonResponse({ items: [], page: 0, size: 20, totalItems: 0, totalPages: 0, deadlinesAvailable: false });
-    if (r.path.endsWith('/info-requests') || r.path.endsWith('/risk-assessments') || r.path.endsWith('/deadlines')) return page([]);
+    if (r.path.endsWith('/info-requests') || r.path.endsWith('/deadlines')) return page([]);
     return undefined;
   });
 }
@@ -22,7 +22,6 @@ describe('WP3 sections of the case page', () => {
     expect(await screen.findByRole('heading', { name: 'Linked cases' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Unified timeline' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /Information requests/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Legal risk assessment' })).not.toBeInTheDocument();
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
   });
 
@@ -42,14 +41,13 @@ describe('WP3 sections of the case page', () => {
 
   it('offers the forms to a user who manages them, and none for an archived case', async () => {
     backend();
-    const all = ['CASE_VIEW', 'CASE_LINK_MANAGE', 'INFO_REQUEST_VIEW', 'INFO_REQUEST_MANAGE', 'INFO_REQUEST_ESCALATE', 'RISK_VIEW', 'RISK_MANAGE'] as const;
+    const all = ['CASE_VIEW', 'CASE_LINK_MANAGE', 'INFO_REQUEST_VIEW', 'INFO_REQUEST_MANAGE', 'INFO_REQUEST_ESCALATE'] as const;
     const first = mount(<CaseFollowUp caseId={CASE} archived={false} generation={0} />, [...all]);
     expect(await screen.findByRole('form', { name: 'Add a link' })).toBeInTheDocument();
     expect(await screen.findByRole('form', { name: 'New request' })).toBeInTheDocument();
-    expect(await screen.findByRole('form', { name: 'Record a new version' })).toBeInTheDocument();
     first.unmount();
     mount(<CaseFollowUp caseId={CASE} archived generation={0} />, [...all]);
-    await screen.findByRole('heading', { name: 'Legal risk assessment' });
+    await screen.findByRole('heading', { name: 'Linked cases' });
     await waitFor(() => { expect(screen.queryByRole('form')).not.toBeInTheDocument(); });
   });
 });

@@ -10,7 +10,6 @@ describe('WP3 failures', () => {
     expect(failureKey(new ApiError(403, null))).toBe('wp3.error.forbidden');
     expect(failureKey(new ApiError(404, null))).toBe('wp3.error.gone');
     expect(failureKey(new ApiError(409, null))).toBe('wp3.error.stale');
-    expect(failureKey(new ApiError(422, { rule: 'REMEDIATION_REQUIRED' }))).toBe('wp3.rule.REMEDIATION_REQUIRED');
     expect(failureKey(new ApiError(422, { rule: 'NOT_A_RULE' }))).toBe('wp3.rule.unknown');
     expect(failureKey(new ApiError(422, null))).toBe('wp3.rule.unknown');
     expect(failureKey(new ApiError(500, null))).toBe('wp3.error.save');

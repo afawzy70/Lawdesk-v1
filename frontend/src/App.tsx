@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider } from './features/auth/AuthProvider';
 import { ProfilePage } from './features/auth/ProfilePage';
@@ -28,7 +28,6 @@ import { LookupsPage } from './features/pleadings/LookupsPage';
 import { operationsRoutes } from './features/operations/routes';
 import { reportsRoutes } from './features/reports/routes';
 import { wp9Routes } from './features/wp9/routes';
-import { assistantRoutes } from './features/assistant/routes';
 import { LocaleProvider } from './i18n/LocaleProvider';
 import { AppLayout } from './layout/AppLayout';
 import { PLANNED_AREAS } from './layout/navigation';
@@ -75,11 +74,11 @@ export function AppRoutes({ locale }: LocaleProps) {
               {libraryRoutes()}
               {deadlineRoutes()}
               {complaintRoutes()}
-              <Route path="/case-reviews" element={<ReviewQueuePage />} />
+              <Route path="/admin/reviews" element={<ReviewQueuePage />} />
+              <Route path="/case-reviews" element={<Navigate to="/admin/reviews" replace />} />
               {archiveRoutes()}
               {reportsRoutes()}
               {wp9Routes()}
-              {assistantRoutes()}
               {gapRoutes()}
               <Route path="*" element={<NotFoundPage />} />
             </Route>

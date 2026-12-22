@@ -1,9 +1,7 @@
 import type { ReactElement } from 'react';
 import { Route } from 'react-router';
-import { DocumentsPage } from './documents/DocumentsPage';
+import { ToHub } from '../hubs/hubs';
 import { ExpertsPage } from './experts/ExpertsPage';
-import { HearingsPage } from './hearings/HearingsPage';
-import { TasksPage } from './tasks/TasksPage';
 
 /** The paths of the Phase 5 screens. */
 export const HEARINGS_PATH = '/hearings';
@@ -20,9 +18,9 @@ export const EXPERTS_PATH = '/experts';
  */
 export function operationsRoutes(): ReactElement[] {
   return [
-    <Route key={HEARINGS_PATH} path={HEARINGS_PATH} element={<HearingsPage />} />,
-    <Route key={TASKS_PATH} path={TASKS_PATH} element={<TasksPage />} />,
-    <Route key={DOCUMENTS_PATH} path={DOCUMENTS_PATH} element={<DocumentsPage />} />,
+    <Route key={HEARINGS_PATH} path={HEARINGS_PATH} element={<ToHub to="/calendar" tab="sessions" />} />,
+    <Route key={TASKS_PATH} path={TASKS_PATH} element={<ToHub to="/directives" tab="tasks" />} />,
+    <Route key={DOCUMENTS_PATH} path={DOCUMENTS_PATH} element={<ToHub to="/library" tab="documents" />} />,
     <Route key={EXPERTS_PATH} path={EXPERTS_PATH} element={<ExpertsPage />} />,
   ];
 }

@@ -117,7 +117,6 @@ export const wp6En = {
   'wp6.notification.type.JUDGMENT_NEW': 'New judgments',
   'wp6.notification.type.DOCUMENT_MISSING': 'Missing documents',
   'wp6.notification.type.DATE_CONFLICT': 'Conflicting dates',
-  'wp6.notification.type.RISK_HIGH': 'High-risk cases',
   'wp6.notification.type.TASK_ASSIGNED': 'Tasks assigned to me',
   'wp6.notification.type.TASK_DUE_SOON': 'Tasks due soon',
   'wp6.notification.type.INFO_REQUEST_ESCALATED': 'Escalated requests',

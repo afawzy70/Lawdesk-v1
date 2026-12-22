@@ -1,6 +1,5 @@
 /** Judgments and precedents library messages (LD-052, requirements section 16). */
 export const libraryEn = {
-  'nav.library': 'Judgments library',
   'admin.permission.LIBRARY_VIEW': 'View the judgments and precedents library',
   'admin.permission.LIBRARY_MANAGE': 'Add and change judgments, principles and lists in the library',
   'cases.event.PRECEDENT_LINKED': 'Library judgment linked',

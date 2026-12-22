@@ -19,7 +19,6 @@ function summary(overrides: Partial<CaseSummaryData> = {}): CaseSummaryData {
     lastProcedure: { type: 'CASE_UPDATED', summary: 'Edited', occurredAt: '2026-11-02T08:00:00Z' },
     hearings: { total: 3, held: 1, adjourned: 1, cancelled: 0, scheduled: 1, awaitingResult: 0, followUp: 0, lastHearing: { ...hearing, status: 'HELD', decision: 'Reserved', kind: 'EXPERT' }, nextHearing: hearing },
     lastJudgment: { id: 'j1', judgmentDate: '2026-11-01', outcome: 'PARTIAL', summary: 'Partly accepted' },
-    risk: { versionNo: 2, level: 'HIGH', potentialLoss: '4000.125', openRemediation: 1 },
     infoRequests: { open: 1, overdue: 1, incompleteReplies: 0, pending: [{ id: 'r1', requestNo: 'IR-1', subject: 'Missing file', status: 'SENT', dueOn: '2026-11-01', overdue: true }, { id: 'r2', requestNo: 'IR-2', subject: 'No date', status: 'SENT', dueOn: null, overdue: false }] },
     tasks: { open: 1, overdue: 0, items: [{ id: 't1', title: 'Prepare memo', dueDate: null }] },
     links: { count: 1, hiddenCount: 2 },
@@ -41,7 +40,6 @@ describe('executive summary', () => {
     expect(screen.getByText(/20\/11\/2026 · Court/)).toBeInTheDocument();
     expect(screen.getByText('3 hearings, 1 adjourned, 1 held')).toBeInTheDocument();
     expect(screen.getByText(/PARTIAL — Partly accepted/)).toBeInTheDocument();
-    expect(screen.getByText(/High · potential loss 4,000.125 KWD/)).toBeInTheDocument();
     expect(screen.getByText(/1 request\(s\) waiting, 1 overdue/)).toBeInTheDocument();
     expect(screen.getByText(/IR-1 — Missing file \(01\/11\/2026\)/)).toBeInTheDocument();
     expect(screen.getByText('IR-2 — No date')).toBeInTheDocument();
@@ -53,7 +51,7 @@ describe('executive summary', () => {
   it('shows no pending-modules row when every module is built', async () => {
     serve(() => jsonResponse(summary({ pendingModules: [] })));
     mount(<CaseSummaryPanel caseId={CASE} generation={0} />);
-    expect(await screen.findByText(/High · potential loss/)).toBeInTheDocument();
+    expect(await screen.findByText('Defendant')).toBeInTheDocument();
     expect(screen.queryByText('Not yet recorded in the system')).not.toBeInTheDocument();
   });
 
@@ -78,12 +76,11 @@ describe('executive summary', () => {
     serve(() => jsonResponse(summary({
       parties: [], involvedUnits: [], authorityPosition: null, claimedAmount: null, lastProcedure: null, lastJudgment: null,
       hearings: { total: 0, held: 0, adjourned: 0, cancelled: 0, scheduled: 0, awaitingResult: 0, followUp: 0, lastHearing: null, nextHearing: null },
-      risk: null, infoRequests: null, tasks: null,
+      infoRequests: null, tasks: null,
       })));
     mount(<CaseSummaryPanel caseId={CASE} generation={0} />);
     await screen.findByText('Parties');
     expect(screen.getAllByText('Not recorded yet').length).toBeGreaterThanOrEqual(7);
-    expect(screen.queryByText('Legal risk level')).not.toBeInTheDocument();
     expect(screen.queryByText('Last judgment')).not.toBeInTheDocument();
     expect(screen.queryByText('Missing statements and documents')).not.toBeInTheDocument();
     expect(screen.queryByText('Tasks required now')).not.toBeInTheDocument();
@@ -159,10 +156,8 @@ describe('unified timeline', () => {
     const filter = screen.getByRole('group', { name: 'Show only' });
     await user.click(within(filter).getByLabelText('Hearing'));
     await waitFor(() => { expect(requests.at(-1)?.query.get('types')).toBe('HEARING'); });
-    await user.click(within(filter).getByLabelText('Risk assessment'));
-    await waitFor(() => { expect(requests.at(-1)?.query.get('types')).toBe('HEARING,RISK'); });
     await user.click(within(filter).getByLabelText('Hearing'));
-    await waitFor(() => { expect(requests.at(-1)?.query.get('types')).toBe('RISK'); });
+    await waitFor(() => { expect(requests.at(-1)?.query.get('types')).toBeNull(); });
   });
 
   it('shows older entries on request and says when there are none', async () => {

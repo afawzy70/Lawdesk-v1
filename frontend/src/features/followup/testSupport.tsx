@@ -7,7 +7,7 @@ import { LocaleProvider } from '../../i18n/LocaleProvider';
 import { jsonResponse } from '../../test/http';
 import { AuthContext } from '../auth/AuthContext';
 import type { Me } from '../auth/me';
-import type { CaseLink, InfoRequest, RiskAssessment } from './api';
+import type { CaseLink, InfoRequest } from './api';
 
 /** Test-only helpers of the WP3 screens: a scripted backend and the providers the screens need. */
 
@@ -133,24 +133,6 @@ export function infoRequest(overrides: Partial<InfoRequest> = {}): InfoRequest {
     replies: [],
     followUps: [],
     version: 0,
-    ...overrides,
-  };
-}
-
-export function assessment(overrides: Partial<RiskAssessment> = {}): RiskAssessment {
-  return {
-    id: 'a1',
-    caseId: CASE,
-    versionNo: 1,
-    level: 'MEDIUM',
-    levelReasons: 'Mixed evidence',
-    potentialLoss: null,
-    trigger: 'MANUAL',
-    triggerNote: null,
-    assessedByName: 'Mona Saleh',
-    assessedAt: '2026-11-02T08:00:00Z',
-    elements: [{ code: 'EVIDENCE_STRENGTH', rating: 'LOW', reason: 'Complete file' }],
-    remediation: [],
     ...overrides,
   };
 }
