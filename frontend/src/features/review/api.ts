@@ -21,7 +21,6 @@ export interface Review {
   canDecide: boolean;
   ownSubmission: boolean;
   importance: Importance | null;
-  riskAssessed: boolean;
   history: ReviewStep[];
 }
 

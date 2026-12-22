@@ -18,7 +18,6 @@ const REVIEW = '/api/v1/cases/c1/review';
 const SETTINGS = '/api/v1/case-reviews/settings';
 const review = (o: Partial<Review> = {}): Review => ({
   state: 'PENDING', submissionId: 's1', canSubmit: false, canDecide: true, ownSubmission: false, importance: null,
-  riskAssessed: false,
   history: [{ id: 's1', action: 'SUBMITTED', note: null, importance: null, actedAt: '2026-02-03T08:00:00Z', actedByName: 'Sara' }],
   ...o,
 });
@@ -65,7 +64,6 @@ describe('the review of a case', () => {
     const user = userEvent.setup();
     show(section(onChanged));
     expect(await screen.findByText('Waiting for review')).toBeInTheDocument();
-    expect(screen.getByText(/No risk assessment is recorded/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approve the case' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Choose the importance');
     await user.selectOptions(screen.getByLabelText('Importance of the case'), 'HIGH');
@@ -79,7 +77,7 @@ describe('the review of a case', () => {
 
   it('returns a case only with what is missing, and offers no approval of one’s own sending', async () => {
     const api = fakeApi({ routes: {
-      [`GET ${REVIEW}`]: () => jsonResponse(review({ ownSubmission: true, riskAssessed: true })),
+      [`GET ${REVIEW}`]: () => jsonResponse(review({ ownSubmission: true })),
       [`POST ${REVIEW}/decisions`]: () => jsonResponse(review({ state: 'RETURNED', canDecide: false, canSubmit: true })),
     } });
     vi.stubGlobal('fetch', api);

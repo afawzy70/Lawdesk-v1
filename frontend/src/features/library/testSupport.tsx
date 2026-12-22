@@ -7,6 +7,7 @@ import { jsonResponse } from '../../test/http';
 import { AuthContext } from '../auth/AuthContext';
 import type { Me } from '../auth/me';
 import type { Classification, Judgment, JudgmentRef, ListItem } from './api';
+import { LibraryPage } from './LibraryPage';
 import { libraryRoutes } from './routes';
 import { Where } from './Where';
 
@@ -70,7 +71,8 @@ export function renderLibrary(path: string, me: Me | null = user(), caseId = 'c1
           }}
         >
           <Routes>
-            {libraryRoutes()}
+            {libraryRoutes().filter((route) => route.key !== 'library')}
+            <Route path="/library" element={<LibraryPage />} />
             <Route path={`/cases/${caseId}`} element={<p>case page</p>} />
           </Routes>
           <Where />

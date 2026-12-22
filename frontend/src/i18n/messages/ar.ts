@@ -21,8 +21,8 @@ import { gapsAr } from './gaps.ar';
 import { wp5Ar } from './wp5.ar';
 import { wp6Ar } from './wp6.ar';
 import { wp8Ar } from './wp8.ar';
-import { assistantAr } from './assistant.ar';
 import { casebriefAr } from './casebrief.ar';
+import { hubsAr } from './hubs.ar';
 
 /** Arabic (Modern Standard Arabic) message catalog. Keys must match `en.ts` exactly. */
 export const ar: Messages = {
@@ -50,9 +50,7 @@ export const ar: Messages = {
   'nav.experts': 'الخبراء',
   'nav.documents': 'المستندات',
   'nav.tasks': 'المهام',
-  'nav.calendar': 'التقويم',
   'nav.reports': 'التقارير',
-  'nav.directives': 'القرارات والتكليفات',
   'nav.templates': 'النماذج القانونية',
   'nav.admin': 'الإدارة',
 
@@ -90,6 +88,6 @@ export const ar: Messages = {
   ...wp5Ar,
   ...wp6Ar,
   ...wp8Ar,
-  ...assistantAr,
   ...casebriefAr,
+  ...hubsAr,
 };

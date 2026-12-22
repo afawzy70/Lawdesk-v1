@@ -127,7 +127,7 @@ function familyTable(extra: Partial<FamilyTable> = {}): FamilyTable {
 }
 
 describe('dashboard indicators', () => {
-  it('shows the 14 indicators as links to their lists, with groups and an honest "not available yet"', async () => {
+  it('shows the 13 indicators as links to their lists, with groups and an honest "not available yet"', async () => {
     backend(VIEWER, { '/api/v1/reports/dashboard': () => jsonResponse(DASHBOARD) });
     await renderAt('/');
 
@@ -135,7 +135,7 @@ describe('dashboard indicators', () => {
     const links = within(grid).getAllByRole('link');
     const hrefs = links.map((link) => bare(link.getAttribute('href')));
     // 15 figures with a count; sixteen codes minus the unavailable one, each with a distinct address
-    expect(hrefs.filter((href) => href.startsWith('/reports/indicators/') && !href.includes('?'))).toHaveLength(14);
+    expect(hrefs.filter((href) => href.startsWith('/reports/indicators/') && !href.includes('?'))).toHaveLength(13);
     expect(hrefs).toContain('/reports/indicators/TOTAL_CASES');
     expect(hrefs).toContain('/reports/indicators/CASES_BY_UNIT?group=Sector+One&level=SECTOR');
     expect(hrefs).toContain('/reports/indicators/CASES_BY_UNIT?group=_none&level=SECTOR');
@@ -265,13 +265,13 @@ describe('indicator list', () => {
 });
 
 describe('report families', () => {
-  it('lists the seventeen families', async () => {
+  it('lists the sixteen families', async () => {
     backend(VIEWER, {});
     await renderAt('/reports/families');
     await screen.findByRole('heading', { name: 'Reports and statistics' });
     const list = document.querySelector<HTMLElement>('.rpt-families');
     const links = within(list ?? document.body).getAllByRole('link');
-    expect(links).toHaveLength(17);
+    expect(links).toHaveLength(16);
     expect(links.map((l) => bare(l.getAttribute('href')))).toContain('/reports/performance');
   });
 

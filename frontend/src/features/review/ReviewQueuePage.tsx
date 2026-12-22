@@ -4,6 +4,7 @@ import type { MessageKey } from '../../i18n/catalog';
 import { useI18n } from '../../i18n/I18nContext';
 import { withLang } from '../../i18n/locale';
 import { usePageTitle } from '../../i18n/usePageTitle';
+import { AdminTabs } from '../admin/AdminTabs';
 import { AuthContext } from '../auth/AuthContext';
 import { formatDate } from '../cases/format';
 import { casePath } from '../cases/paths';
@@ -59,6 +60,7 @@ export function ReviewQueuePage() {
 
   return (
     <>
+      <AdminTabs />
       <h1>{t('review.queue.title')}</h1>
       <div className="case-field">
         <label htmlFor={`${id}-state`}>{t('review.queue.show')}</label>

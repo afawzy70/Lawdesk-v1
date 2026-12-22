@@ -121,7 +121,6 @@ export const wp6Ar: Record<Keys, string> = {
   'wp6.notification.type.JUDGMENT_NEW': 'الأحكام الجديدة',
   'wp6.notification.type.DOCUMENT_MISSING': 'المستندات الناقصة',
   'wp6.notification.type.DATE_CONFLICT': 'تعارض المواعيد',
-  'wp6.notification.type.RISK_HIGH': 'القضايا المرتفعة المخاطر',
   'wp6.notification.type.TASK_ASSIGNED': 'مهام أُسندت إليّ',
   'wp6.notification.type.TASK_DUE_SOON': 'مهام يقترب موعدها',
   'wp6.notification.type.INFO_REQUEST_ESCALATED': 'طلبات مُصعَّدة إليّ',

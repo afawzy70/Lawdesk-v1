@@ -109,15 +109,6 @@ export function CaseSummaryPanel({ caseId, generation }: Props) {
                 </dd>
               </>
             )}
-            {data.risk === null ? null : (
-              <>
-                <dt>{t('wp3.summary.risk')}</dt>
-                <dd>
-                  {t(`wp3.risk.level.${data.risk.level}`)}
-                  {data.risk.potentialLoss === null ? null : ` · ${t('wp3.risk.loss', { amount: amount(data.risk.potentialLoss) })}`}
-                </dd>
-              </>
-            )}
             {data.infoRequests === null ? null : (
               <>
                 <dt>{t('wp3.summary.missing')}</dt>

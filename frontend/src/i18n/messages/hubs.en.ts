@@ -1,0 +1,21 @@
+/** Merged screens (LD-071): decisions, assignments and tasks; calendar and sessions; the legal library. */
+export const hubsEn = {
+  'nav.directives': 'Decisions, assignments and tasks',
+  'nav.calendar': 'Calendar and sessions',
+  'nav.library': 'Legal library',
+  'hub.directives.title': 'Decisions, assignments and tasks',
+  'hub.directives.directives': 'Decisions and assignments',
+  'hub.directives.tasks': 'Tasks',
+  'hub.calendar.title': 'Calendar and sessions',
+  'hub.calendar.calendar': 'Calendar',
+  'hub.calendar.sessions': 'Sessions schedule',
+  'hub.calendar.deadlines': 'Legal deadlines',
+  'hub.library.title': 'Legal library',
+  'hub.library.search': 'Search the whole library',
+  'hub.library.searchGo': 'Search',
+  'hub.library.judgments': 'Judgments',
+  'hub.library.documents': 'Documents',
+  'hub.library.archive': 'Archive',
+  'hub.library.templates': 'Legal templates',
+  'hub.library.wording': 'Defence wording',
+} as const;

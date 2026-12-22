@@ -1,9 +1,9 @@
 import type { ReactElement } from 'react';
 import { Route } from 'react-router';
+import { LegalLibraryHub } from '../hubs/hubs';
 import { ClassificationsPage } from './ClassificationsPage';
 import { JudgmentDetailPage } from './JudgmentDetailPage';
 import { JudgmentFormPage } from './JudgmentFormPage';
-import { LibraryPage } from './LibraryPage';
 import { LibraryReportPage } from './LibraryReportPage';
 
 export const LIBRARY_PATH = '/library';
@@ -14,7 +14,7 @@ export const LIBRARY_PATH = '/library';
  */
 export function libraryRoutes(): ReactElement[] {
   return [
-    <Route key="library" path={LIBRARY_PATH} element={<LibraryPage />} />,
+    <Route key="library" path={LIBRARY_PATH} element={<LegalLibraryHub />} />,
     <Route key="new" path={`${LIBRARY_PATH}/new`} element={<JudgmentFormPage />} />,
     <Route key="reports" path={`${LIBRARY_PATH}/reports`} element={<LibraryReportPage />} />,
     <Route key="lists" path={`${LIBRARY_PATH}/classifications`} element={<ClassificationsPage />} />,

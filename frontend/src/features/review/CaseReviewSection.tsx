@@ -127,7 +127,6 @@ export function CaseReviewSection({ caseId, generation, onChanged }: Props) {
       ) : null}
       {review.canDecide ? (
         <form className="case-form" aria-label={t('review.decide')} noValidate onSubmit={approve}>
-          {review.riskAssessed ? null : <p className="case-field-hint">{t('review.noRisk')}</p>}
           {review.ownSubmission ? <p className="case-field-hint">{t('review.own')}</p> : null}
           <div className="case-field">
             <label htmlFor={`${id}-importance`}>{t('review.importance')}</label>

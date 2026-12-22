@@ -20,7 +20,6 @@ function statusLabel(entry: TimelineEntry, t: (key: MessageKey) => string): stri
       INFO_REQUEST: `wp3.requests.status.${entry.status}`,
       INFO_REQUEST_DUE: `wp3.requests.status.${entry.status}`,
       INFO_REPLY: `wp3.requests.completeness.${entry.status}`,
-      RISK: `wp3.risk.level.${entry.status}`,
       LINK: `wp3.links.status.${entry.status}`,
       DEADLINE: `wp4.timelineStatus.${entry.status}`,
       JUDGMENT: `proceedings.outcome.${entry.status}`,
@@ -31,7 +30,7 @@ function statusLabel(entry: TimelineEntry, t: (key: MessageKey) => string): stri
 }
 
 /** The records an entry can lead to on the case page (each carries the anchor `wp3-ref-<type>-<id>`). */
-const LINKED = new Set(['HEARING', 'INFO_REQUEST', 'RISK_ASSESSMENT', 'CASE_LINK', 'DEADLINE']);
+const LINKED = new Set(['HEARING', 'INFO_REQUEST', 'CASE_LINK', 'DEADLINE']);
 
 /** Section 21.2/21.3: past and future events of the case in one list, filterable, each leading to its source record. */
 export function CaseTimelinePanel({ caseId, generation }: Props) {
@@ -49,7 +48,7 @@ export function CaseTimelinePanel({ caseId, generation }: Props) {
       (page) => {
         if (controller.signal.aborted) return;
         setAvailable(page.deadlinesAvailable);
-        setEntries({ key, items: page.items, page: 0, totalPages: page.totalPages });
+        setEntries({ key, items: page.items.filter((entry) => (entry.kind as string) !== 'RISK'), page: 0, totalPages: page.totalPages });
       },
       (error: unknown) => {
         if (!controller.signal.aborted) setFailure({ key, message: failureKey(error) });
