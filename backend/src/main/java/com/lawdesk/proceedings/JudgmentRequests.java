@@ -3,6 +3,7 @@ package com.lawdesk.proceedings;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
@@ -14,6 +15,7 @@ import jakarta.validation.constraints.Size;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.lawdesk.pleadings.ResultRequests.ClaimEntry;
 
 /**
  * Request and response bodies of the judgment API (LD-022, extended by LD-051). {@code final} is a Java keyword, hence
@@ -58,7 +60,8 @@ final class JudgmentRequests {
             @NotNull Outcome outcome,
             @Size(max = 4000) String summary,
             @JsonProperty("final") Boolean finalJudgment,
-            @Valid Details details) {
+            @Valid Details details,
+            @Size(max = 500) List<@NotNull @Valid ClaimEntry> claimResults) {
     }
 
     record Update(
@@ -70,7 +73,7 @@ final class JudgmentRequests {
             @NotNull Long version) {
 
         Create decision() {
-            return new Create(judgmentDate, outcome, summary, finalJudgment, details);
+            return new Create(judgmentDate, outcome, summary, finalJudgment, details, null);
         }
     }
 

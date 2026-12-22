@@ -13,6 +13,8 @@ const KNOWN_EVENTS: Record<string, MessageKey> = {
   // Recorded by other modules through CaseLookup#recordEvent (Phase 4; Phase 5, LD-029 activity history).
   PROCEEDING_RECORDED: 'cases.event.PROCEEDING_RECORDED',
   JUDGMENT_RECORDED: 'cases.event.JUDGMENT_RECORDED',
+  JUDGMENT_ATTENDANCE_RECORDED: 'cases.event.JUDGMENT_ATTENDANCE_RECORDED',
+  LEGAL_DOCUMENT_FILED: 'cases.event.LEGAL_DOCUMENT_FILED',
   SPECIAL_DECISION_RECORDED: 'cases.event.SPECIAL_DECISION_RECORDED',
   HEARING_SCHEDULED: 'cases.event.HEARING_SCHEDULED',
   HEARING_RESCHEDULED: 'cases.event.HEARING_RESCHEDULED',

@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.lawdesk.api.BusinessRuleException;
 import com.lawdesk.api.ConflictException;
 import com.lawdesk.api.NotFoundException;
+import com.lawdesk.pleadings.JudgmentClaims;
 import com.lawdesk.security.ActorRef;
 import com.lawdesk.security.CurrentActor;
 
@@ -27,9 +28,11 @@ class JudgmentService {
     private final CurrentActor currentActor;
     private final JudgmentDetails details;
     private final PostJudgmentRepository postJudgments;
+    private final JudgmentClaims claims;
 
     JudgmentService(JudicialRecords records, JudgmentRepository judgments, CurrentActor currentActor,
-            JudgmentDetails details, PostJudgmentRepository postJudgments) {
+            JudgmentDetails details, PostJudgmentRepository postJudgments, JudgmentClaims claims) {
+        this.claims = claims;
         this.postJudgments = postJudgments;
         this.records = records;
         this.judgments = judgments;
@@ -64,6 +67,8 @@ class JudgmentService {
         decide(judgment, proceeding, request);
         describe(judgment, proceeding, request);
         Judgment stored = store(judgment);
+        claims.recordWithNewJudgment(stored.getId(), proceeding.getCaseId(), proceedingId, stored.getJudgmentDate(),
+                request.claimResults() == null ? List.of() : request.claimResults());
         records.recordEvent(proceeding.getCaseId(), JUDGMENT_RECORDED, "Judgment of %s (%s) in proceeding %s"
                 .formatted(stored.getJudgmentDate(), stored.getOutcome(), proceeding.numberAndYear()));
         return details.response(stored, proceeding.getCaseId());

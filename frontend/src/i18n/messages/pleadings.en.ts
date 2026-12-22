@@ -88,7 +88,7 @@ export const pleadingsEn = {
   'pl.judgment.status.OTHER': 'Other',
   'pl.judgment.copy': 'Copy of the judgment',
   'pl.judgment.claimResults': 'Result on each claim',
-  'pl.judgment.noClaims': 'No claims are registered for this case.',
+  'pl.judgment.noClaims': 'No request is registered for this case, so the judgment is saved without request results.',
   'pl.judgment.claimNumber': 'Claim {number}',
   'pl.judgment.resultOf': 'Result on claim {number}',
   'pl.judgment.amountOf': 'Amount awarded on claim {number} (KWD)',
@@ -281,4 +281,5 @@ export const pleadingsEn = {
   'cases.event.EVIDENCE_LINKED': 'Evidence linked',
   'cases.event.EVIDENCE_UNLINKED': 'Evidence link removed',
   'cases.event.EVIDENCE_FOLLOWUP_LINKED': 'Follow-up task linked to missing evidence',
+  'pl.judgment.everyClaim': 'Every request needs a result before the judgment is saved.',
 };

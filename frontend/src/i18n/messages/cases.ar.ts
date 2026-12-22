@@ -256,4 +256,6 @@ export const casesAr: Record<keyof typeof casesEn, string> = {
   'review.setting.save': 'حفظ المدة',
   'review.setting.saved': 'تم الحفظ.',
   'review.setting.failed': 'تعذر حفظ المدة.',
+  'cases.event.JUDGMENT_ATTENDANCE_RECORDED': 'تسجيل الحضور والإعلان',
+  'cases.event.LEGAL_DOCUMENT_FILED': 'تسجيل إيداع مذكرة',
 };

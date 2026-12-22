@@ -155,11 +155,12 @@ class EvidenceApiTest extends PleadingsTestSupport {
         UUID memo = document(caseId, "Memo");
         UUID copy = document(caseId, "Judgment copy");
         document(caseId, "Unused");
-        created(everything(), "/api/v1/cases/" + caseId + "/claims", json("text", "c", "kind", "PRIMARY", "sourceDocumentId", statement));
+        UUID claim = created(everything(), "/api/v1/cases/" + caseId + "/claims", json("text", "c", "kind", "PRIMARY", "sourceDocumentId", statement));
         created(everything(), "/api/v1/cases/" + caseId + "/defenses", json("title", "d", "kind", "OTHER", "memoDocumentId", memo));
         UUID proceeding = firstInstance(caseId);
         post(everything(), "/api/v1/proceedings/" + proceeding + "/judgment", """
-                {"judgmentDate":"2026-03-01","outcome":"PARTIAL","details":{"copyDocumentId":"%s"}}""".formatted(copy))
+                {"judgmentDate":"2026-03-01","outcome":"PARTIAL","details":{"copyDocumentId":"%s"},
+                 "claimResults":[{"claimId":"%s","result":"PARTIAL"}]}""".formatted(copy, claim))
                 .andExpect(status().isCreated());
 
         get(everything(), "/api/v1/cases/" + caseId + "/document-usage").andExpect(jsonPath("$.length()").value(3))

@@ -5,6 +5,7 @@ import { useLoad } from '../pleadings/useLoad';
 import { asList, getArchiveSettings, listCaseLegalDocuments, listCategories, type ArchiveFormat } from './api';
 import { LegalDocumentCard } from './LegalDocumentCard';
 import { LegalDocumentForm } from './LegalDocumentForm';
+import { MemoAlertSetting } from './MemoAlertSetting';
 import { usePermissions } from './usePermissions';
 
 const NO_FORMATS: ArchiveFormat[] = [];
@@ -17,7 +18,7 @@ interface Props {
 
 /**
  * The register of memos and correspondence of one case (requirement 12) with its approval cycle: draft, in review, approved,
- * sent (recorded by a member, never sent by the system), archived. Approving needs MEMO_APPROVE; the backend checks every step.
+ * sent (recorded by a member, never sent by the system), filed with its proof (memos and pleadings), archived. Approving needs MEMO_APPROVE; the backend checks every step.
  */
 export function CaseLegalDocuments({ caseId, editable }: Props) {
   const { t } = useI18n();
@@ -87,6 +88,7 @@ export function CaseLegalDocuments({ caseId, editable }: Props) {
           </button>
         )
       ) : null}
+      <MemoAlertSetting />
     </section>
   );
 }

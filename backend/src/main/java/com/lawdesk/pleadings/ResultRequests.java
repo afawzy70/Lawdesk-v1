@@ -15,17 +15,17 @@ import jakarta.validation.constraints.Size;
 import com.fasterxml.jackson.annotation.JsonFormat;
 
 /** Bodies and views of the results a judgment gives to claims (sections 5 and 9) and positions on defences (17). */
-final class ResultRequests {
+public final class ResultRequests {
 
     private ResultRequests() {
     }
 
-    record ClaimEntry(@NotNull UUID claimId, @NotNull ClaimResult result, @Size(max = 100000) String operative,
+    public record ClaimEntry(@NotNull UUID claimId, @NotNull ClaimResult result, @Size(max = 100000) String operative,
             @Size(max = 100000) String reasons,
             @JsonFormat(shape = JsonFormat.Shape.STRING) @PositiveOrZero @Digits(integer = 12, fraction = 3) BigDecimal awardedAmount,
             @Size(max = 2000) String notes) {
 
-        ClaimEntry {
+        public ClaimEntry {
             operative = CaseRows.blankToNull(operative);
             reasons = CaseRows.blankToNull(reasons);
             notes = CaseRows.blankToNull(notes);

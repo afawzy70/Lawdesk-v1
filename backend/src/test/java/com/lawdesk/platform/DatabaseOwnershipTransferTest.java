@@ -57,7 +57,8 @@ class DatabaseOwnershipTransferTest {
                 "complaint_document", "complaint_grievance_decision", "complaint_referral_draft", "complaint_request", "complaint_respondent",
                 "complaint_session", "complaint_status_history", "complaint_alert_setting",
                 "case_party_departed", "case_assignment", "case_review", "case_review_setting",
-                "hearing_assignee_request"}) {
+                "hearing_assignee_request",
+                "judgment_attendance", "legal_document_claim", "legal_document_defense", "legal_document_filing", "legal_document_plan", "memo_alert_setting"}) {
             expectedNew.put(table, "0:d41d8cd98f00b204e9800998ecf8427e");
         }
         Map<String, String> expected = new LinkedHashMap<>(before);

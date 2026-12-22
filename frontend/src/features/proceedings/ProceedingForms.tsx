@@ -321,13 +321,16 @@ export function JudgmentForm({ proceeding, judgment, onSaved, onCancel }: Judgme
       const details = detailsPayload(extras.details, judgment !== undefined);
       const body = details === undefined ? input : { ...input, details };
       let id = storedId;
+      // A new judgment and its claim results are stored together (LD-070); a retry only repeats what is left.
+      const results = extras.claimResults();
+      const carried = judgment === undefined;
       if (judgment !== undefined) {
         await updateJudgment(judgment.id, { ...body, version: judgment.version });
       } else if (id === null) {
-        id = (await createJudgment(proceeding.id, body)).id;
+        id = (await createJudgment(proceeding.id, results.length === 0 ? body : { ...body, claimResults: results })).id;
         setStoredId(id);
       }
-      if (id !== null) await extras.save(id);
+      if (id !== null) await extras.save(id, !carried);
     });
   };
 
@@ -396,7 +399,12 @@ export function JudgmentForm({ proceeding, judgment, onSaved, onCancel }: Judgme
           }}
         />,
       )}
-      <JudgmentExtras caseId={proceeding.caseId} extras={extras} summary={judgment === undefined ? null : blankToNull(summary)} />
+      <JudgmentExtras
+        caseId={proceeding.caseId}
+        extras={extras}
+        summary={judgment === undefined ? null : blankToNull(summary)}
+        recording={judgment === undefined}
+      />
     </FormShell>
   );
 }

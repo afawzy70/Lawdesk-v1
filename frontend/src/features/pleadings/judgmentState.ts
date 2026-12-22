@@ -92,8 +92,13 @@ export interface Extras {
   claims: Record<string, Entry>;
   defenses: Record<string, Entry>;
   setEntry: (kind: 'claims' | 'defenses', id: string, entry: Entry) => void;
-  /** Writes the chosen results and positions of the judgment; nothing is sent when none is chosen. */
-  save: (judgmentId: string) => Promise<void>;
+  /** The chosen claim results, as the API takes them. */
+  claimResults: () => ClaimResultInput[];
+  /**
+   * Writes the chosen results and positions of the judgment; nothing is sent when none is chosen. A new judgment already
+   * carried its claim results, so only the positions are left to write.
+   */
+  save: (judgmentId: string, withClaims: boolean) => Promise<void>;
 }
 
 /** The state of the extended fields of one judgment form, prefilled from the judgment's recorded results when it has some. */
@@ -125,25 +130,29 @@ export function useExtras(initial: DetailsState, judgmentId: string | null): Ext
     ...edits.defenses,
   };
 
+  const claimResults = (): ClaimResultInput[] =>
+    Object.entries(claims)
+      .filter(([, e]) => e.value !== '')
+      .map(([claimId, e]) => ({
+        claimId,
+        result: e.value as ClaimResultInput['result'],
+        operative: null,
+        reasons: orNull(e.reasons),
+        awardedAmount: amountText(e.amount),
+        notes: null,
+      }));
+
   return {
     details,
     setDetails,
+    claimResults,
     claims,
     defenses,
     setEntry: (kind, id, entry) => {
       setEdits((current) => ({ ...current, [kind]: { ...current[kind], [id]: entry } }));
     },
-    save: async (id) => {
-      const results: ClaimResultInput[] = Object.entries(claims)
-        .filter(([, e]) => e.value !== '')
-        .map(([claimId, e]) => ({
-          claimId,
-          result: e.value as ClaimResultInput['result'],
-          operative: null,
-          reasons: orNull(e.reasons),
-          awardedAmount: amountText(e.amount),
-          notes: null,
-        }));
+    save: async (id, withClaims) => {
+      const results = withClaims ? claimResults() : [];
       if (results.length > 0) await saveClaimResults(id, results);
       const positions: DefensePositionInput[] = Object.entries(defenses)
         .filter(([, e]) => e.value !== '')

@@ -25,6 +25,9 @@ class LegalDocumentApiTest extends ArchiveTestSupport {
 
     private static final String BASE = "/api/v1/legal-documents/";
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.lawdesk.followup.FollowUpRun followUp;
+
     private UUID owner;
     private final UUID approver = UUID.randomUUID();
 
@@ -280,5 +283,82 @@ class LegalDocumentApiTest extends ArchiveTestSupport {
         jdbc.update("update legal_case set status = 'ARCHIVED' where id = ?", caseId);
         put(author(), BASE + id, body("late", version(id))).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.rule").value("CASE_ARCHIVED"));
         post(author(), "/api/v1/cases/" + caseId + "/legal-documents", body("x", 0)).andExpect(status().isUnprocessableContent());
+    }
+
+    private String approved(UUID caseId, String title, String category) throws Exception {
+        String id = id(post(author(), "/api/v1/cases/" + caseId + "/legal-documents",
+                "{\"title\":\"" + title + "\",\"categoryId\":\"" + categoryId(category) + "\"}")
+                .andExpect(status().isCreated()));
+        file(id, ArchiveFiles.pdfWithText(title));
+        post(author(), BASE + id + "/submit", note("review", id)).andExpect(status().isOk());
+        post(approver(), BASE + id + "/approve", note("ok", id)).andExpect(status().isOk());
+        return id;
+    }
+
+    private String filed(String id, String on, UUID proof) {
+        return "{\"filedOn\":\"" + on + "\",\"proofDocumentId\":\"" + proof + "\",\"reference\":\"E-1\",\"version\":"
+                + version(id) + "}";
+    }
+
+    // LD-070
+    @Test
+    void aMemoIsFiledOnlyWithADayAndAProofAndALetterIsNot() throws Exception {
+        UUID caseId = newCase(owner);
+        String memo = approved(caseId, "memo", "DEFENSE_MEMO");
+        UUID own = jdbc.queryForObject("select document_id from legal_document where id = ?::uuid", UUID.class, memo);
+        UUID proof = attach(author(), caseId, pdfFile("receipt.pdf", ArchiveFiles.pdfWithText("receipt")));
+        String url = BASE + memo + "/record-filed";
+
+        post(author(), url, "{\"filedOn\":\"2026-05-03\",\"version\":" + version(memo) + "}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("proofDocumentId"));
+        post(author(), url, filed(memo, LocalDate.now(ZoneId.of("Asia/Kuwait")).plusDays(1).toString(), proof))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("filedOn"));
+        post(author(), url, filed(memo, "2026-05-03", own)).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.rule").value("LEGAL_DOCUMENT_PROOF_IS_ITSELF"));
+        assertThat(statusOf(memo)).isEqualTo("APPROVED");
+
+        post(author(), url, filed(memo, "2026-05-03", proof)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("FILED")).andExpect(jsonPath("$.filedOn").value("2026-05-03"))
+                .andExpect(jsonPath("$.proofDocumentId").value(proof.toString())).andExpect(jsonPath("$.filable").value(true));
+        assertThatThrownBy(() -> jdbc.update("delete from legal_document_filing")).hasMessageContaining("append-only");
+        post(author(), BASE + memo + "/archive", note("kept", memo)).andExpect(jsonPath("$.status").value("ARCHIVED"));
+
+        String letter = approved(caseId, "letter", "LETTER_TO_UNIT");
+        post(author(), BASE + letter + "/record-filed", filed(letter, "2026-05-03", proof))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.rule").value("LEGAL_DOCUMENT_NOT_FILABLE"));
+    }
+
+    // LD-070
+    @Test
+    void aMemosDueDateAndLinksAreKeptAndItsMemberIsToldOnlyOnceTheDaysAreSet() throws Exception {
+        UUID caseId = newCase(owner);
+        UUID claim = jdbc.queryForObject("""
+                insert into claim (case_id, seq, text, kind, created_by, updated_by)
+                values (?, 1, 'SYNTH-CLAIM', 'PRIMARY', ?, ?) returning id""", UUID.class, caseId, owner, owner);
+        String today = LocalDate.now(ZoneId.of("Asia/Kuwait")).plusDays(3).toString();
+        String id = id(post(author(), "/api/v1/cases/" + caseId + "/legal-documents", "{\"title\":\"due memo\",\"dueOn\":\""
+                + today + "\",\"claimIds\":[\"" + claim + "\"],\"responsibleMemberId\":\"" + owner + "\"}")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.dueOn").value(today))
+                .andExpect(jsonPath("$.claimIds[0]").value(claim.toString())));
+        post(author(), "/api/v1/cases/" + newCase(owner) + "/legal-documents",
+                "{\"title\":\"elsewhere\",\"claimIds\":[\"" + claim + "\"]}").andExpect(status().isBadRequest());
+
+        followUp.run();
+        assertThat(count("select count(*) from notification where type = 'MEMO_DUE'")).isZero();
+        jdbc.update("insert into memo_alert_setting (lead_days, updated_by) values (5, ?)", owner);
+        followUp.run();
+        followUp.run();
+        assertThat(count("select count(*) from notification where type = 'MEMO_DUE' and user_id = ?", owner)).isOne();
+
+        // A save states the plan and the links again.
+        put(author(), BASE + id, "{\"title\":\"due memo\",\"version\":" + version(id) + "}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.dueOn").value(Matchers.nullValue())).andExpect(jsonPath("$.claimIds.length()").value(0));
+    }
+
+    // LD-070
+    @Test
+    void onlyTheAdministratorOrTheLegalAffairsManagerSetsTheAlert() throws Exception {
+        put(approver(), "/api/v1/legal-documents/alert-settings", "{\"leadDays\":3}").andExpect(status().isForbidden());
+        get(author(), "/api/v1/legal-documents/alert-settings").andExpect(status().isOk());
     }
 }

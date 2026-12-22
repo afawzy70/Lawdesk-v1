@@ -90,7 +90,7 @@ export const pleadingsAr: Record<keyof typeof pleadingsEn, string> = {
   'pl.judgment.status.OTHER': 'غير ذلك',
   'pl.judgment.copy': 'صورة الحكم',
   'pl.judgment.claimResults': 'نتيجة كل طلب',
-  'pl.judgment.noClaims': 'لا توجد طلبات مسجلة في هذه القضية.',
+  'pl.judgment.noClaims': 'لا توجد طلبات مسجلة لهذه القضية، فيُحفظ الحكم بدون نتائج طلبات.',
   'pl.judgment.claimNumber': 'الطلب {number}',
   'pl.judgment.resultOf': 'نتيجة الطلب {number}',
   'pl.judgment.amountOf': 'المبلغ المحكوم به في الطلب {number} (د.ك)',
@@ -282,4 +282,5 @@ export const pleadingsAr: Record<keyof typeof pleadingsEn, string> = {
   'cases.event.EVIDENCE_LINKED': 'ربط دليل',
   'cases.event.EVIDENCE_UNLINKED': 'إزالة ربط دليل',
   'cases.event.EVIDENCE_FOLLOWUP_LINKED': 'ربط مهمة متابعة بدليل ناقص',
+  'pl.judgment.everyClaim': 'لا يُحفظ الحكم قبل تحديد نتيجة كل طلب.',
 };

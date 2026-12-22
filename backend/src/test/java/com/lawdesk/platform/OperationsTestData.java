@@ -66,6 +66,7 @@ public final class OperationsTestData {
         jdbc.update("delete from expert_referral");
         jdbc.update("delete from expert");
         jdbc.execute("truncate hearing_assignee_request"); // LD-069: history rows
+        jdbc.execute("truncate judgment_attendance, legal_document_filing, legal_document_plan, legal_document_claim, legal_document_defense, memo_alert_setting"); // LD-070
         jdbc.update("delete from hearing where adjourned_from_id is not null");
         jdbc.update("delete from hearing");
         // Phase 4: a cassation attacks an appeal, an appeal a first-instance proceeding.

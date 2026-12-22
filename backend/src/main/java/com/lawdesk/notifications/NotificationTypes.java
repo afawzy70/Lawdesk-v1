@@ -37,6 +37,9 @@ public final class NotificationTypes {
     public static final String HEARING_ASSIGNEE_REQUESTED = "HEARING_ASSIGNEE_REQUESTED";
     public static final String HEARING_ASSIGNEE_DECIDED = "HEARING_ASSIGNEE_DECIDED";
 
+    // LD-070: a memo or pleading is near its due date and not yet filed or sent.
+    public static final String MEMO_DUE = "MEMO_DUE";
+
     /** One kind. {@code core} marks the eleven of the requirements; {@code position} is their order there. */
     public record Type(String code, boolean core, int position) {
     }
@@ -51,7 +54,7 @@ public final class NotificationTypes {
             new Type(INFO_REQUEST_ESCALATED, false, 14), new Type(HEARING_NO_NEXT_DATE, false, 15),
             new Type(CASE_REVIEW_REQUESTED, false, 16), new Type(CASE_RETURNED, false, 17),
             new Type(CASE_REVIEW_LATE, false, 18), new Type(HEARING_ASSIGNEE_REQUESTED, false, 19),
-            new Type(HEARING_ASSIGNEE_DECIDED, false, 20));
+            new Type(HEARING_ASSIGNEE_DECIDED, false, 20), new Type(MEMO_DUE, false, 21));
 
     private static final Set<String> CODES = ALL.stream().map(Type::code).collect(Collectors.toUnmodifiableSet());
 
