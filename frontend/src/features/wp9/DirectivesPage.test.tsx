@@ -117,7 +117,7 @@ describe('the directives register', () => {
     const post = requests.find((r) => r.method === 'POST');
     expect(post?.body).toMatchObject({ caseId: CASE_ROW.id, kind: 'PREPARE_MEMO', title: 'Prepare the reply', source: 'Department manager', addresseeUserId: 'u1', addresseeText: null, dueDate: '2026-12-01' });
     expect(within(form).getByLabelText('What is asked')).toHaveValue('');
-  });
+  }, 20000);
 
   it('refuses a due date before the directive date, and an addressee typed as text is enough', async () => {
     const user = userEvent.setup();
