@@ -15,6 +15,7 @@ import { CaseAccessSection } from '../access/CaseAccessSection';
 import { CaseCounselSection } from './CaseCounselSection';
 import { CaseTeamSection } from './CaseTeamSection';
 import { CaseReviewSection } from '../review/CaseReviewSection';
+import { CaseOverview } from './CaseOverview';
 import { CaseDetailsView } from './CaseDetailsView';
 import { CaseInvolvementsSection } from './CaseInvolvementsSection';
 import { CaseAssignmentSection } from './intake/CaseAssignmentSection';
@@ -137,21 +138,18 @@ function CaseDetails({ id }: { id: string }) {
             {confirmation}
           </p>
         )}
+        {legalCase.status === 'CLOSED' || archived ? null : (
+          <p>
+            <Link to={withLang(editCasePath(legalCase.id), locale)}>{t('cases.details.edit')}</Link>
+          </p>
+        )}
+      </div>
+      <CaseOverview legalCase={legalCase} />
+      <details className="case-tools">
+        <summary>{t('overview.tools')}</summary>
         <dl className="case-facts">
           <dt>{t('intake.details.automatedNo')}</dt>
           <dd>{legalCase.automatedNo ?? t('intake.details.notSpecified')}</dd>
-          <dt>{t('intake.details.referenceNo')}</dt>
-          <dd>{legalCase.referenceNo}</dd>
-          <dt>{t('cases.field.title')}</dt>
-          <dd>{legalCase.title}</dd>
-          <dt>{t('cases.field.caseType')}</dt>
-          <dd>{t(`cases.type.${legalCase.caseType}`)}</dd>
-          <dt>{t('cases.field.status')}</dt>
-          <dd>
-            <span className="case-status" data-status={legalCase.status}>{t(`cases.status.${legalCase.status}`)}</span>
-          </dd>
-          <dt>{t('cases.field.subject')}</dt>
-          <dd>{legalCase.subject ?? '—'}</dd>
           <dt>{t('cases.field.openedOn')}</dt>
           <dd>{formatDate(legalCase.openedOn, locale)}</dd>
           <dt>{t('intake.details.position')}</dt>
@@ -162,19 +160,11 @@ function CaseDetails({ id }: { id: string }) {
           </dd>
           <dt>{t('intake.details.financial')}</dt>
           <dd>{financialText(legalCase)}</dd>
-          <dt>{t('intake.details.primary')}</dt>
-          <dd>{legalCase.primaryMember?.displayName ?? t('intake.details.notSpecified')}</dd>
           <dt>{t('intake.details.alternate')}</dt>
           <dd>{legalCase.alternateMember?.displayName ?? t('intake.details.noAlternate')}</dd>
           <dt>{t('cases.field.updatedAt')}</dt>
           <dd>{formatDateTime(legalCase.updatedAt, locale)}</dd>
         </dl>
-        {legalCase.status === 'CLOSED' || archived ? null : (
-          <p>
-            <Link to={withLang(editCasePath(legalCase.id), locale)}>{t('cases.details.edit')}</Link>
-          </p>
-        )}
-      </div>
       <CaseSummaryPanel caseId={legalCase.id} generation={generation} />
       <CaseDetailsView details={legalCase.details} />
       <div className="case-workspace">
@@ -240,6 +230,7 @@ function CaseDetails({ id }: { id: string }) {
           <CaseBriefPanel caseId={legalCase.id} />
         </div>
       </div>
+      </details>
     </>
   );
 }

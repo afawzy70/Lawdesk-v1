@@ -37,3 +37,15 @@
 
 /* WCAG 2.2 target size (2.5.8): a table link is a stand-alone target, so it keeps a 24px hit area. */
 .case-table td > a { display: inline-block; min-block-size: 1.5rem; line-height: 1.5rem; }
+
+/* LD-072: the simple one-page case view. The status stands out in its own colour. */
+.case-overview { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); margin: 1rem 0; }
+.case-overview-section { border: 1px solid #d6cfc0; border-radius: 2px; padding: .75rem 1rem; background: #fffdf8; }
+.case-overview-section h2 { margin-top: 0; font-size: 1rem; }
+.case-status-large { font-size: .95rem; padding: .3rem .8rem; }
+.case-status-large[data-status='ACTIVE'] { background: #2e7d4f; border-color: #2e7d4f; color: #fff; }
+.case-status-large[data-status='OPEN'] { background: #1d5fbf; border-color: #1d5fbf; color: #fff; }
+.case-status-large[data-status='SUSPENDED'] { background: #c97a12; border-color: #c97a12; color: #fff; }
+.case-status-large[data-status='CLOSED'] { background: #5b5f66; border-color: #5b5f66; color: #fff; }
+.case-status-large[data-status='ARCHIVED'] { background: #7a6a55; border-color: #7a6a55; color: #fff; }
+.case-tools > summary { cursor: pointer; font-weight: 700; margin: 1rem 0; }
