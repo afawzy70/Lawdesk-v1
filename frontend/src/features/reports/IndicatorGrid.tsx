@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { Link } from 'react-router';
 import { formatNumber } from '../../i18n/format';
 import { useI18n } from '../../i18n/I18nContext';
-import { NONE_KEY, indicatorHref, indicatorPath, type IndicatorFigure, type IndicatorGroup } from './indicatorsApi';
+import { NONE_KEY, indicatorHref, isIndicatorCode, indicatorPath, type IndicatorFigure, type IndicatorGroup } from './indicatorsApi';
 
 /**
  * LD-058 (requirements section 26): the 14 indicators of the main dashboard. Every figure links to the list of the
@@ -17,7 +17,8 @@ export function IndicatorGrid({ figures }: { figures: readonly IndicatorFigure[]
       <h2 id={headingId}>{t('wp8.indicators.title')}</h2>
       <p className="rpt-note">{t('wp8.indicators.intro')}</p>
       <ul className="wp8-indicators">
-        {figures.map((figure) => (
+        {/* The server may still answer an indicator the screen no longer has (the removed risk indicator, LD-071). */}
+        {figures.filter((figure) => isIndicatorCode(figure.code)).map((figure) => (
           <li key={figure.code} className="wp8-indicator">
             {figure.available && figure.count !== null ? (
               <Link className="wp8-indicator-link" to={indicatorHref(indicatorPath(figure.code), locale)}>
