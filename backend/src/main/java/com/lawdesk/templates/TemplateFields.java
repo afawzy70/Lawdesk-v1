@@ -62,7 +62,7 @@ class TemplateFields {
     }
 
     private static final Map<String, String> CASE_TYPE = Map.of("CIVIL", "مدني", "CRIMINAL", "جنائي", "COMMERCIAL", "تجاري",
-            "LABOR", "عمالي", "FAMILY", "أحوال شخصية", "ADMINISTRATIVE", "إداري", "CONSTITUTIONAL", "دستوري", "OTHER", "أخرى");
+            "LABOR", "عمالي", "FAMILY", "أحوال شخصية", "ADMINISTRATIVE", "إداري", "CONSTITUTIONAL", "دستوري", "OTHER", "أخرى", "ENFORCEMENT", "تنفيذ", "URGENT", "مستعجل");
     private static final Map<String, String> CASE_STATUS = Map.of("OPEN", "مفتوحة", "ACTIVE", "متداولة", "SUSPENDED", "موقوفة",
             "CLOSED", "منتهية", "ARCHIVED", "مؤرشفة");
     private static final Map<String, String> STAGE = Map.of("FIRST_INSTANCE", "أول درجة", "APPEAL", "الاستئناف",

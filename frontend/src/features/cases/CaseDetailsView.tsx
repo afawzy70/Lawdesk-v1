@@ -23,6 +23,10 @@ export function CaseDetailsView({ details }: { details: CaseDetails | undefined 
         }),
   );
   add(t('details.importance'), details?.importance === undefined || details.importance === null ? null : t(`details.importance.${details.importance}`));
+  add(
+    t('details.litigationStatus'),
+    details?.litigationStatus === undefined || details.litigationStatus === null ? null : t(`details.litigation.${details.litigationStatus}`),
+  );
   add(t('details.facts'), details?.facts);
   add(t('details.internalNotes'), details?.internalNotes);
   return (

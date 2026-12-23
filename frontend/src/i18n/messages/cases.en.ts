@@ -10,6 +10,8 @@ export const casesEn = {
   'cases.type.ADMINISTRATIVE': 'Administrative',
   'cases.type.CONSTITUTIONAL': 'Constitutional',
   'cases.type.OTHER': 'Other',
+  'cases.type.ENFORCEMENT': 'Enforcement',
+  'cases.type.URGENT': 'Urgent',
 
   'cases.status.OPEN': 'Open',
   'cases.status.ACTIVE': 'Active',

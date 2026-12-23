@@ -12,6 +12,8 @@ export const CASE_TYPES = [
   'ADMINISTRATIVE',
   'CONSTITUTIONAL',
   'OTHER',
+  'ENFORCEMENT',
+  'URGENT',
 ] as const;
 export const DIRECTIONS = ['FOR_AUTHORITY', 'AGAINST_AUTHORITY', 'OTHER'] as const;
 export type Direction = (typeof DIRECTIONS)[number];

@@ -11,6 +11,8 @@ export const CASE_TYPES = [
   'ADMINISTRATIVE',
   'CONSTITUTIONAL',
   'OTHER',
+  'ENFORCEMENT',
+  'URGENT',
 ] as const;
 export type CaseType = (typeof CASE_TYPES)[number];
 
@@ -57,6 +59,21 @@ export interface LegalCase {
   details?: CaseDetails;
 }
 
+/** The procedural position of a case (LD-075), beside its lifecycle status. */
+export const LITIGATION_STATUSES = [
+  'IN_PROGRESS',
+  'ADJOURNED',
+  'RESERVED_FOR_JUDGMENT',
+  'JUDGMENT_ISSUED',
+  'AWAITING_NOTIFICATION',
+  'AWAITING_DOCUMENTS',
+  'AWAITING_MEMO',
+  'AWAITING_EXPERT_REPORT',
+  'REFERRED_TO_EXPERT',
+  'STAYED',
+] as const;
+export type LitigationStatus = (typeof LITIGATION_STATUSES)[number];
+
 export const IMPORTANCE_LEVELS = ['LOW', 'NORMAL', 'HIGH', 'CRITICAL'] as const;
 export type Importance = (typeof IMPORTANCE_LEVELS)[number];
 
@@ -71,6 +88,7 @@ export interface CaseDetails {
   claimedAmount?: string | null;
   importance?: Importance | null;
   internalNotes?: string | null;
+  litigationStatus?: LitigationStatus | null;
 }
 
 /** The same fields as a form holds them: empty strings mean "not given". */
@@ -83,6 +101,7 @@ export interface DetailsInput {
   claimedAmount: string;
   importance: Importance | '';
   internalNotes: string;
+  litigationStatus: LitigationStatus | '';
 }
 
 export const EMPTY_DETAILS: DetailsInput = {
@@ -94,6 +113,7 @@ export const EMPTY_DETAILS: DetailsInput = {
   claimedAmount: '',
   importance: '',
   internalNotes: '',
+  litigationStatus: '',
 };
 
 export function detailsInputOf(details: CaseDetails | undefined): DetailsInput {
@@ -106,6 +126,7 @@ export function detailsInputOf(details: CaseDetails | undefined): DetailsInput {
     claimedAmount: details?.claimedAmount ?? '',
     importance: details?.importance ?? '',
     internalNotes: details?.internalNotes ?? '',
+    litigationStatus: details?.litigationStatus ?? '',
   };
 }
 
@@ -121,6 +142,7 @@ export function detailsBody(input: DetailsInput) {
     claimedAmount: empty(input.claimedAmount)?.replace(',', '.') ?? null,
     importance: input.importance === '' ? null : input.importance,
     internalNotes: empty(input.internalNotes),
+    litigationStatus: input.litigationStatus === '' ? null : input.litigationStatus,
   };
 }
 

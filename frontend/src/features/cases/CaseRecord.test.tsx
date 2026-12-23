@@ -46,7 +46,7 @@ describe('the details helpers', () => {
   it('turns empty inputs into nulls and a comma into a point, and back', () => {
     expect(detailsBody(EMPTY_DETAILS)).toEqual({
       chamber: null, receivedOn: null, referringUnitId: null, referredBy: null, facts: null, claimedAmount: null,
-      importance: null, internalNotes: null,
+      importance: null, internalNotes: null, litigationStatus: null,
     });
     const filled: DetailsInput = { ...EMPTY_DETAILS, chamber: ' الدائرة 3 ', claimedAmount: '1250,5', importance: 'HIGH' };
     expect(detailsBody(filled)).toMatchObject({ chamber: 'الدائرة 3', claimedAmount: '1250.5', importance: 'HIGH' });

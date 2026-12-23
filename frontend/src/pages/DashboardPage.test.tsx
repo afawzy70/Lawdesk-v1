@@ -25,7 +25,7 @@ const FIGURES: DashboardReport = {
     closed: 34,
     newThisMonth: 17,
     byStatus: { OPEN: 700, ACTIVE: 450, SUSPENDED: 50, CLOSED: 30, ARCHIVED: 4 },
-    byType: { CIVIL: 600, CRIMINAL: 0, COMMERCIAL: 400, LABOR: 100, FAMILY: 120, ADMINISTRATIVE: 14, CONSTITUTIONAL: 0, OTHER: 0 },
+    byType: { CIVIL: 600, CRIMINAL: 0, COMMERCIAL: 400, LABOR: 100, FAMILY: 120, ADMINISTRATIVE: 14, CONSTITUTIONAL: 0, OTHER: 0, ENFORCEMENT: 0, URGENT: 0 },
   },
   proceedings: {
     awaitingJudgment: 61,
@@ -117,6 +117,8 @@ describe('dashboard with real figures (LD-030)', () => {
       'Administrative14',
       'Constitutional0',
       'Other0',
+      'Enforcement0',
+      'Urgent0',
     ]);
   });
 
