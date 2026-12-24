@@ -104,7 +104,7 @@ class CaseRepository {
                             internal_notes = case when :replace then :notes else internal_notes end,
                             litigation_status = case when :replace then :litigationStatus else litigation_status end,
                             version = version + 1, updated_at = now(), updated_by = :actor
-                        where id = :id and version = :version and status not in ('CLOSED', 'ARCHIVED')
+                        where id = :id and version = :version and (status not in ('CLOSED', 'ARCHIVED') or :override)
                         returning\s""" + COLUMNS)
                 .param("id", id).param("version", expectedVersion).param("title", title)
                 .param("caseType", caseType.name()).param("subject", subject).param("openedOn", openedOn)
@@ -119,6 +119,7 @@ class CaseRepository {
                 .param("importance", d(change.details()).importance())
                 .param("notes", d(change.details()).internalNotes())
                 .param("litigationStatus", d(change.details()).litigationStatus())
+                .param("override", com.lawdesk.security.AdminOverride.active())
                 .query(CaseRepository::row).optional();
     }
 

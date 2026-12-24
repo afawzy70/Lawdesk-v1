@@ -94,7 +94,7 @@ class CaseService implements CaseLookup {
         ActorRef actor = currentActor.require();
         LegalCase current = get(id);
         access.requireChange(id);
-        if (current.status().detailsReadOnly()) {
+        if (!com.lawdesk.security.AdminOverride.active() && current.status().detailsReadOnly()) {
             throw new BusinessRuleException(CASE_READ_ONLY, "case " + id + " is " + current.status());
         }
         if (current.version() != request.version()) {
@@ -233,22 +233,24 @@ class CaseService implements CaseLookup {
         LegalCase current = get(id);
         access.requireDistribute(id, Permission.CASE_STATUS_CHANGE);
         // LD-076 (owner decision): once a case has a status the lifecycle status follows it and is never set by hand.
-        if (current.details().litigationStatus() != null) {
+        boolean override = com.lawdesk.security.AdminOverride.active();
+        if (!override && current.details().litigationStatus() != null) {
             throw new BusinessRuleException(STATUS_FOLLOWS_CASE_STATUS, "the lifecycle status follows the case status");
         }
         CaseStatus target = CaseStatus.valueOf(request.status());
         if (current.version() != request.version()) {
             throw new ConflictException("case " + id + " has changed since version " + request.version());
         }
-        if (!current.status().canChangeTo(target)) {
+        // LD-076: an administrator's override may take a case to any lifecycle status, an archived one back among them.
+        if (!override && !current.status().canChangeTo(target)) {
             throw new BusinessRuleException(STATUS_TRANSITION_NOT_ALLOWED, current.status() + " -> " + target);
         }
-        if (current.status() == CaseStatus.CLOSED && target == CaseStatus.ACTIVE && request.reason() == null) {
+        if (!override && current.status() == CaseStatus.CLOSED && target == CaseStatus.ACTIVE && request.reason() == null) {
             throw new BusinessRuleException(REASON_REQUIRED, "reopening a closed case needs a reason");
         }
         // Closing keeps everything and stays a manual decision (section 33): open items are shown and acknowledged.
         String acknowledged = "";
-        if (target == CaseStatus.CLOSED) {
+        if (!override && target == CaseStatus.CLOSED) {
             CaseClosingCheck.Result open = closing.of(id);
             if (open.hasWarnings()) {
                 if (!Boolean.TRUE.equals(request.acknowledgeOpenItems())) {

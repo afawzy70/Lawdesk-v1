@@ -57,7 +57,7 @@ class DatabaseOwnershipTransferTest {
                 "complaint_document", "complaint_grievance_decision", "complaint_referral_draft", "complaint_request", "complaint_respondent",
                 "complaint_session", "complaint_status_history", "complaint_alert_setting",
                 "case_party_departed", "case_assignment", "case_review", "case_review_setting",
-                "hearing_assignee_request", "case_status_history",
+                "hearing_assignee_request", "case_status_history", "admin_change_log",
                 "judgment_attendance", "legal_document_claim", "legal_document_defense", "legal_document_filing", "legal_document_plan", "memo_alert_setting"}) {
             expectedNew.put(table, "0:d41d8cd98f00b204e9800998ecf8427e");
         }
@@ -157,7 +157,13 @@ class DatabaseOwnershipTransferTest {
             // LD-068 (V968) adds the CASE_REVIEW rows; every other row of the table must stay as it was.
             String keep = table.equals("role_permission") ? " where permission <> 'CASE_REVIEW'" : "";
             // LD-075 (V971) adds the empty litigation_status column to legal_case; every earlier column must stay as it was.
-            String row = table.equals("legal_case") ? "(to_jsonb(t) - 'litigation_status')::text" : "t::text";
+            // LD-076 (V973) adds an empty column to proceeding and to judgment as well.
+            String row = switch (table) {
+                case "legal_case" -> "(to_jsonb(t) - 'litigation_status')::text";
+                case "proceeding" -> "(to_jsonb(t) - 'authority_capacities')::text";
+                case "judgment" -> "(to_jsonb(t) - 'effect_on_authority')::text";
+                default -> "t::text";
+            };
             result.put(table, admin.queryForObject("select count(*) || ':' || md5(coalesce(string_agg(" + row + ", ',' order by " + row + "), ''))"
                     + " from lawdesk." + table + " t" + keep, String.class));
         }

@@ -84,7 +84,7 @@ class CaseLinkService {
         ActorRef actor = currentActor.require();
         CaseSummary source = cases.find(caseId).orElseThrow(() -> new NotFoundException("case"));
         access.requireChange(caseId);
-        if ("ARCHIVED".equals(source.status())) {
+        if (!com.lawdesk.security.AdminOverride.active() && "ARCHIVED".equals(source.status())) {
             throw new BusinessRuleException(CASE_ARCHIVED, "an archived case is read-only");
         }
         if (caseId.equals(request.otherCaseId())) {

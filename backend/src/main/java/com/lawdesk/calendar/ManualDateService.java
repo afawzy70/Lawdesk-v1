@@ -65,7 +65,7 @@ class ManualDateService {
         if (request.caseId() != null) {
             legalCase = cases.find(request.caseId()).orElseThrow(() -> new NotFoundException("case"));
             access.requireChange(request.caseId());
-            if ("ARCHIVED".equals(legalCase.status())) {
+            if (!com.lawdesk.security.AdminOverride.active() && "ARCHIVED".equals(legalCase.status())) {
                 throw new BusinessRuleException(CASE_ARCHIVED, "an archived case is read-only");
             }
         }

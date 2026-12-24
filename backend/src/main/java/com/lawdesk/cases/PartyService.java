@@ -196,7 +196,7 @@ class PartyService {
     /** Only an archived case keeps its parties as they are (acceptance criterion LD-016 4). */
     private LegalCase requireChangeableParties(UUID caseId) {
         LegalCase legalCase = cases.find(caseId).orElseThrow(() -> new NotFoundException("case"));
-        if (legalCase.status() == CaseStatus.ARCHIVED) {
+        if (!com.lawdesk.security.AdminOverride.active() && legalCase.status() == CaseStatus.ARCHIVED) {
             throw new BusinessRuleException(CaseService.CASE_READ_ONLY, "case " + caseId + " is archived");
         }
         return legalCase;

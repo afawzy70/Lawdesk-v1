@@ -132,7 +132,7 @@ class DataChangeTest(unittest.TestCase):
     def test_this_release_names_exactly_the_tables_it_means_to_change(self):
         import preflight
         # LD-076: V972 renames four litigation_status values in legal_case. Back to an empty set in the next release.
-        self.assertEqual({"legal_case"},
+        self.assertEqual({"legal_case", "proceeding"},
                          preflight.expected_changes(DEPLOY_DIR / "preflight" / "expected-data-changes.txt"))
 
 

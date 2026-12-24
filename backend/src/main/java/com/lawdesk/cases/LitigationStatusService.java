@@ -17,6 +17,7 @@ import com.lawdesk.api.FieldErrorException;
 import com.lawdesk.api.NotFoundException;
 import com.lawdesk.audit.AuditLog;
 import com.lawdesk.security.ActorRef;
+import com.lawdesk.security.AdminOverride;
 import com.lawdesk.security.CurrentActor;
 import com.lawdesk.security.Permission;
 
@@ -59,7 +60,7 @@ class LitigationStatusService {
         access.requireView(id);
         LegalCase current = cases.find(id).orElseThrow(() -> new NotFoundException("case"));
         access.requireDistribute(id, Permission.CASE_STATUS_CHANGE);
-        if (current.status() == CaseStatus.ARCHIVED) {
+        if (!AdminOverride.active() && current.status() == CaseStatus.ARCHIVED) {
             throw new BusinessRuleException(CaseService.CASE_READ_ONLY, "case " + id + " is archived");
         }
         if (current.version() != request.version()) {
@@ -72,15 +73,18 @@ class LitigationStatusService {
             throw new BusinessRuleException(UNCHANGED, "the case is already " + to);
         }
         boolean override = false;
+        boolean administrator = AdminOverride.active();
         if (from != null && !from.canChangeTo(to)) {
-            if (request.overrideReason() == null || !currentActor.has(Permission.ROLE_MANAGE)) {
+            if (administrator) {
+                override = true;
+            } else if (request.overrideReason() == null || !currentActor.has(Permission.ROLE_MANAGE)) {
                 if (request.overrideReason() != null) {
                     throw new AccessDeniedException("only an administrator may leave the approved transitions");
                 }
                 throw new BusinessRuleException(CaseService.STATUS_TRANSITION_NOT_ALLOWED, from + " -> " + to);
             }
             override = true;
-        } else if (request.overrideReason() != null) {
+        } else if (request.overrideReason() != null && !administrator) {
             throw new FieldErrorException("overrideReason", "Null");
         }
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
@@ -108,7 +112,7 @@ class LitigationStatusService {
         CaseStatus lifecycle = to.lifecycle();
         boolean ends = lifecycle == CaseStatus.CLOSED || lifecycle == CaseStatus.ARCHIVED;
         String acknowledged = "";
-        if (ends && current.status() != lifecycle) {
+        if (!administrator && ends && current.status() != lifecycle) {
             CaseClosingCheck.Result open = closing.of(id);
             if (open.hasWarnings()) {
                 if (!Boolean.TRUE.equals(request.acknowledgeOpenItems())) {
@@ -119,7 +123,7 @@ class LitigationStatusService {
                         open.findings().stream().map(f -> f.code() + "=" + f.count()).toList()) + "]";
             }
         }
-        if (current.status() == CaseStatus.CLOSED && !ends && request.note() == null) {
+        if (!administrator && current.status() == CaseStatus.CLOSED && !ends && request.note() == null) {
             throw new BusinessRuleException(CaseService.REASON_REQUIRED, "reopening a closed case needs a reason");
         }
         LegalCase changed = cases.changeLitigationStatus(id, request.version(), stored, to.name(), lifecycle, actor.id())
@@ -132,10 +136,10 @@ class LitigationStatusService {
                 .param("hearing", to.needsNextHearing() ? request.nextHearingOn() : null)
                 .param("party", to.isWaiting() ? request.waitingParty() : null)
                 .param("until", to.isWaiting() ? request.waitingUntil() : null)
-                .param("note", request.note()).param("override", override ? request.overrideReason() : null).update();
+                .param("note", request.note()).param("override", override ? overrideText(request) : null).update();
         timeline.append(id, CaseTimeline.CASE_LITIGATION_STATUS_CHANGED,
                 CaseTimeline.fit((from == null ? "—" : from.name()) + " -> " + to.name()
-                        + (override ? " [administrator override: " + request.overrideReason() + "]" : "")), actor.id());
+                        + (override ? " [administrator override: " + overrideText(request) + "]" : "")), actor.id());
         if (current.status() != lifecycle) {
             timeline.append(id, CaseTimeline.CASE_STATUS_CHANGED, CaseTimeline.fit(current.status() + " -> " + lifecycle
                     + " (follows the case status)" + acknowledged), actor.id());
@@ -145,6 +149,15 @@ class LitigationStatusService {
                     (from == null ? "-" : from.name()) + "->" + to.name());
         }
         return changed;
+    }
+
+    /** The reason an administrator gave for leaving the approved transitions: in the request, or the reason of the override. */
+    private static String overrideText(LitigationStatusRequests.Change request) {
+        if (request.overrideReason() != null) {
+            return request.overrideReason();
+        }
+        AdminOverride.Active active = AdminOverride.current();
+        return active == null || active.reason() == null ? "administrator override" : active.reason();
     }
 
     @Transactional(readOnly = true)

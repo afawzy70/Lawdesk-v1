@@ -22,6 +22,7 @@ import { CaseAssignmentSection } from './intake/CaseAssignmentSection';
 import { CasePartiesSection } from './CasePartiesSection';
 import { CaseStatusForm } from './CaseStatusForm';
 import { LitigationStatusForm } from './LitigationStatusForm';
+import { CaseAdminLog } from './CaseAdminLog';
 import { CaseFollowUp } from '../followup/CaseFollowUp';
 import { CaseWp9 } from '../wp9/CaseWp9';
 import { CaseBriefPanel } from '../casebrief/CaseBriefPanel';
@@ -186,6 +187,7 @@ function CaseDetails({ id }: { id: string }) {
               }}
             />
           )}
+          <CaseAdminLog caseId={legalCase.id} generation={legalCase.version} />
           <LitigationStatusForm
             legalCase={legalCase}
             editable={!archived}

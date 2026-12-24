@@ -243,7 +243,7 @@ class CaseReviewService {
     private LegalCase locked(UUID caseId) {
         jdbc.sql("select id from legal_case where id = :id for update").param("id", caseId).query(UUID.class).list();
         LegalCase legalCase = cases.find(caseId).orElseThrow(() -> new NotFoundException("case"));
-        if (legalCase.status().detailsReadOnly()) {
+        if (!com.lawdesk.security.AdminOverride.active() && legalCase.status().detailsReadOnly()) {
             throw new BusinessRuleException(CaseService.CASE_READ_ONLY, "case " + caseId + " is " + legalCase.status());
         }
         return legalCase;
