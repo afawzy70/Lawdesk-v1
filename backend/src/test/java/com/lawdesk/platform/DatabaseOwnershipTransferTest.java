@@ -160,7 +160,7 @@ class DatabaseOwnershipTransferTest {
             // LD-076 (V973) adds an empty column to proceeding and to judgment as well.
             String row = switch (table) {
                 case "legal_case" -> "(to_jsonb(t) - 'litigation_status')::text";
-                case "proceeding" -> "(to_jsonb(t) - 'authority_capacities')::text";
+                case "proceeding" -> "(to_jsonb(t) - 'authority_capacities' - 'earlier_stages_unrecorded')::text";
                 case "judgment" -> "(to_jsonb(t) - 'effect_on_authority')::text";
                 default -> "t::text";
             };

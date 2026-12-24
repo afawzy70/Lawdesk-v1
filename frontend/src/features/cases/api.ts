@@ -342,6 +342,8 @@ export interface FormerParty {
   side: Side | null;
   joinedAt: string;
   leftAt: string;
+  /** Why the party left the case (LD-076); absent for those who left before. */
+  leftReason?: string | null;
 }
 
 export function getFormerParties(id: string, signal?: AbortSignal): Promise<FormerParty[]> {
@@ -397,8 +399,16 @@ export function addCaseParty(id: string, partyId: string, role: PartyRole, side?
   });
 }
 
-export function removeCaseParty(id: string, partyId: string): Promise<void> {
-  return api(`${BASE}/${encodeURIComponent(id)}/parties/${encodeURIComponent(partyId)}`, { method: 'DELETE' });
+/** LD-076: a party leaves a case only with a reason; it goes to the former parties, from where an administrator can restore it. */
+export function removeCaseParty(id: string, partyId: string, reason: string): Promise<void> {
+  return api(`${BASE}/${encodeURIComponent(id)}/parties/${encodeURIComponent(partyId)}?reason=${encodeURIComponent(reason)}`, {
+    method: 'DELETE',
+  });
+}
+
+/** LD-076: a system administrator puts a hidden party back, with a reason. */
+export function restoreCaseParty(id: string, partyId: string, reason: string): Promise<void> {
+  return api(`${BASE}/${encodeURIComponent(id)}/parties/${encodeURIComponent(partyId)}/restore`, { method: 'POST', body: { reason } });
 }
 
 /** The financial part of a request: an absent impact leaves it alone, "NO" carries no amount. */

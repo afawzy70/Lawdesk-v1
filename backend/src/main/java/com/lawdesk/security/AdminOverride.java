@@ -27,6 +27,19 @@ public final class AdminOverride {
         CURRENT.remove();
     }
 
+    /** Runs {@code action} as an override for the length of the call unless the request already is one (a correction procedure). */
+    public static <T> T run(UUID actor, String reason, java.util.function.Supplier<T> action) {
+        if (active()) {
+            return action.get();
+        }
+        begin(actor, reason);
+        try {
+            return action.get();
+        } finally {
+            end();
+        }
+    }
+
     /** True while the current request is an administrator's override. */
     public static boolean active() {
         return CURRENT.get() != null;

@@ -123,11 +123,12 @@ class DocumentController {
         return Response.of(document, service.casesOf(List.of(document)).get(document.caseId()));
     }
 
-    /** Takes the document out of the case file; since LD-055 nothing is deleted (see the archive's deletion procedure). */
+    /** Takes the document out of the case file; nothing is deleted. LD-076: the reason is required (the call is {@code POST /documents/{id}/withdraw} in other words). */
     @DeleteMapping("/documents/{id}")
     @PreAuthorize(Permission.Codes.DOCUMENT_MANAGE)
-    ResponseEntity<Void> remove(@PathVariable UUID id, @RequestParam(required = false) Long version) {
-        service.remove(id, version);
+    ResponseEntity<Void> remove(@PathVariable UUID id, @RequestParam(required = false) Long version,
+            @RequestParam(required = false) String reason) {
+        service.remove(id, version, reason);
         return ResponseEntity.noContent().build();
     }
 }

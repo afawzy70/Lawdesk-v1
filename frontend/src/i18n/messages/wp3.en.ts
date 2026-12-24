@@ -208,5 +208,6 @@ export const wp3En = {
   'wp3.notification.HEARING_ASSIGNEE_DECIDED': 'Your request about the hearing of {hearingDate} in case {caseReferenceNo} was decided.',
   'wp3.notification.RISK_HIGH': 'Case {caseReferenceNo} now has a high risk level ({level}).',
   'wp3.notification.unknown': 'You have a notification.',
+  'wp3.notification.JUDGMENT_CORRECTED': 'An administrator corrected the judgment of case {caseReferenceNo} (now dated {judgmentDate}). Review the appeal period.',
   'wp3.notification.MEMO_DUE': 'The memo “{title}” in case {caseReferenceNo} is due on {dueOn}.',
 } as const;

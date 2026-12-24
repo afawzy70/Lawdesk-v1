@@ -155,8 +155,11 @@ class ArchiveController {
     @PostMapping("/documents/{id}/permanent-deletion")
     @PreAuthorize(Permission.Codes.DOCUMENT_ARCHIVE_ADMIN)
     ResponseEntity<Void> purge(@PathVariable UUID id, @RequestBody Reason body) {
-        documents.purge(id, body.reason());
-        return ResponseEntity.noContent().build();
+        documents.get(id); // who cannot see the document is told it does not exist, as before
+        // LD-076 (owner decision): nothing is deleted for good; a document leaves the case file by being withdrawn, and an
+        // administrator can bring it back. The log of earlier deletions stays readable.
+        throw new com.lawdesk.api.BusinessRuleException("PERMANENT_DELETION_DISABLED",
+                "documents are hidden, never deleted for good; withdraw the document instead");
     }
 
     @GetMapping("/documents/deletion-log")

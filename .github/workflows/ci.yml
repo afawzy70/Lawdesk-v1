@@ -333,7 +333,7 @@ jobs:
               row="x::text"
               case "$t" in
                 legal_case) row="(to_jsonb(x) - 'litigation_status')::text" ;;
-                proceeding) row="(to_jsonb(x) - 'authority_capacities')::text" ;;
+                proceeding) row="(to_jsonb(x) - 'authority_capacities' - 'earlier_stages_unrecorded')::text" ;;
                 judgment) row="(to_jsonb(x) - 'effect_on_authority')::text" ;;
               esac
               echo "$t $(db "select count(*) || ':' || md5(coalesce(string_agg($row, ',' order by $row), '')) from lawdesk.$t x")"

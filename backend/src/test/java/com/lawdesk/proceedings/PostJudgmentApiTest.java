@@ -243,7 +243,7 @@ class PostJudgmentApiTest extends JudicialApiTestSupport {
                 .content("{\"partyId\":\"%s\",\"reason\":\"again\"}".formatted(later))).andExpect(status().isUnprocessableContent());
 
         mvc.perform(delete("/api/v1/cases/" + judged.caseId() + "/parties/" + later)
-                .with(as(CLERK, "clerk", Permission.CASE_EDIT, Permission.PARTY_MANAGE)).with(csrf())).andExpect(status().isConflict());
+                .param("reason", "entered by mistake").with(as(CLERK, "clerk", Permission.CASE_EDIT, Permission.PARTY_MANAGE)).with(csrf())).andExpect(status().isConflict());
     }
 
     @Test

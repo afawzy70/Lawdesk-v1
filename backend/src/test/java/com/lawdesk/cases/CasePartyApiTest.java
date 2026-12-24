@@ -105,9 +105,9 @@ class CasePartyApiTest extends PostgresTestSupport {
     void unlinksAPartyAndRecordsIt() throws Exception {
         link(client, "CLIENT");
 
-        mvc.perform(delete(parties() + "/" + client).with(as(Permission.PARTY_MANAGE, Permission.CASE_EDIT_IN_SCOPE)).with(csrf()))
+        mvc.perform(delete(parties() + "/" + client).param("reason", "entered by mistake").with(as(Permission.PARTY_MANAGE, Permission.CASE_EDIT_IN_SCOPE)).with(csrf()))
                 .andExpect(status().isNoContent());
-        mvc.perform(delete(parties() + "/" + client).with(as(Permission.PARTY_MANAGE, Permission.CASE_EDIT_IN_SCOPE)).with(csrf()))
+        mvc.perform(delete(parties() + "/" + client).param("reason", "entered by mistake").with(as(Permission.PARTY_MANAGE, Permission.CASE_EDIT_IN_SCOPE)).with(csrf()))
                 .andExpect(status().isNotFound());
 
         mvc.perform(get(parties()).with(as(Permission.CASE_VIEW))).andExpect(jsonPath("$.length()").value(0));
@@ -122,10 +122,10 @@ class CasePartyApiTest extends PostgresTestSupport {
         mvc.perform(get(parties() + "/former").with(as(Permission.CASE_VIEW))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
 
-        mvc.perform(delete(parties() + "/" + client).with(manager).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(delete(parties() + "/" + client).param("reason", "entered by mistake").with(manager).with(csrf())).andExpect(status().isNoContent());
         // Added again and removed again: each stay on the case is its own record.
         link(client, "OPPONENT").andExpect(status().isCreated());
-        mvc.perform(delete(parties() + "/" + client).with(manager).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(delete(parties() + "/" + client).param("reason", "entered by mistake").with(manager).with(csrf())).andExpect(status().isNoContent());
 
         mvc.perform(get(parties() + "/former").with(as(Permission.CASE_VIEW))).andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].name", contains("Ahmed Hassan", "Ahmed Hassan")))
@@ -160,7 +160,7 @@ class CasePartyApiTest extends PostgresTestSupport {
 
         link(opponent, "OPPONENT").andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.rule").value("CASE_READ_ONLY"));
-        mvc.perform(delete(parties() + "/" + client).with(as(Permission.PARTY_MANAGE, Permission.CASE_EDIT_IN_SCOPE)).with(csrf()))
+        mvc.perform(delete(parties() + "/" + client).param("reason", "entered by mistake").with(as(Permission.PARTY_MANAGE, Permission.CASE_EDIT_IN_SCOPE)).with(csrf()))
                 .andExpect(status().isUnprocessableContent());
         assertThat(events()).hasSize(1);
     }

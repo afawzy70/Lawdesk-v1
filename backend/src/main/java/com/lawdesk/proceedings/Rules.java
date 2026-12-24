@@ -40,6 +40,10 @@ final class Rules {
     static final String DECISION_JUDGMENT_OTHER_CASE = "DECISION_JUDGMENT_OTHER_CASE";
     static final String DECISION_BEFORE_FILING = "DECISION_BEFORE_FILING";
 
+    /** LD-076: the administrator's stage correction refuses a stage that other records hang on. */
+    static final String STAGE_HAS_RECORDS = "STAGE_HAS_RECORDS";
+    static final String UNRECORDED_START_NOT_ALLOWED = "UNRECORDED_START_NOT_ALLOWED";
+
     private Rules() {
     }
 }

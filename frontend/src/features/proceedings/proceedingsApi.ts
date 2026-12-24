@@ -50,6 +50,8 @@ export interface Proceeding {
   circuit?: CircuitSummary | null;
   /** The capacity of the authority in this stage (LD-076); absent or null when not specified. */
   authorityCapacities?: Capacity[] | null;
+  /** The stages before this one were never recorded in the system (LD-076). */
+  earlierStagesUnrecorded?: boolean;
 }
 
 /** The extended judgment of LD-051 (section 9); every field is null until recorded. */

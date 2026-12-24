@@ -209,13 +209,17 @@ class DocumentApiTest extends PostgresTestSupport {
     void removingADocumentTakesItOutOfTheCaseFileButKeepsItAndFreesTheSlot() throws Exception {
         UUID caseId = createCase("Remove");
         UUID id = attach(caseId, "draft.pdf");
-        mvc.perform(delete("/api/v1/documents/" + id).param("version", "1")
+        mvc.perform(delete("/api/v1/documents/" + id).param("version", "1").param("reason", "removed by mistake")
                         .with(as(Permission.DOCUMENT_MANAGE)).with(csrf()))
                 .andExpect(status().isConflict());
-        mvc.perform(delete("/api/v1/documents/" + id).with(as(Permission.DOCUMENT_MANAGE)).with(csrf()))
+        mvc.perform(delete("/api/v1/documents/" + id).param("reason", "removed by mistake").with(as(Permission.DOCUMENT_MANAGE)).with(csrf()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("version"));
-        mvc.perform(delete("/api/v1/documents/" + id).param("version", "0")
+        // LD-076: a document leaves the case file only with a reason
+        mvc.perform(delete("/api/v1/documents/" + id).param("version", "0").with(as(Permission.DOCUMENT_MANAGE)).with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("reason"));
+        mvc.perform(delete("/api/v1/documents/" + id).param("version", "0").param("reason", "removed by mistake")
                         .with(as(Permission.DOCUMENT_MANAGE)).with(csrf()))
                 .andExpect(status().isNoContent());
         verify(caseLookup).recordEvent(eq(caseId), eq("DOCUMENT_REMOVED"), contains("draft.pdf"));
@@ -311,7 +315,7 @@ class DocumentApiTest extends PostgresTestSupport {
         }
         mvc.perform(upload(caseId, file("late.pdf", "application/pdf", pdf("late"))))
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.rule").value("CASE_ARCHIVED"));
-        mvc.perform(delete("/api/v1/documents/" + id).param("version", "0")
+        mvc.perform(delete("/api/v1/documents/" + id).param("version", "0").param("reason", "removed by mistake")
                         .with(as(Permission.DOCUMENT_MANAGE)).with(csrf()))
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.rule").value("CASE_ARCHIVED"));
         mvc.perform(get("/api/v1/documents/" + id + "/content").with(as(Permission.DOCUMENT_VIEW)))
@@ -331,7 +335,7 @@ class DocumentApiTest extends PostgresTestSupport {
         mvc.perform(get("/api/v1/documents/" + id + "/content")).andExpect(status().isUnauthorized());
         mvc.perform(multipart("/api/v1/cases/" + id + "/documents").file(file("a.pdf", "application/pdf", pdf("a")))
                 .with(csrf())).andExpect(status().isUnauthorized());
-        mvc.perform(delete("/api/v1/documents/" + id).param("version", "0").with(csrf()))
+        mvc.perform(delete("/api/v1/documents/" + id).param("version", "0").param("reason", "removed by mistake").with(csrf()))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -350,7 +354,7 @@ class DocumentApiTest extends PostgresTestSupport {
                 and target_id = ?""", Integer.class, actor, "POST /api/v1/cases/" + caseId + "/documents"))
                 .isEqualTo(1);
         UUID id = attach(caseId, "guarded.pdf");
-        mvc.perform(delete("/api/v1/documents/" + id).param("version", "0")
+        mvc.perform(delete("/api/v1/documents/" + id).param("version", "0").param("reason", "removed by mistake")
                         .with(as(Permission.DOCUMENT_VIEW)).with(csrf()))
                 .andExpect(status().isForbidden());
         for (String path : List.of("/api/v1/cases/" + caseId + "/documents", "/api/v1/documents/" + id,
@@ -367,7 +371,7 @@ class DocumentApiTest extends PostgresTestSupport {
                         .file(file("a.pdf", "application/pdf", pdf("a")))
                         .with(as(CLERK, "clerk", Permission.DOCUMENT_MANAGE)))
                 .andExpect(status().isForbidden());
-        mvc.perform(delete("/api/v1/documents/" + UUID.randomUUID()).param("version", "0")
+        mvc.perform(delete("/api/v1/documents/" + UUID.randomUUID()).param("version", "0").param("reason", "removed by mistake")
                         .with(as(Permission.DOCUMENT_MANAGE)))
                 .andExpect(status().isForbidden());
         assertThat(documents()).isZero();
@@ -385,7 +389,7 @@ class DocumentApiTest extends PostgresTestSupport {
                 .recordEvent(eq(caseId), anyString(), anyString());
         mvc.perform(upload(caseId, file("lost.pdf", "application/pdf", pdf("lost"))))
                 .andExpect(status().isInternalServerError());
-        mvc.perform(delete("/api/v1/documents/" + id).param("version", "0")
+        mvc.perform(delete("/api/v1/documents/" + id).param("version", "0").param("reason", "removed by mistake")
                         .with(as(Permission.DOCUMENT_MANAGE)).with(csrf()))
                 .andExpect(status().isInternalServerError());
         assertThat(documents()).isEqualTo(1);
@@ -398,7 +402,7 @@ class DocumentApiTest extends PostgresTestSupport {
     void unknownDocumentsAreNotFound() throws Exception {
         mvc.perform(get("/api/v1/documents/" + UUID.randomUUID()).with(as(Permission.DOCUMENT_VIEW)))
                 .andExpect(status().isNotFound());
-        mvc.perform(delete("/api/v1/documents/" + UUID.randomUUID()).param("version", "0")
+        mvc.perform(delete("/api/v1/documents/" + UUID.randomUUID()).param("version", "0").param("reason", "removed by mistake")
                         .with(as(Permission.DOCUMENT_MANAGE)).with(csrf()))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/documents/not-a-uuid").with(as(Permission.DOCUMENT_VIEW)))

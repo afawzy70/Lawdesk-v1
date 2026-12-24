@@ -138,4 +138,5 @@ export const wp6En = {
   'wp6.notification.TASK_ASSIGNED': 'The task "{taskTitle}" was assigned to you.',
   'wp6.notification.TASK_DUE_SOON': 'The task "{taskTitle}" is due on {dueDate}.',
   'wp6.notification.type.MEMO_DUE': 'Memo due dates',
+  'wp6.notification.type.JUDGMENT_CORRECTED': 'Judgment corrected by an administrator',
 } as const;

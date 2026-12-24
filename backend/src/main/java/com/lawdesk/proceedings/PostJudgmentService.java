@@ -128,6 +128,34 @@ class PostJudgmentService {
         return view(context);
     }
 
+    /**
+     * After an administrator corrected the judgment's date: a period counted from the judgment starts on the new date, one
+     * counted from a notification that now would start before the judgment is voided with the reason, and the rest stay.
+     * Returns how many drafts were moved and voided. No end of a period is computed here (no legal rule is approved).
+     */
+    @Transactional
+    int[] recomputeDrafts(UUID judgmentId, UUID caseId, java.time.LocalDate newDate, String reason) {
+        UUID actor = currentActor.require().id();
+        int moved = 0;
+        int voided = 0;
+        for (PostJudgmentRepository.Draft draft : store.liveDraftsOf(judgmentId)) {
+            if ("JUDGMENT_DATE".equals(draft.startBasis())) {
+                if (!draft.startOn().equals(newDate)
+                        && store.updateDraft(draft.id(), draft.version(), newDate, draft.startBasis(), draft.note(), actor) == 1) {
+                    moved++;
+                    records.recordEvent(caseId, DRAFT_SAVED, fit("Appeal-period draft start %s moved to %s: the judgment date was corrected"
+                            .formatted(draft.startOn(), newDate)));
+                }
+            } else if (draft.startOn().isBefore(newDate)
+                    && store.voidDraft(draft.id(), draft.version(), fit("judgment date corrected: " + reason), actor) == 1) {
+                voided++;
+                records.recordEvent(caseId, DRAFT_VOIDED, fit("Appeal-period draft (start %s) voided: the judgment date was corrected"
+                        .formatted(draft.startOn())));
+            }
+        }
+        return new int[] {moved, voided};
+    }
+
     @Transactional
     PostJudgmentRequests.View voidDraft(UUID judgmentId, UUID litigantId, PostJudgmentRequests.Void request) {
         UUID actor = currentActor.require().id();

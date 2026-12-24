@@ -52,13 +52,13 @@ final class ProceedingRequests {
     record Response(UUID id, UUID caseId, Stage stage, UUID courtId, String courtCode, String courtNameAr,
             String courtNameEn, String courtCaseNumber, int courtCaseYear, LocalDate filingDate,
             UUID parentProceedingId, boolean hasJudgment, long version, Instant createdAt, Instant updatedAt,
-            CircuitLinks.CircuitSummary circuit, List<String> authorityCapacities) {
+            CircuitLinks.CircuitSummary circuit, List<String> authorityCapacities, boolean earlierStagesUnrecorded) {
 
         static Response of(Proceeding p, Court court, boolean hasJudgment, CircuitLinks.CircuitSummary circuit) {
             return new Response(p.getId(), p.getCaseId(), p.getStage(), p.getCourtId(), court.getCode(),
                     court.getNameAr(), court.getNameEn(), p.getCourtCaseNumber(), p.getCourtCaseYear(),
                     p.getFilingDate(), p.getParentProceedingId(), hasJudgment, p.getVersion(), p.getCreatedAt(),
-                    p.getUpdatedAt(), circuit, p.getAuthorityCapacities());
+                    p.getUpdatedAt(), circuit, p.getAuthorityCapacities(), p.isEarlierStagesUnrecorded());
         }
     }
 }

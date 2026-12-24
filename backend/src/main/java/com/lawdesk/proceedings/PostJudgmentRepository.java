@@ -28,6 +28,23 @@ class PostJudgmentRepository {
         this.jdbc = jdbc;
     }
 
+    /** The administrator's correction of a frozen judgment names the judgment for the length of this transaction only. */
+    void allowCorrection(UUID judgmentId) {
+        jdbc.sql("select set_config('lawdesk.judgment_correction', :id, true)").param("id", judgmentId.toString())
+                .query(String.class).single();
+    }
+
+    /** Every draft of the judgment that is still a draft, with the litigant it belongs to. */
+    List<Draft> liveDraftsOf(UUID judgmentId) {
+        return jdbc.sql("""
+                        select id, litigant_id, start_on, start_basis, note, legal_basis_status, version, updated_at
+                        from judgment_party_deadline where judgment_id = :judgment and status = 'DRAFT' order by created_at""")
+                .param("judgment", judgmentId)
+                .query((rs, n) -> new Draft(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, LocalDate.class),
+                        rs.getString(4), rs.getString(5), rs.getString(6), rs.getLong(7), rs.getObject(8, OffsetDateTime.class).toInstant()))
+                .list();
+    }
+
     Optional<UUID> proceedingOf(UUID judgmentId) {
         return jdbc.sql("select proceeding_id from judgment where id = :id").param("id", judgmentId).query(UUID.class).optional();
     }

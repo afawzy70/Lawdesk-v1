@@ -80,10 +80,40 @@ of the matrix are the same 88, every status can be reached from the first one, a
   of the database included (the triggers refuse it). Ordinary work is never written to it.
 - **Deletion.** The change adds no deletion. Removal in the application hides or ends a record and keeps its history.
 
+### Hiding instead of deleting, and the correction procedures (V975)
+
+Owner decisions of 2026-12-24. The database rules are not switched off for anyone, and no general exception is open to them. Each
+correction below is a named action for a system administrator (`ROLE_MANAGE`): its body carries a reason (10 to 500 characters)
+and `confirm: true`, the application runs it inside one transaction under the administrator's override, and the rows it changes
+are written to `admin_change_log` (user, time, row before and after, reason).
+
+- **Documents.** `DELETE /documents/{id}` now needs a reason and only withdraws (hides) the document; the old call without a reason
+  is refused (400). Restoring stays `POST /documents/{id}/restore`. The permanent deletion
+  (`POST /documents/{id}/permanent-deletion`) now always answers 422 `PERMANENT_DELETION_DISABLED`; the log of earlier deletions stays.
+- **Parties.** `DELETE /cases/{id}/parties/{partyId}?reason=` needs a reason, which is kept in `case_party_departed.left_reason`, the
+  case timeline and the audit trail. `POST /cases/{id}/parties/{partyId}/restore` (administrator, with a reason) puts the party
+  back with the role and side it left with. A restored party no longer shows among the former parties.
+- **Case number.** `POST /admin/corrections/proceedings/{id}/case-number`. The rule stays: one number per **court, year, number and
+  stage** (index `proceeding_court_number_unique`: `court_id, court_case_year, lower(court_case_number), stage`). The case type and
+  the circuit are not part of the key. A duplicate answers 409.
+- **Stage.** `POST /admin/corrections/proceedings/{id}/stage` changes the stage, the stage it attacks, the mark "earlier stages not
+  recorded in the system" and the capacities of a stage that has no judgment, decision or stage attacking it (else 422
+  `STAGE_HAS_RECORDS`). The ladder and the court-level rules apply to the new place.
+  `POST /admin/corrections/cases/{id}/unrecorded-start` records an appeal or a cassation as the first stage of a case, marked
+  `earlier_stages_unrecorded`, when the stage before it is not recorded on the case (422 `UNRECORDED_START_NOT_ALLOWED` otherwise).
+  The database check allows this shape only for the mark, never for a first instance.
+- **Frozen judgment.** `POST /admin/corrections/judgments/{id}/frozen` is the only way to change the date, outcome, finality or
+  effect of a judgment that has a post-judgment record. The guard trigger stays; it admits the one judgment the correction names for the
+  length of its own transaction. Afterwards the period drafts follow the corrected date (a draft counted from the judgment moves to
+  the new date; one counted from a notification that would now start before the judgment is voided with the reason), and the primary
+  and alternate member of the case get a `JUDGMENT_CORRECTED` notification. A deadline named as the judgment's appeal deadline is not
+  changed (no legal period rule is approved); the answer says so (`linkedDeadlineToReview`).
+
 ### Not covered (reported to the owner)
 
-- Rules that the database itself enforces to keep records consistent stay: a judgment with a post-judgment record keeps its date,
-  outcome and finality; the ladder (an appeal follows a judged first instance); a stage cannot be filed before the judgment it attacks;
-  one case number per court and year.
-- The permanent deletion of a document (`/documents/{id}/permanent-deletion`) and the deletion endpoints that already existed are
-  unchanged; the owner has to decide whether they are to become hiding only.
+- Hiding a **stage** (as opposed to correcting it) is not built: about sixty queries read proceedings, and each would need the
+  hidden mark. It needs its own change.
+- The end of an appeal period is still not computed anywhere: no legal rule is approved, so only the drafts' start dates follow a
+  corrected judgment.
+- The other deletion endpoints that already existed (links between records, case-team assignments, notes, grants, scopes and so on)
+  are unchanged and were not reviewed one by one in this change; the owner approved hiding for documents and parties only.

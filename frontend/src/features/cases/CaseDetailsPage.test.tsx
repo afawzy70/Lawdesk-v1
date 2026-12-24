@@ -338,9 +338,16 @@ describe('case parties (LD-016)', () => {
     renderCases(PATH);
 
     await user.click(await screen.findByRole('button', { name: 'Remove Ahmed Hassan' }));
+    const form = screen.getByRole('form', { name: 'Remove Ahmed Hassan' });
+    expect(within(form).getByRole('button', { name: 'Remove from the case' })).toBeDisabled();
+    await user.click(within(form).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('form', { name: 'Remove Ahmed Hassan' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove Ahmed Hassan' }));
+    await user.type(screen.getByLabelText('Reason for removing the party'), 'entered by mistake');
+    await user.click(screen.getByRole('button', { name: 'Remove from the case' }));
 
     expect(await screen.findByText('No parties yet.')).toBeInTheDocument();
-    expect(requests.find((r) => r.method === 'DELETE')?.url).toBe(`${API}/parties/${AHMED.partyId}`);
+    expect(requests.find((r) => r.method === 'DELETE')?.url).toBe(`${API}/parties/${AHMED.partyId}?reason=entered%20by%20mistake`);
   });
 
   it.each([

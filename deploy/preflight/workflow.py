@@ -128,7 +128,8 @@ def workflow(backend, report, n, admin_name="admin"):
     document = ok("POST", "/api/v1/cases/%s/documents" % cid, raw=multipart, content_type="multipart/form-data; boundary=" + boundary)
     if document.get("id"):
         ok("POST", "/api/v1/documents/%s/withdraw" % document["id"], {"version": document.get("version", 0), "reason": "drill"})
-        ok("POST", "/api/v1/documents/%s/permanent-deletion" % document["id"], {"reason": "drill purge"})
+        hidden = ok("GET", "/api/v1/documents/%s" % document["id"])
+        ok("POST", "/api/v1/documents/%s/restore" % document["id"], {"version": hidden.get("version", 0)})
     for path in ("/api/v1/cases/%s" % cid, "/api/v1/cases/%s/judgments" % cid, "/api/v1/deadlines?size=5", "/api/v1/search?q=drill",
                  "/api/v1/reports/dashboard", "/api/v1/reports/indicators", "/api/v1/reports/cases/export?format=csv",
                  "/api/v1/tasks?overdue=true", "/api/v1/users", "/api/v1/roles"):

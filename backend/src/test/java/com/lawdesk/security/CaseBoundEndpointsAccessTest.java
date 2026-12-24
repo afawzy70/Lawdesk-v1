@@ -58,6 +58,7 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
 
     /** First path segments (after /api/v1) whose records are not owned by a case, with why. */
     private static final Map<String, String> NOT_CASE_BOUND = Map.ofEntries(
+            Map.entry("admin", "the administrator's own corrections: they open the override themselves and are covered by AdminCorrectionApiTest"),
             Map.entry("users", "administration of accounts"), Map.entry("roles", "administration of roles"),
             Map.entry("courts", "reference list"), Map.entry("court-circuit-imports", "reference data import"), Map.entry("lists", "managed reference lists"),
             Map.entry("lookups", "managed reference lists"), Map.entry("library", "the department library holds no case data"),

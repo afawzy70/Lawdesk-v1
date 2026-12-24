@@ -57,6 +57,10 @@ class Proceeding {
     @Column(name = "authority_capacities", columnDefinition = "text[]")
     private List<String> authorityCapacities;
 
+    /** LD-076: the stages before this one were never recorded in the system (set only by the administrator's procedure). */
+    @Column(name = "earlier_stages_unrecorded", nullable = false)
+    private boolean earlierStagesUnrecorded;
+
     @Version
     private long version;
 
@@ -93,6 +97,14 @@ class Proceeding {
 
     void capacities(List<String> authorityCapacities) {
         this.authorityCapacities = authorityCapacities;
+    }
+
+    void earlierStagesUnrecorded(boolean unrecorded) {
+        this.earlierStagesUnrecorded = unrecorded;
+    }
+
+    boolean isEarlierStagesUnrecorded() {
+        return earlierStagesUnrecorded;
     }
 
     List<String> getAuthorityCapacities() {
