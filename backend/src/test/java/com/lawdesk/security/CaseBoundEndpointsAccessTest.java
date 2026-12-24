@@ -56,6 +56,9 @@ import com.lawdesk.platform.PostgresTestSupport;
 @AutoConfigureMockMvc
 class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
 
+    /** LD-073: single endpoints only a system administrator may call (ROLE_MANAGE); the permission is the gate, and DocumentApi tests cover them. */
+    private static final Set<String> ADMINISTRATOR_ONLY = Set.of("/api/v1/documents/{id}/restore");
+
     /** First path segments (after /api/v1) whose records are not owned by a case, with why. */
     private static final Map<String, String> NOT_CASE_BOUND = Map.ofEntries(
             Map.entry("admin", "the administrator's own corrections: they open the override themselves and are covered by AdminCorrectionApiTest"),
@@ -517,7 +520,7 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
             }
             for (String pattern : entry.getKey().getPathPatternsCondition().getPatternValues()) {
                 if (!pattern.startsWith("/api/v1/") || !VARIABLE.matcher(pattern).find()
-                        || NOT_CASE_BOUND.containsKey(firstSegment(pattern))) {
+                        || NOT_CASE_BOUND.containsKey(firstSegment(pattern)) || ADMINISTRATOR_ONLY.contains(pattern)) {
                     continue;
                 }
                 String url = resolve(pattern, ids, caseId);
