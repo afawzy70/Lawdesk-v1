@@ -59,18 +59,44 @@ export interface LegalCase {
   details?: CaseDetails;
 }
 
-/** The procedural position of a case (LD-075), beside its lifecycle status. */
+/** The approved case statuses (LD-076; the first ten were added by LD-075), beside the lifecycle status of a case. */
 export const LITIGATION_STATUSES = [
-  'IN_PROGRESS',
+  'NEW',
+  'ASSIGNED',
+  'UNDER_STUDY',
+  'SETTLEMENT_TALKS',
+  'DRAFTING',
+  'AWAITING_FILING',
+  'FILED',
+  'AWAITING_SERVICE',
+  'ACTIVE',
   'ADJOURNED',
-  'RESERVED_FOR_JUDGMENT',
-  'JUDGMENT_ISSUED',
-  'AWAITING_NOTIFICATION',
+  'AWAITING_BRIEF',
   'AWAITING_DOCUMENTS',
-  'AWAITING_MEMO',
-  'AWAITING_EXPERT_REPORT',
   'REFERRED_TO_EXPERT',
-  'STAYED',
+  'AWAITING_EXPERT_REPORT',
+  'REFERRED_TO_INVESTIGATION',
+  'RESERVED_FOR_JUDGMENT',
+  'JUDGMENT_POSTPONED',
+  'REOPENED_FOR_PLEADING',
+  'STAYED_PENDING',
+  'STAYED_BY_AGREEMENT',
+  'STAYED_AS_PENALTY',
+  'INTERRUPTED',
+  'STRUCK_OFF',
+  'TRANSFERRED',
+  'CONSOLIDATED',
+  'JUDGMENT_ISSUED',
+  'APPEAL_WINDOW',
+  'APPEALED',
+  'FINAL_JUDGMENT',
+  'UNDER_EXECUTION',
+  'EXECUTED',
+  'SETTLED',
+  'ABANDONED',
+  'DEEMED_VOID',
+  'LAPSED',
+  'ARCHIVED',
 ] as const;
 export type LitigationStatus = (typeof LITIGATION_STATUSES)[number];
 
@@ -597,3 +623,60 @@ export interface PartyCase {
 
 export const listPartyCases = (partyId: string, signal?: AbortSignal): Promise<PartyCase[]> =>
   api(`/api/v1/parties/${encodeURIComponent(partyId)}/cases`, signal === undefined ? {} : { signal });
+
+/** One status of the approved list with the statuses an ordinary change may lead to (LD-076). */
+export interface LitigationReference {
+  status: LitigationStatus;
+  code: string;
+  main: string;
+  final: boolean;
+  needsNextHearing: boolean;
+  waiting: boolean;
+  next: LitigationStatus[];
+}
+
+/** One recorded change of the status of a case. */
+export interface LitigationEntry {
+  id: string;
+  fromStatus: LitigationStatus | null;
+  toStatus: LitigationStatus;
+  changedAt: string;
+  changedByName: string | null;
+  nextHearingOn: string | null;
+  waitingParty: string | null;
+  waitingUntil: string | null;
+  note: string | null;
+  overrideReason: string | null;
+}
+
+export function getLitigationReference(signal?: AbortSignal): Promise<LitigationReference[]> {
+  return api('/api/v1/litigation-statuses', signal === undefined ? {} : { signal });
+}
+
+export function getLitigationHistory(id: string, signal?: AbortSignal): Promise<LitigationEntry[]> {
+  return api(`${BASE}/${encodeURIComponent(id)}/litigation-status/history`, signal === undefined ? {} : { signal });
+}
+
+export interface LitigationChange {
+  status: LitigationStatus;
+  nextHearingOn: string;
+  waitingParty: string;
+  waitingUntil: string;
+  note: string;
+  overrideReason: string;
+}
+
+export function changeLitigationStatus(id: string, change: LitigationChange, version: number): Promise<LegalCase> {
+  return api(`${BASE}/${encodeURIComponent(id)}/litigation-status`, {
+    method: 'POST',
+    body: {
+      status: change.status,
+      nextHearingOn: blankToNull(change.nextHearingOn),
+      waitingParty: blankToNull(change.waitingParty),
+      waitingUntil: blankToNull(change.waitingUntil),
+      note: blankToNull(change.note),
+      overrideReason: blankToNull(change.overrideReason),
+      version,
+    },
+  });
+}

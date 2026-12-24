@@ -21,6 +21,7 @@ import { CaseInvolvementsSection } from './CaseInvolvementsSection';
 import { CaseAssignmentSection } from './intake/CaseAssignmentSection';
 import { CasePartiesSection } from './CasePartiesSection';
 import { CaseStatusForm } from './CaseStatusForm';
+import { LitigationStatusForm } from './LitigationStatusForm';
 import { CaseFollowUp } from '../followup/CaseFollowUp';
 import { CaseWp9 } from '../wp9/CaseWp9';
 import { CaseBriefPanel } from '../casebrief/CaseBriefPanel';
@@ -183,6 +184,16 @@ function CaseDetails({ id }: { id: string }) {
               }}
             />
           )}
+          <LitigationStatusForm
+            legalCase={legalCase}
+            editable={!archived}
+            onChanged={() => {
+              refresh('litigation.done');
+            }}
+            onReload={() => {
+              refresh(null);
+            }}
+          />
           <CaseAssignmentSection
             key={`assign-${String(legalCase.version)}`}
             legalCase={legalCase}

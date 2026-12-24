@@ -176,6 +176,7 @@ export const casesEn = {
   'cases.event.CASE_CREATED': 'Case created',
   'cases.event.CASE_UPDATED': 'Case edited',
   'cases.event.CASE_STATUS_CHANGED': 'Status changed',
+  'cases.event.CASE_LITIGATION_STATUS_CHANGED': 'Case status changed',
   'cases.event.PARTY_ADDED': 'Party added',
   'cases.event.CASE_ASSIGNED': 'Case assigned',
   'cases.event.PARTY_REMOVED': 'Party removed',

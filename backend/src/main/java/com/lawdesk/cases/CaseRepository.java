@@ -196,6 +196,18 @@ class CaseRepository {
                 .query(CaseRepository::row).optional();
     }
 
+    /** LD-076: moves the procedural status if {@code expectedVersion} is still current and the status is still {@code from}. */
+    Optional<LegalCase> changeLitigationStatus(UUID id, long expectedVersion, String from, String to, UUID actor) {
+        return jdbc.sql("""
+                        update legal_case
+                        set litigation_status = :to, version = version + 1, updated_at = now(), updated_by = :actor
+                        where id = :id and version = :version and litigation_status is not distinct from :from
+                        returning\s""" + COLUMNS)
+                .param("id", id).param("version", expectedVersion).param("from", from, java.sql.Types.VARCHAR)
+                .param("to", to).param("actor", actor)
+                .query(CaseRepository::row).optional();
+    }
+
     PageResponse<CaseListItem> search(CaseSearch search, CaseAccessPolicy.Predicate visible) {
         StringBuilder where = new StringBuilder(" where " + visible.sql());
         Map<String, Object> params = new HashMap<>(visible.params());

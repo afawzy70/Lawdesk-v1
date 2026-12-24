@@ -176,6 +176,7 @@ export const casesAr: Record<keyof typeof casesEn, string> = {
   'cases.event.CASE_CREATED': 'إنشاء القضية',
   'cases.event.CASE_UPDATED': 'تعديل القضية',
   'cases.event.CASE_STATUS_CHANGED': 'تغيير الحالة',
+  'cases.event.CASE_LITIGATION_STATUS_CHANGED': 'تغيير حالة التقاضي',
   'cases.event.PARTY_ADDED': 'إضافة طرف',
   'cases.event.CASE_ASSIGNED': 'تعيين العضو المختص',
   'cases.event.PARTY_REMOVED': 'إزالة طرف',

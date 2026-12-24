@@ -90,7 +90,7 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
             Map.entry("precedents", "case_precedent_link"), Map.entry("followups", "gap_followup"),
             Map.entry("grants", "case_grant"), Map.entry("involvements", "case_org_involvement"),
             Map.entry("assertions", "proceeding"), Map.entry("versions", "#int"), Map.entry("counsel", "case_party_counsel"),
-            Map.entry("links", "evidence_link"), Map.entry("assignments", "case_assignment"), Map.entry("assignee-requests", "hearing_assignee_request"), Map.entry("facts", "case_fact"), Map.entry("parties", "party"));
+            Map.entry("links", "evidence_link"), Map.entry("assignments", "case_assignment"), Map.entry("litigation-status", "case_status_history"), Map.entry("assignee-requests", "hearing_assignee_request"), Map.entry("facts", "case_fact"), Map.entry("parties", "party"));
 
     /**
      * Handlers whose body cannot be generated from the DTO alone (cross-field rules, ids of other records, business enums).
@@ -113,6 +113,8 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
             Map.entry("CaseController#changeStatus /api/v1/cases/{id}/status POST",
                     (ids, v) -> "{\"status\":\"ACTIVE\",\"reason\":\"SYNTH-DOC\",\"version\":" + v
                             + ",\"acknowledgeOpenItems\":true}"),
+            Map.entry("LitigationStatusController#change /api/v1/cases/{id}/litigation-status POST",
+                    (ids, v) -> "{\"status\":\"NEW\",\"note\":\"SYNTH-DOC\",\"version\":" + v + "}"),
             Map.entry("CaseController#update /api/v1/cases/{id} PUT",
                     (ids, v) -> "{\"title\":\"SYNTH-DOC renamed\",\"caseType\":\"COMMERCIAL\",\"subject\":\"SYNTH-DOC\","
                             + "\"openedOn\":\"2026-01-10\",\"version\":" + v + "}"),
@@ -326,6 +328,8 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
                 insert into app_user (username, email, display_name, password_hash, enabled, created_by, updated_by)
                 values ('ca' || substr(gen_random_uuid()::text, 1, 8), 'ca' || substr(gen_random_uuid()::text, 1, 8) || '@example.invalid',
                         'SYNTH-DOC assigned', 'x', true, gen_random_uuid(), gen_random_uuid()) returning id"""), USER));
+        ids.put("case_status_history", insert("""
+                insert into case_status_history (case_id, to_status, changed_by) values (?, 'NEW', ?) returning id""", legalCase, USER));
         ids.put("case_review", insert("""
                 insert into case_review (case_id, action, acted_by) values (?, 'SUBMITTED', ?) returning id""", legalCase, USER));
         ids.put("hearing_assignee_request", insert("""

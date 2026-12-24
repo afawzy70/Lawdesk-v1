@@ -108,6 +108,10 @@ class CaseService implements CaseLookup {
         if (!current.openedOn().equals(request.openedOn())) changed.add("openedOn");
         boolean automatedNoChanged = request.automatedNo() != null && !request.automatedNo().equals(current.automatedNo());
         if (automatedNoChanged) changed.add("automatedNo");
+        // LD-076: the procedural status moves along the approved transitions, through its own endpoint, never by an edit.
+        if (request.details() != null && !Objects.equals(request.details().litigationStatus(), current.details().litigationStatus())) {
+            throw new FieldErrorException("details.litigationStatus", "ReadOnly");
+        }
         boolean detailsChanged = request.details() != null && !request.details().equals(current.details());
         if (detailsChanged) {
             checkDetails(request.details());
