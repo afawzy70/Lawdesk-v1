@@ -9,11 +9,15 @@ public enum CaseType {
     FAMILY,
     ADMINISTRATIVE,
     CONSTITUTIONAL,
-    OTHER;
+    OTHER,
+    /** تنفيذ (LD-075). */
+    ENFORCEMENT,
+    /** مستعجل (LD-075). */
+    URGENT;
 
     /**
      * The names as a validation pattern, so that an unknown type is a field error rather than unreadable JSON.
      * Annotations need a constant; {@code CaseTypeTest} keeps it equal to the values above.
      */
-    static final String PATTERN = "CIVIL|CRIMINAL|COMMERCIAL|LABOR|FAMILY|ADMINISTRATIVE|CONSTITUTIONAL|OTHER";
+    static final String PATTERN = "CIVIL|CRIMINAL|COMMERCIAL|LABOR|FAMILY|ADMINISTRATIVE|CONSTITUTIONAL|OTHER|ENFORCEMENT|URGENT";
 }

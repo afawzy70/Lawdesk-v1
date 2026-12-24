@@ -53,7 +53,7 @@ describe('edit case (LD-013)', () => {
         subject: 'Unpaid invoices',
         openedOn: '2026-03-01',
         version: 4,
-        details: { chamber: null, receivedOn: null, referringUnitId: null, referredBy: null, facts: null, claimedAmount: null, importance: null, internalNotes: null },
+        details: { chamber: null, receivedOn: null, referringUnitId: null, referredBy: null, facts: null, claimedAmount: null, importance: null, internalNotes: null, litigationStatus: null },
       },
     });
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('New title');
@@ -167,6 +167,6 @@ describe('edit case (LD-013)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'تعديل القضية R-1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'حفظ التغييرات' })).toBeInTheDocument();
-    expect(screen.getByText('متداولة')).toBeInTheDocument();
+    expect(screen.getAllByText('متداولة').length).toBeGreaterThan(0);
   });
 });

@@ -13,7 +13,7 @@ import { runSearch, SEARCH_TYPES, type SearchFilters, type SearchGroup, type Sea
 import './wp9.css';
 
 const PAGE = 5;
-const CASE_TYPES = ['CIVIL', 'CRIMINAL', 'COMMERCIAL', 'LABOR', 'FAMILY', 'ADMINISTRATIVE', 'CONSTITUTIONAL', 'OTHER'] as const;
+const CASE_TYPES = ['CIVIL', 'CRIMINAL', 'COMMERCIAL', 'LABOR', 'FAMILY', 'ADMINISTRATIVE', 'CONSTITUTIONAL', 'OTHER', 'ENFORCEMENT', 'URGENT'] as const;
 const NO_FILTERS = { types: [] as SearchType[], caseType: '', from: '', to: '' };
 
 type Extra = Partial<Record<SearchType, { items: SearchItem[]; page: number }>>;

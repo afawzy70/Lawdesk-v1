@@ -22,6 +22,12 @@ class CaseTypeTest {
     }
 
     @Test
+    void patternListsEveryLitigationStatus() {
+        assertThat(LitigationStatus.PATTERN.split("\\|"))
+                .containsExactly(Arrays.stream(LitigationStatus.values()).map(Enum::name).toArray(String[]::new));
+    }
+
+    @Test
     void patternListsEveryPartyKindAndRole() {
         assertThat(PartyKind.PATTERN.split("\\|"))
                 .containsExactly(Arrays.stream(PartyKind.values()).map(Enum::name).toArray(String[]::new));

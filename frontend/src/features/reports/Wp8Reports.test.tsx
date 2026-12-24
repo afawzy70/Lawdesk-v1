@@ -58,7 +58,7 @@ const FIGURES: IndicatorFigure[] = INDICATOR_CODES.map((code, index) => {
 const DASHBOARD: DashboardReport = {
   month: '2026-10',
   cases: { total: 5, open: 4, closed: 1, newThisMonth: 1, byStatus: { OPEN: 1, ACTIVE: 2, SUSPENDED: 1, CLOSED: 1, ARCHIVED: 0 },
-    byType: { CIVIL: 5, CRIMINAL: 0, COMMERCIAL: 0, LABOR: 0, FAMILY: 0, ADMINISTRATIVE: 0, CONSTITUTIONAL: 0, OTHER: 0 } },
+    byType: { CIVIL: 5, CRIMINAL: 0, COMMERCIAL: 0, LABOR: 0, FAMILY: 0, ADMINISTRATIVE: 0, CONSTITUTIONAL: 0, OTHER: 0, ENFORCEMENT: 0, URGENT: 0 } },
   proceedings: { awaitingJudgment: 0, byStage: [] },
   judgments: { from: '2026-10-01', to: '2026-10-31', recorded: 0, final: 0,
     byOutcome: { IN_FAVOUR: 0, AGAINST: 0, PARTIAL: 0, DISMISSED: 0, OTHER: 0 } },

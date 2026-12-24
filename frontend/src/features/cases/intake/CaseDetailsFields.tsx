@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { useI18n } from '../../../i18n/I18nContext';
-import { type DetailsInput, IMPORTANCE_LEVELS } from '../api';
+import { type DetailsInput, IMPORTANCE_LEVELS, LITIGATION_STATUSES } from '../api';
 
 interface Props {
   value: DetailsInput;
@@ -15,6 +15,7 @@ export function CaseDetailsFields({ value, onChange }: Props) {
   const { t } = useI18n();
   const id = useId();
   return (
+    <>
     <div className="case-field">
       <label htmlFor={`${id}-importance`}>{t('details.importance')}</label>
       <select
@@ -32,5 +33,23 @@ export function CaseDetailsFields({ value, onChange }: Props) {
         ))}
       </select>
     </div>
+    <div className="case-field">
+      <label htmlFor={`${id}-litigation`}>{t('details.litigationStatus')}</label>
+      <select
+        id={`${id}-litigation`}
+        value={value.litigationStatus}
+        onChange={(e) => {
+          onChange({ ...value, litigationStatus: e.target.value as DetailsInput['litigationStatus'] });
+        }}
+      >
+        <option value="">{t('details.notSpecified')}</option>
+        {LITIGATION_STATUSES.map((status) => (
+          <option key={status} value={status}>
+            {t(`details.litigation.${status}`)}
+          </option>
+        ))}
+      </select>
+    </div>
+    </>
   );
 }

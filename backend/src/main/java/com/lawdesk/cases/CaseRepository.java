@@ -28,6 +28,7 @@ class CaseRepository {
             updated_at, updated_by, automated_no, authority_position, financial_impact, financial_amount,
             primary_member_id, alternate_member_id, confidentiality, owning_unit_id,
             chamber, received_on, referring_unit_id, referred_by, facts, claimed_amount, importance, internal_notes,
+            litigation_status,
             (select display_name from app_user where id = primary_member_id) as primary_member_name,
             (select display_name from app_user where id = alternate_member_id) as alternate_member_name""";
 
@@ -101,6 +102,7 @@ class CaseRepository {
                             claimed_amount = case when :replace then :claimed else claimed_amount end,
                             importance = case when :replace then :importance else importance end,
                             internal_notes = case when :replace then :notes else internal_notes end,
+                            litigation_status = case when :replace then :litigationStatus else litigation_status end,
                             version = version + 1, updated_at = now(), updated_by = :actor
                         where id = :id and version = :version and status not in ('CLOSED', 'ARCHIVED')
                         returning\s""" + COLUMNS)
@@ -116,6 +118,7 @@ class CaseRepository {
                 .param("claimed", d(change.details()).claimedAmount())
                 .param("importance", d(change.details()).importance())
                 .param("notes", d(change.details()).internalNotes())
+                .param("litigationStatus", d(change.details()).litigationStatus())
                 .query(CaseRepository::row).optional();
     }
 
@@ -131,12 +134,14 @@ class CaseRepository {
         jdbc.sql("""
                         update legal_case set chamber = :chamber, received_on = :receivedOn,
                             referring_unit_id = :referringUnit, referred_by = :referredBy, facts = :facts,
-                            claimed_amount = :claimed, importance = :importance, internal_notes = :notes
+                            claimed_amount = :claimed, importance = :importance, internal_notes = :notes,
+                            litigation_status = :litigationStatus
                         where id = :id""")
                 .param("id", id).param("chamber", details.chamber()).param("receivedOn", details.receivedOn())
                 .param("referringUnit", details.referringUnitId()).param("referredBy", details.referredBy())
                 .param("facts", details.facts()).param("claimed", details.claimedAmount())
-                .param("importance", details.importance()).param("notes", details.internalNotes()).update();
+                .param("importance", details.importance()).param("notes", details.internalNotes())
+                .param("litigationStatus", details.litigationStatus()).update();
     }
 
     /** The members of a case, or empty when there is no such case. */
@@ -348,7 +353,7 @@ class CaseRepository {
                 new CaseDetails(rs.getString("chamber"), rs.getObject("received_on", LocalDate.class),
                         rs.getObject("referring_unit_id", UUID.class), rs.getString("referred_by"),
                         rs.getString("facts"), rs.getBigDecimal("claimed_amount"), rs.getString("importance"),
-                        rs.getString("internal_notes")));
+                        rs.getString("internal_notes"), rs.getString("litigation_status")));
     }
 
     private static <T> T optional(String value, java.util.function.Function<String, T> parse) {

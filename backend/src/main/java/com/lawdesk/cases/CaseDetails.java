@@ -27,9 +27,11 @@ public record CaseDetails(
         /** The amount claimed, KWD with three decimals; kept apart from the financial impact and every judged amount. */
         @JsonFormat(shape = JsonFormat.Shape.STRING) @PositiveOrZero @Digits(integer = 12, fraction = 3) BigDecimal claimedAmount,
         @Pattern(regexp = "LOW|NORMAL|HIGH|CRITICAL") String importance,
-        @Size(max = 4000) String internalNotes) {
+        @Size(max = 4000) String internalNotes,
+        /** The procedural position (LD-075); null when not specified. */
+        @Pattern(regexp = LitigationStatus.PATTERN) String litigationStatus) {
 
-    public static final CaseDetails EMPTY = new CaseDetails(null, null, null, null, null, null, null, null);
+    public static final CaseDetails EMPTY = new CaseDetails(null, null, null, null, null, null, null, null, null);
 
     public CaseDetails {
         chamber = Text.trimToNull(chamber);
@@ -37,6 +39,7 @@ public record CaseDetails(
         facts = Text.trimToNull(facts);
         internalNotes = Text.trimToNull(internalNotes);
         importance = Text.trimToNull(importance);
+        litigationStatus = Text.trimToNull(litigationStatus);
     }
 
     /** True when no value is specified. */

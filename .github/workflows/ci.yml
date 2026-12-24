@@ -328,7 +328,9 @@ jobs:
           export LAWDESK_SECRETS_DIR="$home/secrets"
           digest() {
             for t in $(db "select tablename from pg_tables where schemaname = 'lawdesk' and tablename not in ('flyway_schema_history', 'app_release') order by 1"); do
-              echo "$t $(db "select count(*) || ':' || md5(coalesce(string_agg(x::text, ',' order by x::text), '')) from lawdesk.$t x")"
+              # LD-075 (V971) adds the empty litigation_status column to legal_case; every earlier column must stay as it was.
+              row="x::text"; [ "$t" = legal_case ] && row="(to_jsonb(x) - 'litigation_status')::text"
+              echo "$t $(db "select count(*) || ':' || md5(coalesce(string_agg($row, ',' order by $row), '')) from lawdesk.$t x")"
             done
           }
           owner() { db "select pg_get_userbyid(nspowner) from pg_namespace where nspname = 'lawdesk'"; }
