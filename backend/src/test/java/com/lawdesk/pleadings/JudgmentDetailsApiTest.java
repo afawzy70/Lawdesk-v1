@@ -26,7 +26,7 @@ class JudgmentDetailsApiTest extends PleadingsTestSupport {
     }
 
     private String judgmentBody(String details, Integer version) {
-        return "{\"judgmentDate\":\"2026-09-28\",\"outcome\":\"PARTIAL\",\"summary\":\"legacy summary\",\"final\":false"
+        return "{\"judgmentDate\":\"2026-09-28\",\"outcome\":\"PARTIAL\",\"effectOnAuthority\":\"PARTLY_AGAINST\",\"summary\":\"legacy summary\",\"final\":false"
                 + (details == null ? "" : ",\"details\":" + details) + (version == null ? "" : ",\"version\":" + version) + "}";
     }
 

@@ -166,6 +166,11 @@ export function CaseProceedings({ caseId, automatedNo = null }: Props) {
                       {p.circuit.venueHall === null ? '' : ` · ${p.circuit.venueHall}`}
                     </p>
                   )}
+                  {p.authorityCapacities == null ? null : (
+                    <p>
+                      {t('proceedings.field.capacity')}: {p.authorityCapacities.map((c) => t(`proceedings.capacity.${c}`)).join(' / ')}
+                    </p>
+                  )}
                   <p>{t('proceedings.filedOn', { date: formatDate(p.filingDate, locale) })}</p>
                   {parent === undefined ? null : <p>{t('proceedings.attacks', { number: numberOf(parent) })}</p>}
 
@@ -192,6 +197,11 @@ export function CaseProceedings({ caseId, automatedNo = null }: Props) {
                           {judgment.final ? t('proceedings.final') : t('proceedings.notFinal')}
                         </span>
                       </p>
+                      {judgment.effectOnAuthority == null ? null : (
+                        <p>
+                          {t('proceedings.field.effectOnAuthority')}: {t(`proceedings.effect.${judgment.effectOnAuthority}`)}
+                        </p>
+                      )}
                       {judgment.summary === null ? null : <p>{judgment.summary}</p>}
                       <JudgmentDetailsView details={judgment.details} />
                       <JudgmentAttendance judgmentId={judgment.id} caseId={caseId} />

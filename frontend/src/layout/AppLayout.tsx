@@ -6,6 +6,7 @@ import { PreviewBanner } from '../components/PreviewBanner';
 import { useI18n } from '../i18n/I18nContext';
 import { withLang } from '../i18n/locale';
 import { useAuth } from '../features/auth/AuthContext';
+import { AdminModeProvider, AdminModeSwitch } from '../features/admin/AdminMode';
 import { NotificationsBell } from '../features/followup/NotificationsBell';
 import '../features/followup/followup.css';
 import { visibleNav } from './navigation';
@@ -46,6 +47,7 @@ export function AppLayout() {
   }, [menuOpen]);
 
   return (
+    <AdminModeProvider>
     <div className={`app${pathname === '/' ? ' app-dashboard' : pathname === '/reports' || pathname.startsWith('/reports/') ? ' app-reports' : ''}`}>
       <a className="skip-link" href={`#${MAIN_ID}`}>
         {t('shell.skipToContent')}
@@ -89,6 +91,7 @@ export function AppLayout() {
           )}
           {me?.permissions.includes('CASE_VIEW') ? <NotificationsBell /> : null}
           <ApiStatus />
+          <AdminModeSwitch />
           <LocaleToggle />
           {me !== null && (
             <div className="user-menu">
@@ -136,5 +139,6 @@ export function AppLayout() {
         <p>{t('footer.version', { version: __APP_VERSION__ })}</p>
       </footer>
     </div>
+    </AdminModeProvider>
   );
 }

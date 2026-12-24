@@ -21,6 +21,9 @@ import { CaseInvolvementsSection } from './CaseInvolvementsSection';
 import { CaseAssignmentSection } from './intake/CaseAssignmentSection';
 import { CasePartiesSection } from './CasePartiesSection';
 import { CaseStatusForm } from './CaseStatusForm';
+import { LitigationStatusForm } from './LitigationStatusForm';
+import { CaseAdminLog } from './CaseAdminLog';
+import { CaseCorrections } from './CaseCorrections';
 import { CaseFollowUp } from '../followup/CaseFollowUp';
 import { CaseWp9 } from '../wp9/CaseWp9';
 import { CaseBriefPanel } from '../casebrief/CaseBriefPanel';
@@ -171,6 +174,8 @@ function CaseDetails({ id }: { id: string }) {
         <div className="case-workspace-index">
           {archived ? (
             <p className="case-notice">{t('cases.details.archived')}</p>
+          ) : legalCase.details?.litigationStatus != null ? (
+            <p className="case-notice">{t('litigation.followsNote')}</p>
           ) : (
             <CaseStatusForm
               key={`${String(legalCase.version)}-${String(generation)}`}
@@ -183,6 +188,24 @@ function CaseDetails({ id }: { id: string }) {
               }}
             />
           )}
+          <CaseAdminLog caseId={legalCase.id} generation={legalCase.version} />
+          <CaseCorrections
+            caseId={legalCase.id}
+            generation={legalCase.version}
+            onChanged={() => {
+              refresh(null);
+            }}
+          />
+          <LitigationStatusForm
+            legalCase={legalCase}
+            editable={!archived}
+            onChanged={() => {
+              refresh('litigation.done');
+            }}
+            onReload={() => {
+              refresh(null);
+            }}
+          />
           <CaseAssignmentSection
             key={`assign-${String(legalCase.version)}`}
             legalCase={legalCase}

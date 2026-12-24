@@ -28,9 +28,11 @@ class PartyService {
     private final CaseTimeline timeline;
     private final CurrentActor currentActor;
     private final CaseAccessPolicy access;
+    private final com.lawdesk.audit.AuditLog audit;
 
     PartyService(PartyRepository parties, CaseRepository cases, CaseTimeline timeline, CurrentActor currentActor,
-            CaseAccessPolicy access) {
+            CaseAccessPolicy access, com.lawdesk.audit.AuditLog audit) {
+        this.audit = audit;
         this.access = access;
         this.parties = parties;
         this.cases = cases;
@@ -172,11 +174,19 @@ class PartyService {
         return linked;
     }
 
+    /** LD-076: a party leaves a case only with a reason; the link goes to the history of former parties, which an administrator can restore. */
     @Transactional
-    void unlink(UUID caseId, UUID partyId) {
+    void unlink(UUID caseId, UUID partyId, String reason) {
         ActorRef actor = currentActor.require();
         access.requireChange(caseId);
         requireChangeableParties(caseId);
+        String why = reason == null ? "" : reason.strip();
+        if (why.isEmpty()) {
+            throw new com.lawdesk.api.FieldErrorException("reason", "NotBlank");
+        }
+        if (why.length() > 500) {
+            throw new com.lawdesk.api.FieldErrorException("reason", "Size");
+        }
         CaseParty current = parties.linked(caseId, partyId).orElseThrow(() -> new NotFoundException("case party"));
         if (current.authority()) {
             throw new BusinessRuleException(PARTY_IS_AUTHORITY, "the authority stays on its case");
@@ -188,15 +198,34 @@ class PartyService {
         if (parties.isJudgmentLitigant(caseId, partyId)) {
             throw new ConflictException("the party is a litigant of a post-judgment record; it cannot be removed from the case");
         }
-        CaseParty removed = parties.unlink(caseId, partyId, actor.id()).orElseThrow(() -> new NotFoundException("case party"));
+        CaseParty removed = parties.unlink(caseId, partyId, actor.id(), why).orElseThrow(() -> new NotFoundException("case party"));
         timeline.append(caseId, CaseTimeline.PARTY_REMOVED, removed.name() + " removed as "
-                + (removed.side() == null ? removed.role() : removed.side()), actor.id());
+                + (removed.side() == null ? removed.role() : removed.side()) + " (" + why + ")", actor.id());
+        audit.recordWithChange("PARTY_HIDE", actor.id(), actor.username(), "CASE_PARTY", partyId.toString(), why);
+    }
+
+    /** LD-076: an administrator puts a hidden party back on the case, with a reason. */
+    @Transactional
+    void restore(UUID caseId, UUID partyId, String reason) {
+        ActorRef actor = currentActor.require();
+        String why = reason == null ? "" : reason.strip();
+        if (why.length() < 5 || why.length() > 500) {
+            throw new com.lawdesk.api.FieldErrorException("reason", "Size");
+        }
+        access.requireChange(caseId);
+        requireChangeableParties(caseId);
+        if (!parties.restore(caseId, partyId, actor.id())) {
+            throw new NotFoundException("former party");
+        }
+        CaseParty back = parties.linked(caseId, partyId).orElseThrow(() -> new NotFoundException("case party"));
+        timeline.append(caseId, CaseTimeline.PARTY_ADDED, back.name() + " restored (" + why + ")", actor.id());
+        audit.recordWithChange("PARTY_RESTORE", actor.id(), actor.username(), "CASE_PARTY", partyId.toString(), why);
     }
 
     /** Only an archived case keeps its parties as they are (acceptance criterion LD-016 4). */
     private LegalCase requireChangeableParties(UUID caseId) {
         LegalCase legalCase = cases.find(caseId).orElseThrow(() -> new NotFoundException("case"));
-        if (legalCase.status() == CaseStatus.ARCHIVED) {
+        if (!com.lawdesk.security.AdminOverride.active() && legalCase.status() == CaseStatus.ARCHIVED) {
             throw new BusinessRuleException(CaseService.CASE_READ_ONLY, "case " + caseId + " is archived");
         }
         return legalCase;

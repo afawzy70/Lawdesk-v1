@@ -288,6 +288,7 @@ function FormerParties({ caseId, generation }: { caseId: string; generation: num
               from: formatDate(party.joinedAt.slice(0, 10), locale),
               to: formatDate(party.leftAt.slice(0, 10), locale),
             })}
+            {party.leftReason === undefined || party.leftReason === null ? null : ` — ${party.leftReason}`}
           </li>
         ))}
       </ul>
@@ -320,10 +321,15 @@ export function CasePartiesSection({ caseId, authorityPosition, generation, edit
     };
   }, [caseId, key]);
 
+  const [removing, setRemoving] = useState<CaseParty | null>(null);
+  const [removeReason, setRemoveReason] = useState('');
+
   const remove = async (party: CaseParty) => {
     setRemoveFailure(null);
     try {
-      await removeCaseParty(caseId, party.partyId);
+      await removeCaseParty(caseId, party.partyId, removeReason.trim());
+      setRemoving(null);
+      setRemoveReason('');
       onChanged();
     } catch (error) {
       setRemoveFailure(explain(error));
@@ -375,7 +381,8 @@ export function CasePartiesSection({ caseId, authorityPosition, generation, edit
                         type="button"
                         aria-label={t('cases.parties.removeNamed', { name: party.name })}
                         onClick={() => {
-                          void remove(party);
+                          setRemoving(party);
+                          setRemoveReason('');
                         }}
                       >
                         {t('cases.parties.remove')}
@@ -388,6 +395,43 @@ export function CasePartiesSection({ caseId, authorityPosition, generation, edit
           </table>
         </div>
       ) : null}
+      {removing === null ? null : (
+        <form
+          className="case-form"
+          aria-label={t('cases.parties.removeNamed', { name: removing.name })}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void remove(removing);
+          }}
+        >
+          <div className="case-field">
+            <label htmlFor={`${headingId}-reason`}>{t('cases.parties.removeReason')}</label>
+            <input
+              id={`${headingId}-reason`}
+              type="text"
+              maxLength={500}
+              value={removeReason}
+              onChange={(event) => {
+                setRemoveReason(event.target.value);
+              }}
+            />
+          </div>
+          <p className="case-field-hint">{t('cases.parties.removeHint')}</p>
+          <div className="case-actions">
+            <button type="submit" disabled={removeReason.trim().length < 3}>
+              {t('cases.parties.removeConfirm')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setRemoving(null);
+              }}
+            >
+              {t('cases.parties.removeCancel')}
+            </button>
+          </div>
+        </form>
+      )}
       <FormerParties caseId={caseId} generation={generation} />
       {editable ? (
         <div className="case-party-forms">

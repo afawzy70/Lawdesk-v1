@@ -203,6 +203,7 @@ export function CaseForm({ initial, withReference, submitLabel, initialExtras, o
             amountError={amountError ? 'intake.error.amount' : undefined}
           />
           <CaseDetailsFields
+            statusLocked
             value={extras.details}
             onChange={(next) => {
               setExtras({ ...extras, details: next });

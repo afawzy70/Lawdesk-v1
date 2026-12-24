@@ -113,7 +113,9 @@ class AppealService {
             require(request.filedOn(), "filedOn");
             filedOn = request.filedOn();
             proceedingId = proceedings.create(context.caseId(), new ProceedingRequests.Create(Stage.valueOf(type), request.courtId(),
-                    request.courtCaseNumber(), request.courtCaseYear(), filedOn, context.proceeding().getId(), request.circuitId())).id();
+                    request.courtCaseNumber(), request.courtCaseYear(), filedOn, context.proceeding().getId(), request.circuitId(),
+                    java.util.List.of(authority ? (type.equals("APPEAL") ? "APPELLANT" : "PETITIONER")
+                            : (type.equals("APPEAL") ? "APPELLEE" : "RESPONDENT")))).id();
         }
         String capacity = authority ? "APPELLANT" : "RESPONDENT";
         store.insert(judgmentId, context.caseId(), request.litigantId(), context.proceeding().getId(), type, proceedingId, filedOn,
@@ -181,7 +183,7 @@ class AppealService {
         PostJudgmentRepository.Record before = records.find(judgmentId).orElseThrow();
         List<String> filed = store.filedKinds(judgmentId);
         String status = filed.isEmpty()
-                ? (context.judgment().getOutcome() == Outcome.IN_FAVOUR ? "AWAITING_APPEAL_PERIOD" : "PREPARING_APPEAL")
+                ? PostJudgmentService.initialStatus(context.judgment())
                 : ("APPEAL".equals(PostJudgmentService.appealType(context.proceeding().getStage())) ? "UNDER_APPEAL" : "UNDER_CASSATION");
         String decision = filed.contains("CITRA") ? "APPEAL" : store.latestDecision(judgmentId).orElse("UNDECIDED");
         store.applyState(judgmentId, status, decision, filed.isEmpty() ? null : "APPEAL_FILED", actor.id());

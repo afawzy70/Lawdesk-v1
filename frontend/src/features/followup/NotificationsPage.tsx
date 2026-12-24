@@ -42,6 +42,7 @@ const NOTIFICATION_TYPES = [
   'HEARING_ASSIGNEE_REQUESTED',
   'HEARING_ASSIGNEE_DECIDED',
   'MEMO_DUE',
+  'JUDGMENT_CORRECTED',
 ] as const;
 
 function textKey(type: string, params: Record<string, string> = {}): MessageKey {

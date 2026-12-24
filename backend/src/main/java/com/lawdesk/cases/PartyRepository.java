@@ -144,15 +144,15 @@ class PartyRepository {
      * Removes the link and returns what it was, or empty when the party was not on the case. The party's time on the
      * case is first written to the history of former parties (LD-066), in the caller's transaction.
      */
-    Optional<CaseParty> unlink(UUID caseId, UUID partyId, UUID actor) {
+    Optional<CaseParty> unlink(UUID caseId, UUID partyId, UUID actor, String reason) {
         Optional<CaseParty> linked = linked(caseId, partyId);
         linked.ifPresent(link -> {
             jdbc.sql("""
-                            insert into case_party_departed (case_id, party_id, party_name, role, side, joined_at, joined_by, left_by)
-                            select cp.case_id, cp.party_id, p.name, cp.role, cp.side, cp.created_at, cp.created_by, :actor
+                            insert into case_party_departed (case_id, party_id, party_name, role, side, joined_at, joined_by, left_by, left_reason)
+                            select cp.case_id, cp.party_id, p.name, cp.role, cp.side, cp.created_at, cp.created_by, :actor, :reason
                             from case_party cp join party p on p.id = cp.party_id
                             where cp.case_id = :caseId and cp.party_id = :partyId""")
-                    .param("caseId", caseId).param("partyId", partyId).param("actor", actor).update();
+                    .param("caseId", caseId).param("partyId", partyId).param("actor", actor).param("reason", reason).update();
             jdbc.sql("delete from case_party where case_id = :caseId and party_id = :partyId")
                     .param("caseId", caseId).param("partyId", partyId).update();
         });
@@ -162,13 +162,26 @@ class PartyRepository {
     /** The parties that left a case, the latest first. */
     List<FormerParty> formerOfCase(UUID caseId) {
         return jdbc.sql("""
-                        select party_id, party_name, role, side, joined_at, left_at from case_party_departed
-                        where case_id = :caseId order by left_at desc, party_name""")
+                        select d.party_id, d.party_name, d.role, d.side, d.joined_at, d.left_at, d.left_reason from case_party_departed d
+                        where d.case_id = :caseId
+                          and not exists (select 1 from case_party cp where cp.case_id = d.case_id and cp.party_id = d.party_id)
+                        order by d.left_at desc, d.party_name""")
                 .param("caseId", caseId)
                 .query((rs, n) -> new FormerParty(rs.getObject("party_id", UUID.class), rs.getString("party_name"),
                         rs.getString("role"), rs.getString("side"), rs.getTimestamp("joined_at").toInstant(),
-                        rs.getTimestamp("left_at").toInstant()))
+                        rs.getTimestamp("left_at").toInstant(), rs.getString("left_reason")))
                 .list();
+    }
+
+    /** Puts the party back on the case with the role and side it left with. Returns false when it never left (or is back). */
+    boolean restore(UUID caseId, UUID partyId, UUID actor) {
+        return jdbc.sql("""
+                        insert into case_party (case_id, party_id, role, side, created_by)
+                        select d.case_id, d.party_id, d.role, d.side, :actor from case_party_departed d
+                        where d.case_id = :caseId and d.party_id = :partyId
+                          and not exists (select 1 from case_party cp where cp.case_id = d.case_id and cp.party_id = d.party_id)
+                        order by d.left_at desc limit 1""")
+                .param("caseId", caseId).param("partyId", partyId).param("actor", actor).update() == 1;
     }
 
     /** True when a lawyer or agent was ever recorded for the party on the case (removed ones stay as marked rows). */

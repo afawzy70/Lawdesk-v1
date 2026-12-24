@@ -102,6 +102,44 @@ class JudgmentService {
         return details.response(store(judgment), proceeding.getCaseId());
     }
 
+    /** What a correction changed, for the notice and the log. */
+    record Corrected(JudgmentRequests.Response judgment, java.time.LocalDate dateBefore, Outcome outcomeBefore,
+            boolean finalBefore, UUID caseId, boolean hadPostJudgmentRecord) {
+    }
+
+    /**
+     * LD-076: the one way to change a judgment that has a post-judgment record, for a system administrator only (the caller
+     * checks the right, the reason and the confirmation). The database guard stays: this names the judgment for its own
+     * transaction. A judgment cannot come after an appeal or cassation filed against it, as for any other change.
+     */
+    @Transactional
+    Corrected correctFrozen(UUID id, JudgmentRequests.Update request) {
+        ActorRef actor = currentActor.require();
+        Judgment judgment = judgment(id);
+        Proceeding proceeding = records.lockedProceeding(judgment.getProceedingId());
+        if (judgment.getVersion() != request.version()) {
+            throw new ConflictException("judgment was changed by someone else");
+        }
+        records.earliestChallengeFiling(proceeding.getId())
+                .filter(filed -> filed.isBefore(request.judgmentDate()))
+                .ifPresent(filed -> {
+                    throw new BusinessRuleException(Rules.JUDGMENT_AFTER_CHALLENGE_FILING,
+                            "the judgment would come after the appeal or cassation filed against it on " + filed);
+                });
+        java.time.LocalDate dateBefore = judgment.getJudgmentDate();
+        Outcome outcomeBefore = judgment.getOutcome();
+        boolean finalBefore = judgment.isFinal();
+        boolean frozen = postJudgments.exists(id);
+        postJudgments.allowCorrection(id);
+        decide(judgment, proceeding, request.decision());
+        describe(judgment, proceeding, request.decision());
+        judgment.touch(actor, JudicialRecords.now());
+        JudgmentRequests.Response stored = details.response(store(judgment), proceeding.getCaseId());
+        records.recordEvent(proceeding.getCaseId(), "JUDGMENT_CORRECTED", ("The judgment of %s was corrected by an administrator "
+                + "(now %s, %s)").formatted(dateBefore, request.judgmentDate(), request.outcome()));
+        return new Corrected(stored, dateBefore, outcomeBefore, finalBefore, proceeding.getCaseId(), frozen);
+    }
+
     /** Names the deadline of the register that is the judgment's appeal deadline, or clears it (requirements section 9). */
     @Transactional
     JudgmentRequests.Response setAppealDeadline(UUID id, JudgmentRequests.AppealDeadlineBody body) {
@@ -141,7 +179,7 @@ class JudgmentService {
             throw new BusinessRuleException(Rules.JUDGMENT_BEFORE_FILING, "the judgment precedes the filing");
         }
         String summary = request.summary() == null || request.summary().isBlank() ? null : request.summary().trim();
-        judgment.decide(request.judgmentDate(), request.outcome(), summary, Boolean.TRUE.equals(request.finalJudgment()));
+        judgment.decide(request.judgmentDate(), request.outcome(), request.effectOnAuthority(), summary, Boolean.TRUE.equals(request.finalJudgment()));
     }
 
     /** Flushes now, so a concurrent second judgment becomes a 409 instead of a failure at commit. */

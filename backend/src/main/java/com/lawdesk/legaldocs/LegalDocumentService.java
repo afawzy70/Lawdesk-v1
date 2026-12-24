@@ -448,7 +448,7 @@ class LegalDocumentService {
     private CaseSummary seen(UUID caseId) {
         access.requireView(caseId);
         CaseSummary legalCase = cases.find(caseId).orElseThrow(() -> new NotFoundException("case"));
-        if ("ARCHIVED".equals(legalCase.status())) {
+        if (!com.lawdesk.security.AdminOverride.active() && "ARCHIVED".equals(legalCase.status())) {
             throw new BusinessRuleException(CASE_ARCHIVED, "an archived case is read-only");
         }
         return legalCase;
@@ -457,7 +457,7 @@ class LegalDocumentService {
     private CaseSummary writable(UUID caseId) {
         CaseSummary legalCase = cases.find(caseId).orElseThrow(() -> new NotFoundException("case"));
         access.requireChange(caseId);
-        if ("ARCHIVED".equals(legalCase.status())) {
+        if (!com.lawdesk.security.AdminOverride.active() && "ARCHIVED".equals(legalCase.status())) {
             throw new BusinessRuleException(CASE_ARCHIVED, "an archived case is read-only");
         }
         return legalCase;

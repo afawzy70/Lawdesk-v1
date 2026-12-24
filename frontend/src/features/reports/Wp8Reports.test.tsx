@@ -61,7 +61,7 @@ const DASHBOARD: DashboardReport = {
     byType: { CIVIL: 5, CRIMINAL: 0, COMMERCIAL: 0, LABOR: 0, FAMILY: 0, ADMINISTRATIVE: 0, CONSTITUTIONAL: 0, OTHER: 0, ENFORCEMENT: 0, URGENT: 0 } },
   proceedings: { awaitingJudgment: 0, byStage: [] },
   judgments: { from: '2026-10-01', to: '2026-10-31', recorded: 0, final: 0,
-    byOutcome: { IN_FAVOUR: 0, AGAINST: 0, PARTIAL: 0, DISMISSED: 0, OTHER: 0 } },
+    byOutcome: { IN_FAVOUR: 0, AGAINST: 0, PARTIAL: 0, DISMISSED: 0, INADMISSIBLE: 0, NO_JURISDICTION: 0, OTHER: 0 } },
   operations: { hearingsThisWeek: 0, hearingsAwaitingResult: 0, expertReportsOverdue: 0, overdueTasks: 0, tasksDueSoon: 0 },
   pending: [],
   indicators: FIGURES,

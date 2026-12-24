@@ -142,4 +142,5 @@ export const wp6Ar: Record<Keys, string> = {
   'wp6.notification.TASK_ASSIGNED': 'أُسندت إليك المهمة «{taskTitle}».',
   'wp6.notification.TASK_DUE_SOON': 'المهمة «{taskTitle}» موعدها {dueDate}.',
   'wp6.notification.type.MEMO_DUE': 'مواعيد تقديم المذكرات',
+  'wp6.notification.type.JUDGMENT_CORRECTED': 'تصحيح حكم بواسطة مدير النظام',
 };

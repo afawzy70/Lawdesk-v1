@@ -58,6 +58,7 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
 
     /** First path segments (after /api/v1) whose records are not owned by a case, with why. */
     private static final Map<String, String> NOT_CASE_BOUND = Map.ofEntries(
+            Map.entry("admin", "the administrator's own corrections: they open the override themselves and are covered by AdminCorrectionApiTest"),
             Map.entry("users", "administration of accounts"), Map.entry("roles", "administration of roles"),
             Map.entry("courts", "reference list"), Map.entry("court-circuit-imports", "reference data import"), Map.entry("lists", "managed reference lists"),
             Map.entry("lookups", "managed reference lists"), Map.entry("library", "the department library holds no case data"),
@@ -90,7 +91,7 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
             Map.entry("precedents", "case_precedent_link"), Map.entry("followups", "gap_followup"),
             Map.entry("grants", "case_grant"), Map.entry("involvements", "case_org_involvement"),
             Map.entry("assertions", "proceeding"), Map.entry("versions", "#int"), Map.entry("counsel", "case_party_counsel"),
-            Map.entry("links", "evidence_link"), Map.entry("assignments", "case_assignment"), Map.entry("assignee-requests", "hearing_assignee_request"), Map.entry("facts", "case_fact"), Map.entry("parties", "party"));
+            Map.entry("links", "evidence_link"), Map.entry("assignments", "case_assignment"), Map.entry("litigation-status", "case_status_history"), Map.entry("assignee-requests", "hearing_assignee_request"), Map.entry("facts", "case_fact"), Map.entry("parties", "party"));
 
     /**
      * Handlers whose body cannot be generated from the DTO alone (cross-field rules, ids of other records, business enums).
@@ -113,6 +114,8 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
             Map.entry("CaseController#changeStatus /api/v1/cases/{id}/status POST",
                     (ids, v) -> "{\"status\":\"ACTIVE\",\"reason\":\"SYNTH-DOC\",\"version\":" + v
                             + ",\"acknowledgeOpenItems\":true}"),
+            Map.entry("LitigationStatusController#change /api/v1/cases/{id}/litigation-status POST",
+                    (ids, v) -> "{\"status\":\"NEW\",\"note\":\"SYNTH-DOC\",\"version\":" + v + "}"),
             Map.entry("CaseController#update /api/v1/cases/{id} PUT",
                     (ids, v) -> "{\"title\":\"SYNTH-DOC renamed\",\"caseType\":\"COMMERCIAL\",\"subject\":\"SYNTH-DOC\","
                             + "\"openedOn\":\"2026-01-10\",\"version\":" + v + "}"),
@@ -326,6 +329,8 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
                 insert into app_user (username, email, display_name, password_hash, enabled, created_by, updated_by)
                 values ('ca' || substr(gen_random_uuid()::text, 1, 8), 'ca' || substr(gen_random_uuid()::text, 1, 8) || '@example.invalid',
                         'SYNTH-DOC assigned', 'x', true, gen_random_uuid(), gen_random_uuid()) returning id"""), USER));
+        ids.put("case_status_history", insert("""
+                insert into case_status_history (case_id, to_status, changed_by) values (?, 'NEW', ?) returning id""", legalCase, USER));
         ids.put("case_review", insert("""
                 insert into case_review (case_id, action, acted_by) values (?, 'SUBMITTED', ?) returning id""", legalCase, USER));
         ids.put("hearing_assignee_request", insert("""
@@ -502,8 +507,10 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
         int checked = 0;
         // Hand-built handlers go first: a DELETE or a withdrawal elsewhere in the walk would otherwise change the records they need.
         List<Map.Entry<RequestMappingInfo, HandlerMethod>> ordered = new ArrayList<>(mappings.getHandlerMethods().entrySet());
+        // LD-076: recording a status takes the lifecycle status out of manual hands, so that handler goes after the manual change.
         ordered.sort(java.util.Comparator.comparingInt(e -> BUILT_BODIES.keySet().stream()
-                .anyMatch(k -> k.startsWith(e.getValue().getBeanType().getSimpleName() + "#" + e.getValue().getMethod().getName() + " ")) ? 0 : 1));
+                .anyMatch(k -> k.startsWith(e.getValue().getBeanType().getSimpleName() + "#" + e.getValue().getMethod().getName() + " "))
+                ? (e.getValue().getBeanType().getSimpleName().equals("LitigationStatusController") ? 1 : 0) : 2));
         for (Map.Entry<RequestMappingInfo, HandlerMethod> entry : ordered) {
             if (!isApi(entry.getKey())) {
                 continue;

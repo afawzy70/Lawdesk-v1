@@ -47,7 +47,7 @@ enum ReportLabels {
             Map.entry("CASSATION", "Cassation"), Map.entry("CONSTITUTIONAL", "Constitutional"),
             Map.entry("ENFORCEMENT", "Enforcement"), Map.entry("GRIEVANCE", "Grievance"),
             Map.entry("IN_FAVOUR", "In favour of the client"), Map.entry("AGAINST", "Against the client"),
-            Map.entry("PARTIAL", "Partly in favour"), Map.entry("DISMISSED", "Dismissed"),
+            Map.entry("PARTIAL", "Partly in favour"), Map.entry("DISMISSED", "Dismissed"), Map.entry("INADMISSIBLE", "Inadmissible"), Map.entry("NO_JURISDICTION", "No jurisdiction"),
             Map.entry("OTHER", "Other"))),
     AR(Map.ofEntries(
             Map.entry("referenceNo", "المرجع"), Map.entry("title", "العنوان"), Map.entry("caseType", "النوع"),
@@ -80,7 +80,7 @@ enum ReportLabels {
             Map.entry("FIRST_INSTANCE", "أول درجة"), Map.entry("APPEAL", "الاستئناف"), Map.entry("CASSATION", "النقض"), Map.entry("CONSTITUTIONAL", "الدستورية"),
             Map.entry("ENFORCEMENT", "التنفيذ"), Map.entry("GRIEVANCE", "التظلم"),
             Map.entry("IN_FAVOUR", "لصالح الموكل"), Map.entry("AGAINST", "ضد الموكل"),
-            Map.entry("PARTIAL", "لصالح الموكل جزئيًا"), Map.entry("DISMISSED", "رفض الدعوى"),
+            Map.entry("PARTIAL", "لصالح الموكل جزئيًا"), Map.entry("DISMISSED", "رفض الدعوى"), Map.entry("INADMISSIBLE", "عدم قبول"), Map.entry("NO_JURISDICTION", "عدم اختصاص"),
             Map.entry("OTHER", "أخرى")));
 
     private final Map<String, String> words;

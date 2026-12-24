@@ -125,6 +125,11 @@ public class CaseAccessPolicy {
     }
 
     private boolean matches(UUID caseId, Predicate predicate) {
+        // LD-076: an administrator's override passes the rules of membership and scope; the case must still exist.
+        if (com.lawdesk.security.AdminOverride.active()) {
+            return jdbc.sql("select exists (select 1 from legal_case where id = :id)").param("id", caseId)
+                    .query(Boolean.class).single();
+        }
         Map<String, Object> params = new HashMap<>(predicate.params());
         params.put("av_case", caseId);
         return jdbc.sql("select exists (select 1 from legal_case c where c.id = :av_case and " + predicate.sql() + ")")

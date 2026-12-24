@@ -138,7 +138,7 @@ class AppealApiTest extends JudicialApiTestSupport {
 
     @Test
     void anExistingNextLevelProceedingIsLinkedAndAVoidedFilingRestoresTheStatus() throws Exception {
-        Judged judged = judged("3", "IN_FAVOUR", "خصم");
+        Judged judged = judged("3", "AGAINST", "خصم");
         UUID child = recordProceeding(judged.caseId(),
                 proceeding("APPEAL", judged.appealCourt(), "301", 2025, "2025-05-03", judged.proceeding()));
         UUID opponent = opponents(judged).getFirst();
@@ -150,7 +150,7 @@ class AppealApiTest extends JudicialApiTestSupport {
         String appeal = JsonPath.read(body, "$.appeals[0].id");
         send(url(judged.judgment()) + "/appeals/" + appeal + "/void", "{\"reason\":\"wrong party\",\"version\":0}",
                 Permission.JUDGMENT_MANAGE).andExpect(status().isOk())
-                .andExpect(jsonPath("$.proceduralStatus").value("AWAITING_APPEAL_PERIOD"))
+                .andExpect(jsonPath("$.proceduralStatus").value("PREPARING_APPEAL"))
                 .andExpect(jsonPath("$.judicialStatus").doesNotExist())
                 .andExpect(jsonPath("$.litigants[1].position").value("UNRESOLVED"))
                 .andExpect(jsonPath("$.appeals[0].status").value("VOID"))

@@ -5,13 +5,15 @@ import { type DetailsInput, IMPORTANCE_LEVELS, LITIGATION_STATUSES } from '../ap
 interface Props {
   value: DetailsInput;
   onChange: (next: DetailsInput) => void;
+  /** LD-076: the status of an existing case changes only along the approved transitions, on its own form. */
+  statusLocked?: boolean;
 }
 
 /**
  * The importance of the case. LD-066 (owner decision): the other additional case-record fields are no longer entered.
  * Values recorded earlier stay in `value`, so saving an edit sends them back unchanged.
  */
-export function CaseDetailsFields({ value, onChange }: Props) {
+export function CaseDetailsFields({ value, onChange, statusLocked = false }: Props) {
   const { t } = useI18n();
   const id = useId();
   return (
@@ -38,6 +40,7 @@ export function CaseDetailsFields({ value, onChange }: Props) {
       <select
         id={`${id}-litigation`}
         value={value.litigationStatus}
+        disabled={statusLocked}
         onChange={(e) => {
           onChange({ ...value, litigationStatus: e.target.value as DetailsInput['litigationStatus'] });
         }}

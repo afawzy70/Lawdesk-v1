@@ -250,10 +250,12 @@ class DocumentService {
 
     // ---- taking a document out of the case file ----------------------------------------------------------------
 
-    /** The old DELETE call: the document leaves the case file but is kept, as {@link #withdraw} does. */
+    /** The old DELETE call: the document leaves the case file but is kept, as {@link #withdraw} does; LD-076: with a reason. */
     @Transactional
-    void remove(UUID id, Long version) {
-        withdraw(id, version, UNSPECIFIED_REASON);
+    void remove(UUID id, Long version, String reason) {
+        // Who may not see or change the case is told so before anything is said about the reason.
+        access.requireChange(get(id).caseId());
+        withdraw(id, version, reason);
     }
 
     /** Takes the document out of the case file without deleting anything; it can be restored or deleted by the archive procedure. */
@@ -390,7 +392,7 @@ class DocumentService {
     private CaseSummary workableCase(UUID caseId) {
         CaseSummary legalCase = cases.find(caseId).orElseThrow(() -> new NotFoundException("case"));
         access.requireWork(caseId);
-        if ("ARCHIVED".equals(legalCase.status())) {
+        if (!com.lawdesk.security.AdminOverride.active() && "ARCHIVED".equals(legalCase.status())) {
             throw new BusinessRuleException(Rules.CASE_ARCHIVED, "an archived case is read-only");
         }
         return legalCase;
@@ -399,7 +401,7 @@ class DocumentService {
     private CaseSummary writableCase(UUID caseId) {
         CaseSummary legalCase = cases.find(caseId).orElseThrow(() -> new NotFoundException("case"));
         access.requireChange(caseId);
-        if ("ARCHIVED".equals(legalCase.status())) {
+        if (!com.lawdesk.security.AdminOverride.active() && "ARCHIVED".equals(legalCase.status())) {
             throw new BusinessRuleException(Rules.CASE_ARCHIVED, "an archived case is read-only");
         }
         return legalCase;

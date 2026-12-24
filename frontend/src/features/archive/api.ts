@@ -124,8 +124,6 @@ export const withdrawDocument = (documentId: string, reason: string, version: nu
 export const restoreDocument = (documentId: string, version: number) =>
   send<undefined>('POST', `/api/v1/documents/${enc(documentId)}/restore`, { version });
 
-export const purgeDocument = (documentId: string, reason: string) =>
-  send<undefined>('POST', `/api/v1/documents/${enc(documentId)}/permanent-deletion`, { reason });
 
 export const LINK_TYPES = ['CLAIM', 'DEFENSE', 'HEARING', 'JUDGMENT', 'TASK'] as const;
 export type LinkType = (typeof LINK_TYPES)[number];

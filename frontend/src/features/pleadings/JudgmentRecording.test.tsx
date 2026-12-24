@@ -78,6 +78,7 @@ describe('recording a judgment with a result for every claim', () => {
 
     await user.type(within(form).getByLabelText('Judgment date'), '2026-09-28');
     await user.selectOptions(within(form).getByLabelText('Outcome'), 'PARTIAL');
+    await user.selectOptions(within(form).getByLabelText('Effect of the judgment on the authority'), 'PARTLY_AGAINST');
     await user.type(within(form).getByLabelText('Chamber'), 'Third chamber');
     await user.selectOptions(await within(form).findByRole('combobox', { name: 'Judgment type' }), 'type1');
     expect(within(form).getByRole('option', { name: 'Substantive judgment (needs owner approval)' })).toBeVisible();
@@ -109,6 +110,7 @@ describe('recording a judgment with a result for every claim', () => {
     expect(backend.to('POST', '/api/v1/proceedings/p2/judgment')[0]?.body).toEqual({
       judgmentDate: '2026-09-28',
       outcome: 'PARTIAL',
+      effectOnAuthority: 'PARTLY_AGAINST',
       final: false,
       summary: null,
       details: {
@@ -151,6 +153,7 @@ describe('recording a judgment with a result for every claim', () => {
     const form = within(appeal).getByRole('form', { name: 'Record judgment for 7/2026' });
     await user.type(within(form).getByLabelText('Judgment date'), '2026-09-28');
     await user.selectOptions(within(form).getByLabelText('Outcome'), 'PARTIAL');
+    await user.selectOptions(within(form).getByLabelText('Effect of the judgment on the authority'), 'PARTLY_AGAINST');
     await user.selectOptions(await within(form).findByLabelText('Result on claim 3'), 'DEFERRED');
     expect(within(form).getByText('Every request needs a result before the judgment is saved.')).toBeVisible();
     await user.selectOptions(within(form).getByLabelText('Position on defence 1'), 'REJECTED');

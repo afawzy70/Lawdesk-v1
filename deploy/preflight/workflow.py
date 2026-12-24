@@ -117,7 +117,7 @@ def workflow(backend, report, n, admin_name="admin"):
     proceeding = ok("POST", "/api/v1/cases/%s/proceedings" % cid, {"stage": "FIRST_INSTANCE", "courtId": court.get("id"),
                     "courtCaseNumber": str(100 + n), "courtCaseYear": 2026, "filingDate": "2026-01-12"})
     judgment = ok("POST", "/api/v1/proceedings/%s/judgment" % proceeding.get("id"),
-                  {"judgmentDate": "2026-02-01", "outcome": "AGAINST", "summary": "drill"})
+                  {"judgmentDate": "2026-02-01", "outcome": "AGAINST", "effectOnAuthority": "FULLY_AGAINST", "summary": "drill"})
     deadline = ok("POST", "/api/v1/cases/%s/deadlines" % cid, {"sourceType": "JUDGMENT", "sourceId": judgment.get("id"),
                   "dueOn": "2026-03-01", "action": "appeal"})
     ok("PUT", "/api/v1/judgments/%s/appeal-deadline" % judgment.get("id"), {"deadlineId": deadline.get("id")})
@@ -128,7 +128,8 @@ def workflow(backend, report, n, admin_name="admin"):
     document = ok("POST", "/api/v1/cases/%s/documents" % cid, raw=multipart, content_type="multipart/form-data; boundary=" + boundary)
     if document.get("id"):
         ok("POST", "/api/v1/documents/%s/withdraw" % document["id"], {"version": document.get("version", 0), "reason": "drill"})
-        ok("POST", "/api/v1/documents/%s/permanent-deletion" % document["id"], {"reason": "drill purge"})
+        hidden = ok("GET", "/api/v1/documents/%s" % document["id"])
+        ok("POST", "/api/v1/documents/%s/restore" % document["id"], {"version": hidden.get("version", 0)})
     for path in ("/api/v1/cases/%s" % cid, "/api/v1/cases/%s/judgments" % cid, "/api/v1/deadlines?size=5", "/api/v1/search?q=drill",
                  "/api/v1/reports/dashboard", "/api/v1/reports/indicators", "/api/v1/reports/cases/export?format=csv",
                  "/api/v1/tasks?overdue=true", "/api/v1/users", "/api/v1/roles"):

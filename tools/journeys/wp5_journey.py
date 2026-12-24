@@ -136,7 +136,7 @@ first_stage = stages["items"][0]["id"]
 
 # --- section 11: the judgment and its enforcement file ----------------------------------------------------------------------
 status, judgment = manager.call("POST", "/api/v1/proceedings/%s/judgment" % first_stage, {
-    "judgmentDate": today, "outcome": "AGAINST", "summary": "حكم اختباري (%s)" % MARK, "final": True,
+    "judgmentDate": today, "outcome": "AGAINST", "effectOnAuthority": "FULLY_AGAINST", "summary": "حكم اختباري (%s)" % MARK, "final": True,
     "details": {"operativeText": "إلزام الجهة بالأداء (%s)" % MARK}})
 check("the alternate member (the manager, who holds JUDGMENT_MANAGE) records the judgment", status, 201)
 jid = judgment["id"]
@@ -249,7 +249,7 @@ _, other_case = manager.call("POST", "/api/v1/cases/intake", {
     "authorityPosition": "DEFENDANT", "parties": [{"newParty": {"kind": "PERSON", "name": "طرف %s" % run, "nationalId": None}, "side": "PLAINTIFF"}],
     "primaryMemberId": by_name["qa.manager"]["id"], "financialImpact": "NO"})
 other_stage = manager.call("GET", "/api/v1/cases/%s/proceedings" % other_case["id"])[1]["items"][0]["id"]
-status, other_judgment = manager.call("POST", "/api/v1/proceedings/%s/judgment" % other_stage, {"judgmentDate": today, "outcome": "PARTIAL", "final": False})
+status, other_judgment = manager.call("POST", "/api/v1/proceedings/%s/judgment" % other_stage, {"judgmentDate": today, "outcome": "PARTIAL", "effectOnAuthority": "PARTLY_AGAINST", "final": False})
 check("a record of another case cannot be linked", staff.call("POST", "/api/v1/documents/%s/links" % word["id"], {"targetType": "JUDGMENT", "targetId": other_judgment["id"]})[0] in (404, 422), True)
 
 # withdrawal and the deletion procedure

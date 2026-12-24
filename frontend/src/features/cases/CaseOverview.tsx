@@ -130,6 +130,9 @@ function Stages({ caseId, version }: { caseId: string; version: number }) {
           {t(`proceedings.stage.${p.stage}`)} —{' '}
           {locale === 'ar' ? p.courtNameAr : p.courtNameEn} —{' '}
           {p.courtCaseNumber}/{String(p.courtCaseYear)}
+          {p.authorityCapacities == null
+            ? null
+            : ` — ${p.authorityCapacities.map((c) => t(`proceedings.capacity.${c}`)).join(' / ')}`}
         </li>
       ))}
     </ul>

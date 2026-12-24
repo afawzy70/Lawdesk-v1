@@ -17,6 +17,7 @@ class CaseTimeline {
     static final String CASE_CREATED = "CASE_CREATED";
     static final String CASE_UPDATED = "CASE_UPDATED";
     static final String CASE_STATUS_CHANGED = "CASE_STATUS_CHANGED";
+    static final String CASE_LITIGATION_STATUS_CHANGED = "CASE_LITIGATION_STATUS_CHANGED";
     static final String PARTY_ADDED = "PARTY_ADDED";
     static final String PARTY_REMOVED = "PARTY_REMOVED";
     static final String CASE_ASSIGNED = "CASE_ASSIGNED";

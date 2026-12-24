@@ -88,6 +88,25 @@ describe('case list (LD-015)', () => {
     expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
   });
 
+  it('filters by the case status and by the cases that have none yet, and shows each status (LD-076)', async () => {
+    const user = userEvent.setup();
+    const { requests } = scriptedFetch(() => page([{ ...NILE, litigationStatus: 'ADJOURNED' }, ESTATE]));
+    renderCases('/cases?litigationStatus=NONE');
+    const table = await screen.findByRole('table', { name: 'Cases' });
+    expect(urlParams(requests[0]?.url ?? '').get('litigationStatus')).toBe('NONE');
+    expect(screen.getByRole('combobox', { name: 'Case status' })).toHaveValue('NONE');
+    const rows = within(table).getAllByRole('row');
+    expect(rows[1]).toHaveTextContent('Adjourned');
+    expect(rows[2]).toHaveTextContent('No status recorded');
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Case status' }), 'ADJOURNED');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    await waitFor(() => {
+      expect(requests).toHaveLength(2);
+    });
+    expect(urlParams(requests[1]?.url ?? '').get('litigationStatus')).toBe('ADJOURNED');
+  });
+
   it('ignores unknown filter values in the address', async () => {
     const { requests } = scriptedFetch(() => page([]));
     renderCases('/cases?status=DELETED&caseType=TAX&page=-3');

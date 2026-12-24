@@ -141,7 +141,7 @@ class CaseTeamService {
     private LegalCase changeable(UUID caseId) {
         LegalCase legalCase = cases.find(caseId).orElseThrow(() -> new NotFoundException("case"));
         access.requireDistribute(caseId, Permission.ASSIGN_CASE);
-        if (legalCase.status() == CaseStatus.ARCHIVED) {
+        if (!com.lawdesk.security.AdminOverride.active() && legalCase.status() == CaseStatus.ARCHIVED) {
             throw new BusinessRuleException(CaseService.CASE_READ_ONLY, "an archived case is read-only");
         }
         return legalCase;

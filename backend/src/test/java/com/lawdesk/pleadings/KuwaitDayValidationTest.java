@@ -52,7 +52,7 @@ class KuwaitDayValidationTest extends PleadingsTestSupport {
         UUID caseId = newCase();
         UUID proceeding = firstInstance(caseId);
         String path = "/api/v1/proceedings/" + proceeding + "/judgment";
-        post(manager(), path, json("judgmentDate", "2026-11-11", "outcome", "PARTIAL")).andExpect(status().isBadRequest());
-        post(manager(), path, json("judgmentDate", "2026-11-10", "outcome", "PARTIAL")).andExpect(status().isCreated());
+        post(manager(), path, json("judgmentDate", "2026-11-11", "outcome", "PARTIAL", "effectOnAuthority", "PARTLY_AGAINST")).andExpect(status().isBadRequest());
+        post(manager(), path, json("judgmentDate", "2026-11-10", "outcome", "PARTIAL", "effectOnAuthority", "PARTLY_AGAINST")).andExpect(status().isCreated());
     }
 }

@@ -69,10 +69,21 @@ class JudgmentApiTest extends JudicialApiTestSupport {
     void finalityDefaultsToFalseAndTheSummaryIsOptional() throws Exception {
         UUID proceeding = firstInstance("2", createCase("Defaults"));
         mvc.perform(postJudgment(proceeding, """
-                        {"judgmentDate":"2025-04-20","outcome":"DISMISSED"}"""))
+                        {"judgmentDate":"2025-04-20","outcome":"DISMISSED","effectOnAuthority":"FULLY_AGAINST"}"""))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.final").value(false))
                 .andExpect(jsonPath("$.summary").value(Matchers.nullValue()));
+    }
+
+    @Test
+    void inadmissibleAndNoJurisdictionAreOutcomesOfTheirOwn() throws Exception {
+        String[] outcomes = {"INADMISSIBLE", "NO_JURISDICTION"};
+        for (int i = 0; i < outcomes.length; i++) {
+            String outcome = outcomes[i];
+            UUID proceeding = firstInstance("9" + i, createCase(outcome));
+            mvc.perform(postJudgment(proceeding, "{\"judgmentDate\":\"2025-04-20\",\"outcome\":\"" + outcome + "\",\"effectOnAuthority\":\"FULLY_AGAINST\"}"))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.outcome").value(outcome));
+        }
     }
 
     @Test
@@ -100,7 +111,7 @@ class JudgmentApiTest extends JudicialApiTestSupport {
         mvc.perform(put("/api/v1/judgments/" + id).with(as(editor, "editor", Permission.JUDGMENT_MANAGE)).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"judgmentDate":"2025-03-02","outcome":"IN_FAVOUR","summary":"Corrected",
+                                {"judgmentDate":"2025-03-02","outcome":"IN_FAVOUR","effectOnAuthority":"FULLY_FOR","summary":"Corrected",
                                  "final":true,"version":0}"""))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.judgmentDate").value("2025-03-02"))
@@ -153,7 +164,7 @@ class JudgmentApiTest extends JudicialApiTestSupport {
         mvc.perform(put("/api/v1/judgments/" + id).with(as(Permission.JUDGMENT_MANAGE)).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"judgmentDate":"2025-01-01","outcome":"AGAINST","final":false,"version":0}"""))
+                                {"judgmentDate":"2025-01-01","outcome":"AGAINST","effectOnAuthority":"FULLY_AGAINST","final":false,"version":0}"""))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.rule").value("JUDGMENT_BEFORE_FILING"));
     }
@@ -199,7 +210,7 @@ class JudgmentApiTest extends JudicialApiTestSupport {
         mvc.perform(put("/api/v1/judgments/" + id).with(as(Permission.JUDGMENT_VIEW)).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"judgmentDate":"2025-02-01","outcome":"IN_FAVOUR","final":true,"version":0}"""))
+                                {"judgmentDate":"2025-02-01","outcome":"IN_FAVOUR","effectOnAuthority":"FULLY_FOR","final":true,"version":0}"""))
                 .andExpect(status().isForbidden());
         assertThat(jdbc.queryForObject("select outcome from judgment where id = ?::uuid", String.class, id))
                 .isEqualTo("AGAINST");
@@ -231,7 +242,7 @@ class JudgmentApiTest extends JudicialApiTestSupport {
     void aStaleVersionIsAConflict() throws Exception {
         UUID id = recordJudgment(firstInstance("13", createCase("Stale judgment")), "2025-02-01");
         String update = """
-                {"judgmentDate":"2025-02-01","outcome":"%s","final":false,"version":0}""";
+                {"judgmentDate":"2025-02-01","outcome":"%s","effectOnAuthority":"FULLY_AGAINST","final":false,"version":0}""";
         mvc.perform(put("/api/v1/judgments/" + id).with(as(Permission.JUDGMENT_MANAGE)).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(update.formatted("IN_FAVOUR")))
                 .andExpect(status().isOk());

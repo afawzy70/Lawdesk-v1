@@ -34,6 +34,11 @@ class Judgment {
     @Column(nullable = false, length = 20)
     private Outcome outcome;
 
+    /** LD-076: what the judgment means for the authority in this stage; null on judgments recorded before the field existed. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 16)
+    private EffectOnAuthority effectOnAuthority;
+
     @Column(length = 4000)
     private String summary;
 
@@ -97,9 +102,10 @@ class Judgment {
         touch(actor, now);
     }
 
-    void decide(LocalDate judgmentDate, Outcome outcome, String summary, boolean isFinal) {
+    void decide(LocalDate judgmentDate, Outcome outcome, EffectOnAuthority effect, String summary, boolean isFinal) {
         this.judgmentDate = judgmentDate;
         this.outcome = outcome;
+        this.effectOnAuthority = effect;
         this.summary = summary;
         this.isFinal = isFinal;
     }
@@ -194,6 +200,10 @@ class Judgment {
 
     Outcome getOutcome() {
         return outcome;
+    }
+
+    EffectOnAuthority getEffectOnAuthority() {
+        return effectOnAuthority;
     }
 
     String getSummary() {

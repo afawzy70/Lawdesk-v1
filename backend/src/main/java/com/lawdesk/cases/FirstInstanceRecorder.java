@@ -10,10 +10,10 @@ import java.util.UUID;
 public interface FirstInstanceRecorder {
 
     /**
-     * Records the first-instance proceeding of {@code caseId} as the signed-in user.
+     * Records the first-instance proceeding of {@code caseId} as the signed-in user, with the capacity of the authority in it (LD-076).
      *
      * @throws com.lawdesk.api.BusinessRuleException when a ladder rule refuses it (inactive court, wrong level, …)
      */
     void record(UUID caseId, UUID courtId, String courtCaseNumber, int courtCaseYear, LocalDate filingDate,
-            UUID circuitId);
+            UUID circuitId, String authorityCapacity);
 }

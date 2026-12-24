@@ -168,7 +168,7 @@ check("the manager proposes a new value", (status, proposed["needsApproval"]), (
 
 # --- S1: the first-instance judgment gives each claim its own result -------------------------------------------------------
 status, judgment1 = manager.call("POST", "/api/v1/proceedings/%s/judgment" % first_stage, {
-    "judgmentDate": today, "outcome": "PARTIAL", "summary": "حكم جزئي (%s)" % MARK, "final": False,
+    "judgmentDate": today, "outcome": "PARTIAL", "effectOnAuthority": "PARTLY_AGAINST", "summary": "حكم جزئي (%s)" % MARK, "final": False,
     "details": {"chamber": "الدائرة الإدارية الثالثة", "judgmentTypeId": types[0]["id"], "operativeText": "منطوق اختباري (%s)" % MARK,
                 "reasons": "أسباب اختبارية", "costsAmount": "120.000", "lawyerFeesAmount": "300.000", "appealable": True, "notifiedOn": today,
                 "status": "NOTIFIED"}})
@@ -193,7 +193,7 @@ status, appeal = manager.call("POST", "/api/v1/cases/%s/proceedings" % case_id, 
     "filingDate": today, "parentProceedingId": first_stage})
 check("an appeal is recorded against the first-instance proceeding", status, 201)
 status, judgment2 = manager.call("POST", "/api/v1/proceedings/%s/judgment" % appeal["id"], {
-    "judgmentDate": today, "outcome": "IN_FAVOUR", "summary": "حكم الاستئناف (%s)" % MARK, "final": True})
+    "judgmentDate": today, "outcome": "IN_FAVOUR", "effectOnAuthority": "FULLY_FOR", "summary": "حكم الاستئناف (%s)" % MARK, "final": True})
 check("the appeal judgment is recorded (legacy request, no details)", (status, judgment2["details"]["operativeText"]), (201, None))
 status, recorded2 = manager.call("PUT", "/api/v1/judgments/%s/claim-results" % judgment2["id"], {"results": [
     {"claimId": claims[1], "result": "ACCEPTED", "awardedAmount": "900"}, {"claimId": claims[2], "result": "NOT_DECIDED"}]})
@@ -212,7 +212,7 @@ _, defense_detail = staff.call("GET", "/api/v1/defenses/%s" % defense["id"])
 check("the defence keeps the court's position in each stage",
       [(p["stage"], p["position"]) for p in defense_detail["positions"]], [("FIRST_INSTANCE", "REJECTED"), ("APPEAL", "ACCEPTED")])
 status, _ = manager.call("PUT", "/api/v1/judgments/%s" % judgment1["id"], {
-    "judgmentDate": today, "outcome": "PARTIAL", "summary": "حكم جزئي (%s)" % MARK, "final": False, "version": judgment1["version"]})
+    "judgmentDate": today, "outcome": "PARTIAL", "effectOnAuthority": "PARTLY_AGAINST", "summary": "حكم جزئي (%s)" % MARK, "final": False, "version": judgment1["version"]})
 _, kept = manager.call("GET", "/api/v1/judgments/%s" % judgment1["id"])
 check("a legacy update without details keeps the extended fields", (status, kept["details"]["operativeText"]), (200, "منطوق اختباري (%s)" % MARK))
 

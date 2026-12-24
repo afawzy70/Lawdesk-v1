@@ -26,6 +26,20 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * The administrator's mode (LD-076): while it is on, every request says so, and every request that changes something first
+ * asks for the reason, which travels with it. A request the administrator cancels is never sent.
+ */
+export interface OverrideGate {
+  enabled: () => boolean;
+  reason: (method: string, path: string) => Promise<string | null>;
+}
+let overrideGate: OverrideGate | null = null;
+
+export function setOverrideGate(gate: OverrideGate | null): void {
+  overrideGate = gate;
+}
+
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
@@ -78,6 +92,16 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   const multipart = options.body instanceof FormData;
   if (options.body !== undefined && !multipart) {
     headers.set('Content-Type', 'application/json');
+  }
+  if (overrideGate?.enabled() === true && endsSession(path)) {
+    headers.set('X-Admin-Mode', '1');
+    if (method !== 'GET') {
+      const reason = await overrideGate.reason(method, path);
+      if (reason === null) {
+        throw new ApiError(0, { title: 'cancelled' });
+      }
+      headers.set('X-Override-Reason', reason);
+    }
   }
   const token = method === 'GET' ? null : csrfToken();
   if (token !== null) {

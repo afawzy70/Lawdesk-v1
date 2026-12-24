@@ -42,10 +42,15 @@ class ProceedingService {
     private final CircuitLinks circuits;
     /** QAD-032: records of other modules dated against the filing date (Phase 5 hearings, expert referrals). */
     private final List<ProceedingDependentDates> dependents;
+    private final org.springframework.jdbc.core.simple.JdbcClient jdbc;
+    private final jakarta.persistence.EntityManager entities;
 
     ProceedingService(JudicialRecords records, ProceedingRepository proceedings, JudgmentRepository judgments,
             SpecialDecisionRepository decisions, CurrentActor currentActor, CircuitLinks circuits,
-            List<ProceedingDependentDates> dependents) {
+            List<ProceedingDependentDates> dependents, org.springframework.jdbc.core.simple.JdbcClient jdbc,
+            jakarta.persistence.EntityManager entities) {
+        this.jdbc = jdbc;
+        this.entities = entities;
         this.records = records;
         this.proceedings = proceedings;
         this.judgments = judgments;
@@ -89,6 +94,7 @@ class ProceedingService {
         Proceeding proceeding = new Proceeding(caseId, request.stage(), request.parentProceedingId(), actor,
                 JudicialRecords.now());
         place(proceeding, request.courtId(), request.courtCaseNumber(), request.courtCaseYear(), request.filingDate());
+        proceeding.capacities(AuthorityCapacity.checked(request.stage(), request.authorityCapacities()));
         Proceeding stored = store(proceeding);
         if (circuit != null) {
             circuits.set(stored.getId(), circuit.id(), actor.id());
@@ -131,8 +137,110 @@ class ProceedingService {
         }
         CircuitLinks.CircuitSummary circuit = chooseCircuit(id, court, request, actor);
         place(proceeding, request.courtId(), request.courtCaseNumber(), request.courtCaseYear(), request.filingDate());
+        if (request.authorityCapacities() != null) {
+            proceeding.capacities(AuthorityCapacity.checked(proceeding.getStage(), request.authorityCapacities()));
+        }
         proceeding.touch(actor, JudicialRecords.now());
         return ProceedingRequests.Response.of(store(proceeding), court, own.isPresent(), circuit);
+    }
+
+    // ---- LD-076: the administrator's correction procedures --------------------------------------------------------------
+
+    /** Corrects the court, number and year. The rule that one number is recorded once per court, year and stage stays. */
+    @Transactional
+    ProceedingRequests.Response correctNumber(UUID id, UUID courtId, String number, int year, long version) {
+        Proceeding proceeding = records.lockedProceeding(id);
+        return update(id, new ProceedingRequests.Update(courtId, number, year, proceeding.getFilingDate(), version, null,
+                null, null));
+    }
+
+    /**
+     * Corrects a stage recorded wrongly: its stage, the proceeding it attacks (or the mark that the earlier stages were never
+     * recorded in the system) and its capacities. A stage with a judgment, a decision or a stage attacking it is refused: its
+     * records stay as they are. The ladder rules and the court-level rule still apply to the new place.
+     */
+    @Transactional
+    ProceedingRequests.Response correctStage(UUID id, Stage stage, UUID parentId, boolean unrecorded,
+            List<String> capacities, long version) {
+        ActorRef actor = currentActor.require();
+        Proceeding proceeding = records.lockedProceeding(id);
+        if (proceeding.getVersion() != version) {
+            throw new ConflictException("proceeding was changed by someone else");
+        }
+        if (judgments.existsByProceedingId(id) || decisions.earliestDecisionDate(id).isPresent()
+                || proceedings.earliestChallengeFiling(id).isPresent()) {
+            throw new BusinessRuleException(Rules.STAGE_HAS_RECORDS,
+                    "the stage has a judgment, a decision or a stage attacking it; correct those first");
+        }
+        Court court = records.court(proceeding.getCourtId());
+        requireLevel(stage, court);
+        Optional<Judgment> parentJudgment = Optional.empty();
+        if (unrecorded) {
+            requireUnrecordedStart(proceeding.getCaseId(), stage, parentId, id);
+        } else {
+            parentJudgment = checkParent(proceeding.getCaseId(), stage, parentId);
+            requireFiledAfter(parentJudgment, proceeding.getFilingDate());
+        }
+        if (proceedings.numberTaken(proceeding.getCourtId(), proceeding.getCourtCaseYear(),
+                proceeding.getCourtCaseNumber(), stage, id)) {
+            throw new ConflictException("number and year already recorded at this court for that stage");
+        }
+        List<String> checked = AuthorityCapacity.checked(stage, capacities);
+        jdbc.sql("""
+                        update proceeding set stage = :stage, parent_proceeding_id = :parent, earlier_stages_unrecorded = :unrecorded,
+                               authority_capacities = cast(:capacities as text[]), version = version + 1, updated_at = now(),
+                               updated_by = :actor
+                        where id = :id""")
+                .param("stage", stage.name()).param("parent", unrecorded ? null : parentId, java.sql.Types.OTHER)
+                .param("unrecorded", unrecorded).param("capacities", checked == null ? null : "{" + String.join(",", checked) + "}")
+                .param("actor", actor.id()).param("id", id).update();
+        entities.flush();
+        entities.refresh(proceeding);
+        records.recordEvent(proceeding.getCaseId(), "PROCEEDING_STAGE_CORRECTED", "Proceeding %s is now a %s stage"
+                .formatted(proceeding.numberAndYear(), label(stage).toLowerCase()));
+        return respond(proceeding);
+    }
+
+    /** A case that starts at an appeal or a cassation because the earlier stages were never recorded in the system. */
+    @Transactional
+    ProceedingRequests.Response createUnrecorded(UUID caseId, ProceedingRequests.Create request) {
+        ActorRef actor = currentActor.require();
+        records.requireCase(caseId);
+        Court court = records.court(request.courtId());
+        if (!court.isActive()) {
+            throw new BusinessRuleException(Rules.COURT_INACTIVE, "court " + court.getCode() + " is deactivated");
+        }
+        requireLevel(request.stage(), court);
+        requireUnrecordedStart(caseId, request.stage(), request.parentProceedingId(), null);
+        Proceeding proceeding = new Proceeding(caseId, request.stage(), null, actor, JudicialRecords.now());
+        proceeding.earlierStagesUnrecorded(true);
+        place(proceeding, request.courtId(), request.courtCaseNumber(), request.courtCaseYear(), request.filingDate());
+        proceeding.capacities(AuthorityCapacity.checked(request.stage(), request.authorityCapacities()));
+        Proceeding stored = store(proceeding);
+        records.recordEvent(caseId, PROCEEDING_RECORDED, "%s proceeding %s at court %s (earlier stages not recorded in the system)"
+                .formatted(label(stored.getStage()), stored.numberAndYear(), court.getCode()));
+        return ProceedingRequests.Response.of(stored, court, false, null);
+    }
+
+    /** Only an appeal or a cassation can start so, and not when the stage right before it is recorded: that one is chosen instead. */
+    private void requireUnrecordedStart(UUID caseId, Stage stage, UUID parentId, UUID self) {
+        if (parentId != null) {
+            throw new BusinessRuleException(Rules.UNRECORDED_START_NOT_ALLOWED, "a stage with unrecorded earlier stages has no parent");
+        }
+        Stage before = switch (stage) {
+            case APPEAL -> Stage.FIRST_INSTANCE;
+            case CASSATION -> Stage.APPEAL;
+            default -> null;
+        };
+        if (before == null) {
+            throw new BusinessRuleException(Rules.UNRECORDED_START_NOT_ALLOWED, "only an appeal or a cassation can start a case");
+        }
+        boolean recorded = records.proceedingsOf(caseId).stream()
+                .anyMatch(p -> !p.getId().equals(self) && p.getStage() == before);
+        if (recorded) {
+            throw new BusinessRuleException(Rules.UNRECORDED_START_NOT_ALLOWED,
+                    "the " + before + " stage is recorded on the case; attach this stage to it instead");
+        }
     }
 
     private ProceedingRequests.Response respond(Proceeding p) {

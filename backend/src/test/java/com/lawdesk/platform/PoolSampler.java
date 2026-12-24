@@ -32,8 +32,9 @@ final class PoolSampler {
     private final Map<String, Integer> maxByState = new TreeMap<>();
     private final Map<String, Integer> waitEvents = new TreeMap<>();
 
-    PoolSampler(DataSource dataSource, String url, String user, String password) {
-        this.pool = ((HikariDataSource) dataSource).getHikariPoolMXBean();
+    PoolSampler(DataSource dataSource, String url, String user, String password) throws java.sql.SQLException {
+        // LD-076: the application's data source is wrapped, so the pool is reached through unwrap.
+        this.pool = dataSource.unwrap(HikariDataSource.class).getHikariPoolMXBean();
         this.url = url;
         this.user = user;
         this.password = password;

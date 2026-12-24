@@ -69,7 +69,7 @@ class PostJudgmentService {
             throw new BusinessRuleException(blocked, "judgment " + judgmentId + " cannot get a post-judgment record");
         }
         // Source section 5: favourable waits for the period to pass; against and partly in favour prepare an appeal.
-        String status = context.judgment().getOutcome() == Outcome.IN_FAVOUR ? "AWAITING_APPEAL_PERIOD" : "PREPARING_APPEAL";
+        String status = initialStatus(context.judgment());
         store.register(judgmentId, context.proceeding().getId(), context.caseId(), status, actor);
         store.addAuthority(judgmentId, context.caseId(), store.authorityName(context.caseId()), actor);
         int opponents = store.addOpponents(judgmentId, context.caseId(), null, null, actor);
@@ -128,6 +128,34 @@ class PostJudgmentService {
         return view(context);
     }
 
+    /**
+     * After an administrator corrected the judgment's date: a period counted from the judgment starts on the new date, one
+     * counted from a notification that now would start before the judgment is voided with the reason, and the rest stay.
+     * Returns how many drafts were moved and voided. No end of a period is computed here (no legal rule is approved).
+     */
+    @Transactional
+    int[] recomputeDrafts(UUID judgmentId, UUID caseId, java.time.LocalDate newDate, String reason) {
+        UUID actor = currentActor.require().id();
+        int moved = 0;
+        int voided = 0;
+        for (PostJudgmentRepository.Draft draft : store.liveDraftsOf(judgmentId)) {
+            if ("JUDGMENT_DATE".equals(draft.startBasis())) {
+                if (!draft.startOn().equals(newDate)
+                        && store.updateDraft(draft.id(), draft.version(), newDate, draft.startBasis(), draft.note(), actor) == 1) {
+                    moved++;
+                    records.recordEvent(caseId, DRAFT_SAVED, fit("Appeal-period draft start %s moved to %s: the judgment date was corrected"
+                            .formatted(draft.startOn(), newDate)));
+                }
+            } else if (draft.startOn().isBefore(newDate)
+                    && store.voidDraft(draft.id(), draft.version(), fit("judgment date corrected: " + reason), actor) == 1) {
+                voided++;
+                records.recordEvent(caseId, DRAFT_VOIDED, fit("Appeal-period draft (start %s) voided: the judgment date was corrected"
+                        .formatted(draft.startOn())));
+            }
+        }
+        return new int[] {moved, voided};
+    }
+
     @Transactional
     PostJudgmentRequests.View voidDraft(UUID judgmentId, UUID litigantId, PostJudgmentRequests.Void request) {
         UUID actor = currentActor.require().id();
@@ -156,9 +184,10 @@ class PostJudgmentService {
 
     /** Why this judgment cannot be registered, or null. */
     private String blockedBy(Context context) {
-        Outcome outcome = context.judgment().getOutcome();
         Stage stage = context.proceeding().getStage();
-        if (outcome != Outcome.IN_FAVOUR && outcome != Outcome.AGAINST && outcome != Outcome.PARTIAL) {
+        // LD-076 (owner decision): a judgment enters the record when it is wholly or partly against the authority, whatever its
+        // outcome; when the effect is not determined it enters too, and the researcher decides "no appeal" with the reason.
+        if (context.judgment().getEffectOnAuthority() == EffectOnAuthority.FULLY_FOR) {
             return Rules.OUTCOME_NOT_COVERED;
         }
         if (stage != Stage.FIRST_INSTANCE && stage != Stage.APPEAL && stage != Stage.CASSATION) {
@@ -166,6 +195,12 @@ class PostJudgmentService {
         }
         // An old record already marked final is not reopened by registering it.
         return context.judgment().isFinal() ? Rules.JUDGMENT_ALREADY_FINAL : null;
+    }
+
+    /** Against the authority, wholly or partly: an appeal is prepared; a judgment recorded before the effect existed keeps the old reading by outcome. */
+    static String initialStatus(Judgment judgment) {
+        boolean waits = judgment.getEffectOnAuthority() == null && judgment.getOutcome() == Outcome.IN_FAVOUR;
+        return waits ? "AWAITING_APPEAL_PERIOD" : "PREPARING_APPEAL";
     }
 
     static String appealType(Stage stage) {

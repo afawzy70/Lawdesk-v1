@@ -16,11 +16,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import com.lawdesk.api.PageResponse;
+import com.lawdesk.security.CurrentActor;
 import com.lawdesk.security.Permission;
 
 /** {@code /api/v1/parties} and {@code /api/v1/cases/{id}/parties} (docs/delivery/PHASE-3-ACCEPTANCE.md, LD-016). */
@@ -30,7 +32,10 @@ class PartyController {
     private final PartyService service;
     private final CounselService counsel;
 
-    PartyController(PartyService service, CounselService counsel) {
+    private final CurrentActor currentActor;
+
+    PartyController(PartyService service, CounselService counsel, CurrentActor currentActor) {
+        this.currentActor = currentActor;
         this.service = service;
         this.counsel = counsel;
     }
@@ -90,8 +95,22 @@ class PartyController {
     @DeleteMapping("/api/v1/cases/{id}/parties/{partyId}")
     @PreAuthorize(Permission.Codes.PARTY_MANAGE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void unlink(@PathVariable String id, @PathVariable String partyId) {
-        service.unlink(Text.id(id, "case"), Text.id(partyId, "case party"));
+    void unlink(@PathVariable String id, @PathVariable String partyId, @RequestParam(required = false) String reason) {
+        service.unlink(Text.id(id, "case"), Text.id(partyId, "case party"), reason);
+    }
+
+    /** LD-076: puts a hidden party back; a system administrator only, with a reason. */
+    @PostMapping("/api/v1/cases/{id}/parties/{partyId}/restore")
+    @PreAuthorize(Permission.Codes.ROLE_MANAGE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void restore(@PathVariable String id, @PathVariable String partyId, @Valid @RequestBody RestoreRequest request) {
+        com.lawdesk.security.AdminOverride.run(currentActor.require().id(), request.reason().strip(), () -> {
+            service.restore(Text.id(id, "case"), Text.id(partyId, "case party"), request.reason());
+            return null;
+        });
+    }
+
+    record RestoreRequest(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(min = 5, max = 500) String reason) {
     }
 
     @GetMapping("/api/v1/cases/{id}/parties/counsel")

@@ -55,13 +55,14 @@ class CircuitMigrationTest extends PostgresTestSupport {
                 values (?, 'FIRST_INSTANCE', ?, '77', 2025, date '2025-02-01', gen_random_uuid(), gen_random_uuid())""",
                 caseId, court);
         List<Map<String, Object>> courts = jdbc.queryForList("select * from court order by id");
-        List<Map<String, Object>> proceedings = jdbc.queryForList("select * from proceeding order by id");
+        // LD-076 (V973) adds the empty authority_capacities column to proceeding; every earlier column must stay as it was.
+        List<Map<String, Object>> proceedings = jdbc.queryForList("select to_jsonb(p) - 'authority_capacities' - 'earlier_stages_unrecorded' as row from proceeding p order by id");
 
         var result = configured(database, null).migrate();
 
         assertThat(result.success).isTrue();
         assertThat(jdbc.queryForList("select * from court order by id")).isEqualTo(courts);
-        assertThat(jdbc.queryForList("select * from proceeding order by id")).isEqualTo(proceedings);
+        assertThat(jdbc.queryForList("select to_jsonb(p) - 'authority_capacities' - 'earlier_stages_unrecorded' as row from proceeding p order by id")).isEqualTo(proceedings);
         for (String table : List.of("court_circuit", "court_circuit_import_run", "proceeding_circuit")) {
             assertThat(jdbc.queryForObject("select count(*) from " + table, Integer.class)).isZero();
         }

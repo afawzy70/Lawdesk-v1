@@ -80,7 +80,7 @@ describe('filters', () => {
     mount(<NotificationsPage />);
     await screen.findAllByRole('listitem');
     const kinds = screen.getByLabelText('Kind');
-    expect(within(kinds).getAllByRole('option')).toHaveLength(21);
+    expect(within(kinds).getAllByRole('option')).toHaveLength(22);
     await user.selectOptions(kinds, 'Late tasks');
     await waitFor(() => { expect(requests.at(-1)?.query.getAll('type')).toEqual(['TASK_OVERDUE']); });
     await user.selectOptions(screen.getByLabelText('State'), 'Unread');

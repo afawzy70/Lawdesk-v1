@@ -83,67 +83,30 @@ class ArchiveDeletionApiTest extends ArchiveTestSupport {
     }
 
     @Test
-    void onlyAnArchiveAdministratorDeletesAndOnlyAWithdrawnDocumentWithAReason() throws Exception {
+    void permanentDeletionIsDisabledAndTheWithdrawnDocumentStaysHiddenAndRestorable() throws Exception {
         UUID id = document(newCase());
         String body = "{\"reason\":\"wrongly filed; the original is kept in the court file\"}";
         post(everything(), "/api/v1/documents/" + id + "/permanent-deletion", body).andExpect(status().isForbidden());
         var admin = with(Permission.DOCUMENT_ARCHIVE_ADMIN, Permission.DOCUMENT_VIEW, Permission.CASE_VIEW);
-        // Still in the case file: the procedure starts with withdrawing.
+        post(everything(), "/api/v1/documents/" + id + "/withdraw", withdraw(id)).andExpect(status().isNoContent());
+        // LD-076 (owner decision): nothing is deleted for good, whoever asks and whatever the state of the document
         post(admin, "/api/v1/documents/" + id + "/permanent-deletion", body).andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.rule").value("DOCUMENT_NOT_WITHDRAWN"));
-        post(everything(), "/api/v1/documents/" + id + "/withdraw", withdraw(id)).andExpect(status().isNoContent());
-        post(admin, "/api/v1/documents/" + id + "/permanent-deletion", "{\"reason\":\"\"}").andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].field").value("reason"));
-        assertThat(count("select count(*) from case_document where id = ?", id)).isOne();
+                .andExpect(jsonPath("$.rule").value("PERMANENT_DELETION_DISABLED"));
+        assertThat(count("select count(*) from case_document where id = ? and withdrawn_at is not null", id)).isOne();
+        assertThat(count("select count(*) from document_version where document_id = ?", id)).isEqualTo(2);
+        post(everything(), "/api/v1/documents/" + id + "/restore", "{\"version\":" + version(id) + "}").andExpect(status().isNoContent());
+        assertThat(count("select count(*) from case_document where id = ? and withdrawn_at is null", id)).isOne();
     }
 
     @Test
-    void deletingForGoodRemovesEveryVersionAndLeavesALogWithoutContent() throws Exception {
+    void theDeletionLogOfEarlierDeletionsCannotBeChangedOrDeleted() throws Exception {
         UUID caseId = newCase();
-        UUID id = document(caseId);
-        String shas = String.join(",", jdbc.queryForList("select sha256 from document_version where document_id = ? order by version_no", String.class, id));
-        UUID admin = UUID.randomUUID();
-        post(everything(), "/api/v1/documents/" + id + "/withdraw", withdraw(id)).andExpect(status().isNoContent());
-
-        post(withId(admin, Permission.DOCUMENT_ARCHIVE_ADMIN, Permission.DOCUMENT_VIEW, Permission.CASE_VIEW), "/api/v1/documents/" + id + "/permanent-deletion",
-                "{\"reason\":\"duplicate of another file\"}").andExpect(status().isNoContent());
-
-        assertThat(count("select count(*) from case_document where id = ?", id)).isZero();
-        assertThat(count("select count(*) from document_version where document_id = ?", id)).isZero();
-        assertThat(count("select count(*) from document_text where document_id = ?", id)).isZero();
-        assertThat(jdbc.queryForMap("select title, file_name, version_count, sha256_list, withdrawn_by, deleted_by, deleted_reason from document_deletion_log where document_id = ?", id))
-                .containsEntry("title", "memo.pdf").containsEntry("version_count", 2).containsEntry("sha256_list", jdbc.queryForObject(
-                        "select sha256_list from document_deletion_log where document_id = ?", String.class, id))
-                .containsEntry("withdrawn_by", USER).containsEntry("deleted_by", admin).containsEntry("deleted_reason", "duplicate of another file");
-        assertThat(jdbc.queryForObject("select sha256_list from document_deletion_log where document_id = ?", String.class, id))
-                .isEqualTo(shas.split(",")[0] + "," + shas.split(",")[1]);
-        assertThat(count("select count(*) from audit_event where action = 'DOCUMENT_PURGE' and actor_id = ? and target_id = ?", admin, id.toString())).isOne();
-        get(everything(), "/api/v1/documents/" + id).andExpect(status().isNotFound());
-        get(with(Permission.DOCUMENT_ARCHIVE_ADMIN), "/api/v1/documents/deletion-log?caseId=" + caseId).andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].deletedReason").value("duplicate of another file"))
-                .andExpect(jsonPath("$[0].versionCount").value(2)).andExpect(jsonPath("$[0].content").doesNotExist());
-    }
-
-    @Test
-    void theDeletionLogCannotBeChangedOrDeleted() throws Exception {
-        UUID id = document(newCase());
-        post(everything(), "/api/v1/documents/" + id + "/withdraw", withdraw(id)).andExpect(status().isNoContent());
-        post(with(Permission.DOCUMENT_ARCHIVE_ADMIN, Permission.DOCUMENT_VIEW, Permission.CASE_VIEW), "/api/v1/documents/" + id + "/permanent-deletion",
-                "{\"reason\":\"duplicate\"}").andExpect(status().isNoContent());
+        jdbc.update("""
+                insert into document_deletion_log (document_id, case_id, title, file_name, media_type, version_count, sha256_list,
+                                                   deleted_by, deleted_reason)
+                values (gen_random_uuid(), ?, 't', 'f.pdf', 'application/pdf', 1, 'a', gen_random_uuid(), 'earlier deletion')""", caseId);
         assertThatThrownBy(() -> jdbc.update("update document_deletion_log set deleted_reason = 'other'")).hasMessageContaining("never changed");
         assertThatThrownBy(() -> jdbc.update("delete from document_deletion_log")).hasMessageContaining("deletion procedure");
-    }
-
-    @Test
-    void aDocumentThatRecordsOfTheCaseStillUseIsNotDeleted() throws Exception {
-        UUID caseId = newCase();
-        UUID id = document(caseId);
-        UUID claim = claim(caseId, 1);
-        jdbc.update("update claim set source_document_id = ? where id = ?", id, claim);
-        post(everything(), "/api/v1/documents/" + id + "/withdraw", withdraw(id)).andExpect(status().isNoContent());
-        post(with(Permission.DOCUMENT_ARCHIVE_ADMIN, Permission.DOCUMENT_VIEW, Permission.CASE_VIEW), "/api/v1/documents/" + id + "/permanent-deletion",
-                "{\"reason\":\"duplicate\"}").andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.rule").value("DOCUMENT_REFERENCED"));
-        assertThat(count("select count(*) from case_document where id = ?", id)).isOne();
     }
 
     @Test
@@ -157,20 +120,14 @@ class ArchiveDeletionApiTest extends ArchiveTestSupport {
         post(outsider(stranger), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"x\",\"version\":" + v + "}").andExpect(status().isNotFound());
         post(viewer(stranger), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"x\",\"version\":" + v + "}").andExpect(status().isForbidden());
         post(member(owner), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"x\",\"version\":" + v + "}").andExpect(status().isNoContent());
-        post(outsider(stranger, Permission.DOCUMENT_ARCHIVE_ADMIN), "/api/v1/documents/" + id + "/permanent-deletion", "{\"reason\":\"x\"}")
-                .andExpect(status().isNotFound());
-        // The log lists only the deletions of cases the user may see.
-        post(viewer(stranger, Permission.DOCUMENT_ARCHIVE_ADMIN, Permission.DOCUMENT_VIEW, Permission.CASE_VIEW), "/api/v1/documents/" + id + "/permanent-deletion",
-                "{\"reason\":\"duplicate\"}").andExpect(status().isNoContent());
-        get(outsider(stranger, Permission.DOCUMENT_ARCHIVE_ADMIN), "/api/v1/documents/deletion-log").andExpect(jsonPath("$.length()").value(0));
-        get(viewer(stranger, Permission.DOCUMENT_ARCHIVE_ADMIN), "/api/v1/documents/deletion-log").andExpect(jsonPath("$.length()").value(1));
     }
 
     @Test
     void theOldDeleteCallStillAnswersButOnlyWithdraws() throws Exception {
         UUID caseId = newCase();
         UUID id = attach(everything(), caseId, pdfFile("memo.pdf", FIRST));
-        delete(everything(), "/api/v1/documents/" + id + "?version=0").andExpect(status().isNoContent());
+        delete(everything(), "/api/v1/documents/" + id + "?version=0").andExpect(status().isBadRequest());
+        delete(everything(), "/api/v1/documents/" + id + "?version=0&reason=filed%20in%20the%20wrong%20case").andExpect(status().isNoContent());
         assertThat(count("select count(*) from case_document where id = ? and withdrawn_at is not null", id)).isOne();
     }
 

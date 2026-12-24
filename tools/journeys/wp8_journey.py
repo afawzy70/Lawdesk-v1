@@ -163,7 +163,7 @@ status, link = manager.call("POST", "/api/v1/cases/%s/links" % a, {
     "otherCaseId": b, "kind": "SUBJECT_LINK", "reason": "وحدة الموضوع (%s)" % MARK})
 check("a link to the manager's case is recorded", status, 201)
 status, judgment = manager.call("POST", "/api/v1/proceedings/%s/judgment" % proc_b, {
-    "judgmentDate": iso(server_today), "outcome": "AGAINST", "summary": "حكم اختباري (%s)" % MARK, "final": False})
+    "judgmentDate": iso(server_today), "outcome": "AGAINST", "effectOnAuthority": "FULLY_AGAINST", "summary": "حكم اختباري (%s)" % MARK, "final": False})
 check("a judgment is recorded on the manager's case", status, 201)
 
 # --- after: the changes are what the dataset adds for each account ---------------------------------------------------------------

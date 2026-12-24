@@ -59,18 +59,44 @@ export interface LegalCase {
   details?: CaseDetails;
 }
 
-/** The procedural position of a case (LD-075), beside its lifecycle status. */
+/** The approved case statuses (LD-076; the first ten were added by LD-075), beside the lifecycle status of a case. */
 export const LITIGATION_STATUSES = [
-  'IN_PROGRESS',
+  'NEW',
+  'ASSIGNED',
+  'UNDER_STUDY',
+  'SETTLEMENT_TALKS',
+  'DRAFTING',
+  'AWAITING_FILING',
+  'FILED',
+  'AWAITING_SERVICE',
+  'ACTIVE',
   'ADJOURNED',
-  'RESERVED_FOR_JUDGMENT',
-  'JUDGMENT_ISSUED',
-  'AWAITING_NOTIFICATION',
+  'AWAITING_BRIEF',
   'AWAITING_DOCUMENTS',
-  'AWAITING_MEMO',
-  'AWAITING_EXPERT_REPORT',
   'REFERRED_TO_EXPERT',
-  'STAYED',
+  'AWAITING_EXPERT_REPORT',
+  'REFERRED_TO_INVESTIGATION',
+  'RESERVED_FOR_JUDGMENT',
+  'JUDGMENT_POSTPONED',
+  'REOPENED_FOR_PLEADING',
+  'STAYED_PENDING',
+  'STAYED_BY_AGREEMENT',
+  'STAYED_AS_PENALTY',
+  'INTERRUPTED',
+  'STRUCK_OFF',
+  'TRANSFERRED',
+  'CONSOLIDATED',
+  'JUDGMENT_ISSUED',
+  'APPEAL_WINDOW',
+  'APPEALED',
+  'FINAL_JUDGMENT',
+  'UNDER_EXECUTION',
+  'EXECUTED',
+  'SETTLED',
+  'ABANDONED',
+  'DEEMED_VOID',
+  'LAPSED',
+  'ARCHIVED',
 ] as const;
 export type LitigationStatus = (typeof LITIGATION_STATUSES)[number];
 
@@ -162,6 +188,7 @@ export interface CaseListItem {
   status: CaseStatus;
   openedOn: string;
   updatedAt: string;
+  litigationStatus?: LitigationStatus | null;
 }
 
 /** The shared list shape (architecture/CONTRACTS.md §4). */
@@ -177,6 +204,8 @@ export interface CaseSearch {
   q?: string;
   status?: CaseStatus;
   caseType?: CaseType;
+  /** LD-076: a status of the approved list, or NONE for the cases that have none yet. */
+  litigationStatus?: LitigationStatus | 'NONE';
   page?: number;
 }
 
@@ -210,6 +239,7 @@ export function caseQuery(search: CaseSearch): string {
   if (q !== '') params.set('q', q);
   if (search.status !== undefined) params.set('status', search.status);
   if (search.caseType !== undefined) params.set('caseType', search.caseType);
+  if (search.litigationStatus !== undefined) params.set('litigationStatus', search.litigationStatus);
   if (search.page !== undefined && search.page > 0) params.set('page', String(search.page));
   const query = params.toString();
   return query === '' ? '' : `?${query}`;
@@ -312,6 +342,8 @@ export interface FormerParty {
   side: Side | null;
   joinedAt: string;
   leftAt: string;
+  /** Why the party left the case (LD-076); absent for those who left before. */
+  leftReason?: string | null;
 }
 
 export function getFormerParties(id: string, signal?: AbortSignal): Promise<FormerParty[]> {
@@ -367,8 +399,16 @@ export function addCaseParty(id: string, partyId: string, role: PartyRole, side?
   });
 }
 
-export function removeCaseParty(id: string, partyId: string): Promise<void> {
-  return api(`${BASE}/${encodeURIComponent(id)}/parties/${encodeURIComponent(partyId)}`, { method: 'DELETE' });
+/** LD-076: a party leaves a case only with a reason; it goes to the former parties, from where an administrator can restore it. */
+export function removeCaseParty(id: string, partyId: string, reason: string): Promise<void> {
+  return api(`${BASE}/${encodeURIComponent(id)}/parties/${encodeURIComponent(partyId)}?reason=${encodeURIComponent(reason)}`, {
+    method: 'DELETE',
+  });
+}
+
+/** LD-076: a system administrator puts a hidden party back, with a reason. */
+export function restoreCaseParty(id: string, partyId: string, reason: string): Promise<void> {
+  return api(`${BASE}/${encodeURIComponent(id)}/parties/${encodeURIComponent(partyId)}/restore`, { method: 'POST', body: { reason } });
 }
 
 /** The financial part of a request: an absent impact leaves it alone, "NO" carries no amount. */
@@ -597,3 +637,66 @@ export interface PartyCase {
 
 export const listPartyCases = (partyId: string, signal?: AbortSignal): Promise<PartyCase[]> =>
   api(`/api/v1/parties/${encodeURIComponent(partyId)}/cases`, signal === undefined ? {} : { signal });
+
+/** One status of the approved list with the statuses an ordinary change may lead to (LD-076). */
+export interface LitigationReference {
+  status: LitigationStatus;
+  code: string;
+  main: string;
+  final: boolean;
+  needsNextHearing: boolean;
+  waiting: boolean;
+  next: LitigationStatus[];
+}
+
+/** One recorded change of the status of a case. */
+export interface LitigationEntry {
+  id: string;
+  fromStatus: LitigationStatus | null;
+  toStatus: LitigationStatus;
+  changedAt: string;
+  changedByName: string | null;
+  nextHearingOn: string | null;
+  waitingParty: string | null;
+  waitingUntil: string | null;
+  note: string | null;
+  overrideReason: string | null;
+}
+
+export function getLitigationReference(signal?: AbortSignal): Promise<LitigationReference[]> {
+  return api('/api/v1/litigation-statuses', signal === undefined ? {} : { signal });
+}
+
+export function getLitigationHistory(id: string, signal?: AbortSignal): Promise<LitigationEntry[]> {
+  return api(`${BASE}/${encodeURIComponent(id)}/litigation-status/history`, signal === undefined ? {} : { signal });
+}
+
+export interface LitigationChange {
+  status: LitigationStatus;
+  nextHearingOn: string;
+  waitingParty: string;
+  waitingUntil: string;
+  note: string;
+  overrideReason: string;
+}
+
+export function changeLitigationStatus(
+  id: string,
+  change: LitigationChange,
+  version: number,
+  acknowledgeOpenItems = false,
+): Promise<LegalCase> {
+  return api(`${BASE}/${encodeURIComponent(id)}/litigation-status`, {
+    method: 'POST',
+    body: {
+      status: change.status,
+      nextHearingOn: blankToNull(change.nextHearingOn),
+      waitingParty: blankToNull(change.waitingParty),
+      waitingUntil: blankToNull(change.waitingUntil),
+      note: blankToNull(change.note),
+      overrideReason: blankToNull(change.overrideReason),
+      version,
+      ...(acknowledgeOpenItems ? { acknowledgeOpenItems: true } : {}),
+    },
+  });
+}
