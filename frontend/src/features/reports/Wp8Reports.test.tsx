@@ -127,6 +127,18 @@ function familyTable(extra: Partial<FamilyTable> = {}): FamilyTable {
 }
 
 describe('dashboard indicators', () => {
+  it('ignores an indicator the server still answers but the screen no longer has (the removed risk indicator)', async () => {
+    const removed = { ...figure('TOTAL_CASES', 7), code: 'HIGH_RISK_CASES' } as unknown as IndicatorFigure;
+    backend(VIEWER, {
+      '/api/v1/reports/dashboard': () => jsonResponse({ ...DASHBOARD, indicators: [...(DASHBOARD.indicators ?? []), removed] }),
+    });
+    await renderAt('/');
+
+    const grid = await screen.findByRole('region', { name: 'Key indicators' });
+    expect(within(grid).getAllByRole('link').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
+  });
+
   it('shows the 13 indicators as links to their lists, with groups and an honest "not available yet"', async () => {
     backend(VIEWER, { '/api/v1/reports/dashboard': () => jsonResponse(DASHBOARD) });
     await renderAt('/');
