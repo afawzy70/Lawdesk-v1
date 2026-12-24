@@ -20,21 +20,22 @@ interface Props {
 }
 
 /**
- * Documents taken out of the case file are kept, with the reason they were taken out; those who manage documents may restore
- * them. LD-076: nothing is deleted for good.
+ * Documents taken out of the case file are kept, with the reason they were taken out; only a system administrator may restore
+ * them (with a reason); others ask through the approval cycle. LD-076: nothing is deleted for good.
  */
-export function WithdrawnDocuments({ caseId, onRestored, generation }: Props) {
+export function WithdrawnDocuments({ caseId, canAdminister = false, onRestored, generation }: Props) {
   const { t, locale } = useI18n();
   const withdrawn = useLoad(
     (signal) => api<CaseDocument[]>(`/api/v1/cases/${encodeURIComponent(caseId)}/documents/withdrawn`, { signal }),
     [caseId, generation],
   );
   const [message, setMessage] = useState<{ failed: boolean; key: MessageKey } | null>(null);
+  const [reasons, setReasons] = useState<Record<string, string>>({});
 
   const restore = async (d: CaseDocument) => {
     setMessage(null);
     try {
-      await restoreDocument(d.id, d.version);
+      await restoreDocument(d.id, d.version, (reasons[d.id] ?? '').trim());
       setMessage({ failed: false, key: 'wp5.doc.restored' });
       withdrawn.reload();
       onRestored();
@@ -60,9 +61,28 @@ export function WithdrawnDocuments({ caseId, onRestored, generation }: Props) {
               {t('wp5.doc.withdrawnReason', { reason: d.withdrawnReason ?? '' })}
             </p>
             <div className="archive-actions">
-              <button type="button" aria-label={t('wp5.doc.restoreLabel', { title: d.title })} onClick={() => void restore(d)}>
-                {t('wp5.doc.restore')}
-              </button>
+              {canAdminister ? (
+                <>
+                  <input
+                    aria-label={t('wp5.doc.restoreReason', { title: d.title })}
+                    value={reasons[d.id] ?? ''}
+                    maxLength={500}
+                    onChange={(e) => {
+                      setReasons({ ...reasons, [d.id]: e.target.value });
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={(reasons[d.id] ?? '').trim().length < 10}
+                    aria-label={t('wp5.doc.restoreLabel', { title: d.title })}
+                    onClick={() => void restore(d)}
+                  >
+                    {t('wp5.doc.restore')}
+                  </button>
+                </>
+              ) : (
+                <span className="archive-meta">{t('wp5.doc.restoreByAdmin')}</span>
+              )}
             </div>
           </li>
         ))}

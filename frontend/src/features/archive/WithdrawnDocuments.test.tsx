@@ -35,13 +35,22 @@ describe('withdrawn documents', () => {
     const user = userEvent.setup();
     let restored = 0;
     const backend = serve({ [`GET ${WITHDRAWN}`]: [doc()], 'POST /api/v1/documents/d1/restore': () => new Response(null, { status: 204 }) });
-    renderWith(<WithdrawnDocuments caseId={CASE} canAdminister={false} generation={0} onRestored={() => (restored += 1)} />);
+    renderWith(<WithdrawnDocuments caseId={CASE} canAdminister generation={0} onRestored={() => (restored += 1)} />);
     expect(await screen.findByText(/Reason: filed in the wrong case/)).toBeVisible();
     expect(screen.queryByRole('button', { name: /Delete .* permanently/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Restore Filed twice' })).toBeDisabled();
+    await user.type(screen.getByLabelText(/Reason for restoring Filed twice/), 'wrongly withdrawn document');
     await user.click(screen.getByRole('button', { name: 'Restore Filed twice' }));
     expect(await screen.findByText('The document is back in the case file.')).toBeVisible();
     expect(restored).toBe(1);
-    expect(backend.to('POST', '/api/v1/documents/d1/restore')[0]?.body).toEqual({ version: 7 });
+    expect(backend.to('POST', '/api/v1/documents/d1/restore')[0]?.body).toEqual({ version: 7, reason: 'wrongly withdrawn document' });
+  });
+
+  it('offers no restore to anyone but a system administrator', async () => {
+    serve({ [`GET ${WITHDRAWN}`]: [doc()] });
+    renderWith(<WithdrawnDocuments caseId={CASE} generation={0} onRestored={() => undefined} />);
+    expect(await screen.findByText(/Only a system administrator restores/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Restore Filed twice' })).not.toBeInTheDocument();
   });
 
   it('explains a refused restore and never offers a permanent deletion', async () => {
@@ -51,6 +60,7 @@ describe('withdrawn documents', () => {
       'POST /api/v1/documents/d1/restore': problem(422, { rule: 'DOCUMENT_LIMIT_REACHED' }),
     });
     renderWith(<WithdrawnDocuments caseId={CASE} canAdminister generation={0} onRestored={() => undefined} />);
+    await user.type(await screen.findByLabelText(/Reason for restoring Filed twice/), 'wrongly withdrawn document');
     await user.click(await screen.findByRole('button', { name: 'Restore Filed twice' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('already holds the most documents');
     expect(screen.queryByRole('button', { name: /permanently/ })).not.toBeInTheDocument();

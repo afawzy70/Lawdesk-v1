@@ -121,8 +121,8 @@ export const classifyDocument = (documentId: string, body: Classification) =>
 export const withdrawDocument = (documentId: string, reason: string, version: number) =>
   send<undefined>('POST', `/api/v1/documents/${enc(documentId)}/withdraw`, { reason, version });
 
-export const restoreDocument = (documentId: string, version: number) =>
-  send<undefined>('POST', `/api/v1/documents/${enc(documentId)}/restore`, { version });
+export const restoreDocument = (documentId: string, version: number, reason: string) =>
+  send<undefined>('POST', `/api/v1/documents/${enc(documentId)}/restore`, { version, reason });
 
 
 export const LINK_TYPES = ['CLAIM', 'DEFENSE', 'HEARING', 'JUDGMENT', 'TASK'] as const;
