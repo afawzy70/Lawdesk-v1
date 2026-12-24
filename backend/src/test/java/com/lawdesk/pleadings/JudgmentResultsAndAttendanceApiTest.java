@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 class JudgmentResultsAndAttendanceApiTest extends PleadingsTestSupport {
 
     private static String judgmentBody(String claimResults) {
-        return "{\"judgmentDate\":\"2026-09-28\",\"outcome\":\"PARTIAL\",\"final\":false"
+        return "{\"judgmentDate\":\"2026-09-28\",\"outcome\":\"PARTIAL\",\"effectOnAuthority\":\"PARTLY_AGAINST\",\"final\":false"
                 + (claimResults == null ? "" : ",\"claimResults\":[" + claimResults + "]") + "}";
     }
 
@@ -71,7 +71,7 @@ class JudgmentResultsAndAttendanceApiTest extends PleadingsTestSupport {
         UUID old = judgment(proceeding, "2026-09-28");
 
         put(everything(), "/api/v1/judgments/" + old,
-                "{\"judgmentDate\":\"2026-09-28\",\"outcome\":\"PARTIAL\",\"summary\":\"corrected\",\"final\":false,\"version\":0}")
+                "{\"judgmentDate\":\"2026-09-28\",\"outcome\":\"PARTIAL\",\"effectOnAuthority\":\"PARTLY_AGAINST\",\"summary\":\"corrected\",\"final\":false,\"version\":0}")
                 .andExpect(status().isOk());
     }
 

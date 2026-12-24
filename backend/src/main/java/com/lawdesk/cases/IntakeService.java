@@ -112,7 +112,7 @@ class IntakeService {
 
         IntakeRequest.FirstInstance stage = request.firstInstance();
         firstInstance.record(caseId, stage.courtId(), stage.courtCaseNumber(), stage.courtCaseYear(),
-                stage.filingDate(), stage.circuitId());
+                stage.filingDate(), stage.circuitId(), position.name());
 
         caseService.checkDetails(request.details());
         cases.setDetails(caseId, request.details());

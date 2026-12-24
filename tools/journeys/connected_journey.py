@@ -61,7 +61,7 @@ status, hearing = staff.call("POST", "/api/v1/proceedings/%s/hearings" % proceed
     "hearingDate": iso(today + datetime.timedelta(days=5)), "purpose": "PLEADING", "notes": "%s hearing" % word})
 check("a hearing is recorded", status, 201)
 status, judgment = manager.call("POST", "/api/v1/proceedings/%s/judgment" % proceeding, {
-    "judgmentDate": iso(server_today), "outcome": "PARTIAL", "summary": "%s judgment" % word, "final": False})
+    "judgmentDate": iso(server_today), "outcome": "PARTIAL", "effectOnAuthority": "PARTLY_AGAINST", "summary": "%s judgment" % word, "final": False})
 check("a judgment is recorded", status, 201)
 status, result = manager.call("PUT", "/api/v1/judgments/%s/claim-results" % judgment["id"], {
     "results": [{"claimId": claim["id"], "result": "PARTIAL"}]})

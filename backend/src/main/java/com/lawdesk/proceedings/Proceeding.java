@@ -2,6 +2,7 @@ package com.lawdesk.proceedings;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -12,6 +13,9 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Version;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import com.lawdesk.security.ActorRef;
 
@@ -48,6 +52,11 @@ class Proceeding {
     @Column(updatable = false)
     private UUID parentProceedingId;
 
+    /** LD-076: the capacities of the authority in this stage (null: not specified). */
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "authority_capacities", columnDefinition = "text[]")
+    private List<String> authorityCapacities;
+
     @Version
     private long version;
 
@@ -80,6 +89,14 @@ class Proceeding {
         this.courtCaseNumber = courtCaseNumber;
         this.courtCaseYear = courtCaseYear;
         this.filingDate = filingDate;
+    }
+
+    void capacities(List<String> authorityCapacities) {
+        this.authorityCapacities = authorityCapacities;
+    }
+
+    List<String> getAuthorityCapacities() {
+        return authorityCapacities;
     }
 
     void touch(ActorRef actor, Instant now) {

@@ -14,11 +14,15 @@ import {
   createSpecialDecision,
   DECISION_EFFECTS,
   DECISION_TYPES,
+  EFFECTS_ON_AUTHORITY,
   listCourtsPage,
   OUTCOMES,
+  STAGE_CAPACITIES,
   STAGES,
   type DecisionEffect,
+  type Capacity,
   type DecisionType,
+  type EffectOnAuthority,
   type Judgment,
   type Outcome,
   type Proceeding,
@@ -137,6 +141,8 @@ export function ProceedingForm({ caseId, automatedNo = null, proceedings, onSave
   const [year, setYear] = useState('');
   const [filingDate, setFilingDate] = useState('');
   const [parentId, setParentId] = useState('');
+  const [capacities, setCapacities] = useState<Capacity[]>([]);
+  const stageCapacities: readonly Capacity[] = stage === 'FIRST_INSTANCE' || stage === 'APPEAL' || stage === 'CASSATION' ? STAGE_CAPACITIES[stage] : [];
   // The ladder: an appeal follows a judged first instance, a cassation a judged appeal. The constitutional, enforcement
   // and grievance tracks follow any proceeding of the case (owner decision D2).
   const ladderParent: Stage | null = stage === 'APPEAL' ? 'FIRST_INSTANCE' : stage === 'CASSATION' ? 'APPEAL' : null;
@@ -153,6 +159,7 @@ export function ProceedingForm({ caseId, automatedNo = null, proceedings, onSave
         filingDate: blankToNull(filingDate),
         parentProceedingId: blankToNull(parentId),
         ...(circuitId === '' ? {} : { circuitId }),
+        ...(capacities.length === 0 ? {} : { authorityCapacities: capacities }),
       }),
     );
   };
@@ -178,6 +185,7 @@ export function ProceedingForm({ caseId, automatedNo = null, proceedings, onSave
             setCourtId('');
             setCircuitId('');
             setParentId('');
+            setCapacities([]);
           }}
         >
           {STAGES.map((s) => (
@@ -226,6 +234,26 @@ export function ProceedingForm({ caseId, automatedNo = null, proceedings, onSave
           searchLabel={t('proceedings.searchCourts')}
           chooseLabel={t('proceedings.choose')}
         />,
+      )}
+      {stageCapacities.length === 0 ? null : (
+        <fieldset className="judicial-field">
+          <legend>{t('proceedings.field.capacity')}</legend>
+          {stageCapacities.map((capacity) => (
+            <label key={capacity} className="judicial-field-inline">
+              <input
+                type="checkbox"
+                checked={capacities.includes(capacity)}
+                onChange={(event) => {
+                  const most = stage === 'APPEAL' ? 2 : 1;
+                  setCapacities((current) =>
+                    event.target.checked ? [...current, capacity].slice(-most) : current.filter((c) => c !== capacity),
+                  );
+                }}
+              />{' '}
+              {t(`proceedings.capacity.${capacity}`)}
+            </label>
+          ))}
+        </fieldset>
       )}
       <CircuitPicker
         courtId={courtId}
@@ -277,7 +305,7 @@ export function ProceedingForm({ caseId, automatedNo = null, proceedings, onSave
   );
 }
 
-const JUDGMENT_FIELDS = ['judgmentDate', 'outcome', 'summary'] as const;
+const JUDGMENT_FIELDS = ['judgmentDate', 'outcome', 'effectOnAuthority', 'summary'] as const;
 
 interface JudgmentFormProps {
   proceeding: Proceeding;
@@ -303,6 +331,7 @@ export function JudgmentForm({ proceeding, judgment, onSaved, onCancel }: Judgme
   );
   const [date, setDate] = useState(judgment?.judgmentDate ?? '');
   const [outcome, setOutcome] = useState<Outcome | ''>(judgment?.outcome ?? '');
+  const [effect, setEffect] = useState<EffectOnAuthority | ''>(judgment?.effectOnAuthority ?? '');
   const [isFinal, setFinal] = useState(judgment?.final ?? false);
   const [summary, setSummary] = useState(judgment?.summary ?? '');
   // Once the judgment is stored, a retry after a failed results save must not record it a second time.
@@ -315,6 +344,7 @@ export function JudgmentForm({ proceeding, judgment, onSaved, onCancel }: Judgme
       const input = {
         judgmentDate: blankToNull(date),
         outcome: outcome === '' ? null : outcome,
+        effectOnAuthority: effect === '' ? null : effect,
         final: isFinal,
         summary: blankToNull(summary),
       };
@@ -374,6 +404,24 @@ export function JudgmentForm({ proceeding, judgment, onSaved, onCancel }: Judgme
           {OUTCOMES.map((o) => (
             <option key={o} value={o}>
               {t(`proceedings.outcome.${o}`)}
+            </option>
+          ))}
+        </select>,
+      )}
+      {field(
+        'effectOnAuthority',
+        'proceedings.field.effectOnAuthority',
+        <select
+          {...form.control('effectOnAuthority')}
+          value={effect}
+          onChange={(event) => {
+            setEffect(event.target.value as EffectOnAuthority | '');
+          }}
+        >
+          <option value="">{t('proceedings.choose')}</option>
+          {EFFECTS_ON_AUTHORITY.map((e) => (
+            <option key={e} value={e}>
+              {t(`proceedings.effect.${e}`)}
             </option>
           ))}
         </select>,

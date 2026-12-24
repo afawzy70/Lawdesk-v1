@@ -288,6 +288,43 @@ describe('recording proceedings', () => {
     });
   });
 
+  it('records the capacity of the authority in the stage, both capacities for a cross appeal (LD-076)', async () => {
+    const user = userEvent.setup();
+    const fetchMock = serve({ proceedings: [FIRST], judgments: [JUDGMENT], onPost: () => jsonResponse(APPEAL, 201) });
+    renderStages();
+    await screen.findByRole('article', { name: 'First instance 100/2023' });
+    await user.click(screen.getByRole('button', { name: 'Record proceeding' }));
+    const form = screen.getByRole('form', { name: 'Record proceeding' });
+    expect(within(form).getByLabelText('Plaintiff')).toBeInTheDocument();
+    expect(within(form).queryByLabelText('Appellant')).not.toBeInTheDocument();
+    await user.selectOptions(within(form).getByLabelText('Stage'), 'APPEAL');
+    await within(form).findByRole('option', { name: 'Court APPEAL' });
+    await user.selectOptions(within(form).getByLabelText('Proceeding attacked'), 'p1');
+    await user.selectOptions(within(form).getByLabelText('Court'), 'court-APPEAL');
+    await user.type(within(form).getByLabelText('Case number at the court'), '7');
+    await user.type(within(form).getByLabelText('Year'), '2023');
+    await user.type(within(form).getByLabelText('Filing date'), '2023-07-01');
+    await user.click(within(form).getByLabelText('Appellant'));
+    await user.click(within(form).getByLabelText('Appellee'));
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved.');
+    expect(JSON.parse(calls(fetchMock, 'POST')[0]?.body as string)).toMatchObject({
+      stage: 'APPEAL',
+      authorityCapacities: ['APPELLANT', 'APPELLEE'],
+    });
+  });
+
+  it('shows the capacity of each stage and the effect of its judgment (LD-076)', async () => {
+    serve({
+      proceedings: [{ ...FIRST, authorityCapacities: ['DEFENDANT'] }],
+      judgments: [{ ...JUDGMENT, effectOnAuthority: 'PARTLY_AGAINST' }],
+    });
+    renderStages();
+    const first = await screen.findByRole('article', { name: 'First instance 100/2023' });
+    expect(within(first).getByText(/Capacity of the authority in this stage: Defendant/)).toBeInTheDocument();
+    expect(await within(first).findByText(/Effect of the judgment on the authority: Partly against the authority/)).toBeInTheDocument();
+  });
+
   it('explains that a cassation needs an appeal judgment when none exists', async () => {
     const user = userEvent.setup();
     serve({ proceedings: [FIRST, APPEAL], judgments: [JUDGMENT] });
@@ -387,6 +424,7 @@ describe('recording judgments and special decisions', () => {
     const form = within(appeal).getByRole('form', { name: 'Record judgment for 7/2023' });
     await user.type(within(form).getByLabelText('Judgment date'), '2023-12-01');
     await user.selectOptions(within(form).getByLabelText('Outcome'), 'IN_FAVOUR');
+    await user.selectOptions(within(form).getByLabelText('Effect of the judgment on the authority'), 'FULLY_FOR');
     await user.click(within(form).getByLabelText('Final judgment'));
     await user.type(within(form).getByLabelText('Summary'), 'Appeal accepted.');
     await user.click(within(form).getByRole('button', { name: 'Save' }));
@@ -397,6 +435,7 @@ describe('recording judgments and special decisions', () => {
     expect(JSON.parse(post?.body as string)).toEqual({
       judgmentDate: '2023-12-01',
       outcome: 'IN_FAVOUR',
+      effectOnAuthority: 'FULLY_FOR',
       final: true,
       summary: 'Appeal accepted.',
     });

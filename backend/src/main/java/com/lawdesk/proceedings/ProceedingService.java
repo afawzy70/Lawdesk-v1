@@ -89,6 +89,7 @@ class ProceedingService {
         Proceeding proceeding = new Proceeding(caseId, request.stage(), request.parentProceedingId(), actor,
                 JudicialRecords.now());
         place(proceeding, request.courtId(), request.courtCaseNumber(), request.courtCaseYear(), request.filingDate());
+        proceeding.capacities(AuthorityCapacity.checked(request.stage(), request.authorityCapacities()));
         Proceeding stored = store(proceeding);
         if (circuit != null) {
             circuits.set(stored.getId(), circuit.id(), actor.id());
@@ -131,6 +132,9 @@ class ProceedingService {
         }
         CircuitLinks.CircuitSummary circuit = chooseCircuit(id, court, request, actor);
         place(proceeding, request.courtId(), request.courtCaseNumber(), request.courtCaseYear(), request.filingDate());
+        if (request.authorityCapacities() != null) {
+            proceeding.capacities(AuthorityCapacity.checked(proceeding.getStage(), request.authorityCapacities()));
+        }
         proceeding.touch(actor, JudicialRecords.now());
         return ProceedingRequests.Response.of(store(proceeding), court, own.isPresent(), circuit);
     }

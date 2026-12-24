@@ -69,7 +69,7 @@ class PostJudgmentService {
             throw new BusinessRuleException(blocked, "judgment " + judgmentId + " cannot get a post-judgment record");
         }
         // Source section 5: favourable waits for the period to pass; against and partly in favour prepare an appeal.
-        String status = context.judgment().getOutcome() == Outcome.IN_FAVOUR ? "AWAITING_APPEAL_PERIOD" : "PREPARING_APPEAL";
+        String status = initialStatus(context.judgment());
         store.register(judgmentId, context.proceeding().getId(), context.caseId(), status, actor);
         store.addAuthority(judgmentId, context.caseId(), store.authorityName(context.caseId()), actor);
         int opponents = store.addOpponents(judgmentId, context.caseId(), null, null, actor);
@@ -156,9 +156,10 @@ class PostJudgmentService {
 
     /** Why this judgment cannot be registered, or null. */
     private String blockedBy(Context context) {
-        Outcome outcome = context.judgment().getOutcome();
         Stage stage = context.proceeding().getStage();
-        if (outcome != Outcome.IN_FAVOUR && outcome != Outcome.AGAINST && outcome != Outcome.PARTIAL) {
+        // LD-076 (owner decision): a judgment enters the record when it is wholly or partly against the authority, whatever its
+        // outcome; when the effect is not determined it enters too, and the researcher decides "no appeal" with the reason.
+        if (context.judgment().getEffectOnAuthority() == EffectOnAuthority.FULLY_FOR) {
             return Rules.OUTCOME_NOT_COVERED;
         }
         if (stage != Stage.FIRST_INSTANCE && stage != Stage.APPEAL && stage != Stage.CASSATION) {
@@ -166,6 +167,12 @@ class PostJudgmentService {
         }
         // An old record already marked final is not reopened by registering it.
         return context.judgment().isFinal() ? Rules.JUDGMENT_ALREADY_FINAL : null;
+    }
+
+    /** Against the authority, wholly or partly: an appeal is prepared; a judgment recorded before the effect existed keeps the old reading by outcome. */
+    static String initialStatus(Judgment judgment) {
+        boolean waits = judgment.getEffectOnAuthority() == null && judgment.getOutcome() == Outcome.IN_FAVOUR;
+        return waits ? "AWAITING_APPEAL_PERIOD" : "PREPARING_APPEAL";
     }
 
     static String appealType(Stage stage) {

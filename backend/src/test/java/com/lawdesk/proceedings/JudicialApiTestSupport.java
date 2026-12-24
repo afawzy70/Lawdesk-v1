@@ -104,9 +104,11 @@ abstract class JudicialApiTestSupport extends PostgresTestSupport {
     }
 
     static String judgment(String date, String outcome, String summary, Boolean isFinal) {
+        // LD-076: the effect on the authority is required; the tests read the outcome as the old rule did.
+        String effect = "IN_FAVOUR".equals(outcome) ? "FULLY_FOR" : "PARTIAL".equals(outcome) ? "PARTLY_AGAINST" : "FULLY_AGAINST";
         return """
-                {"judgmentDate":%s,"outcome":%s,"summary":%s,"final":%s}""".formatted(quote(date), quote(outcome),
-                quote(summary), isFinal == null ? "null" : isFinal.toString());
+                {"judgmentDate":%s,"outcome":%s,"effectOnAuthority":"%s","summary":%s,"final":%s}""".formatted(quote(date), quote(outcome),
+                effect, quote(summary), isFinal == null ? "null" : isFinal.toString());
     }
 
     static String quote(Object value) {

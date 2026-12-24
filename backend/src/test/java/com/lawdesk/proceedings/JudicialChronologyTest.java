@@ -279,7 +279,7 @@ class JudicialChronologyTest extends JudicialApiTestSupport {
         return put("/api/v1/judgments/" + id).with(as(CLERK, "clerk", Permission.JUDGMENT_MANAGE)).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"judgmentDate":"%s","outcome":"%s","final":false,"version":%d}"""
+                        {"judgmentDate":"%s","outcome":"%s","effectOnAuthority":"FULLY_AGAINST","final":false,"version":%d}"""
                         .formatted(date, outcome, version));
     }
 

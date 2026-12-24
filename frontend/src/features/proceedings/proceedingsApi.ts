@@ -12,6 +12,18 @@ export type Stage = (typeof STAGES)[number];
 export const OUTCOMES = ['IN_FAVOUR', 'AGAINST', 'PARTIAL', 'DISMISSED', 'INADMISSIBLE', 'NO_JURISDICTION', 'OTHER'] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 
+/** What a judgment means for the authority in its stage (LD-076); required when a judgment is recorded. */
+export const EFFECTS_ON_AUTHORITY = ['FULLY_FOR', 'FULLY_AGAINST', 'PARTLY_AGAINST'] as const;
+export type EffectOnAuthority = (typeof EFFECTS_ON_AUTHORITY)[number];
+
+/** The capacities of the authority a stage may hold (LD-076); an appeal may hold both, for a cross appeal. */
+export const STAGE_CAPACITIES = {
+  FIRST_INSTANCE: ['PLAINTIFF', 'DEFENDANT', 'INTERVENER'],
+  APPEAL: ['APPELLANT', 'APPELLEE'],
+  CASSATION: ['PETITIONER', 'RESPONDENT'],
+} as const;
+export type Capacity = 'PLAINTIFF' | 'DEFENDANT' | 'INTERVENER' | 'APPELLANT' | 'APPELLEE' | 'PETITIONER' | 'RESPONDENT';
+
 export const DECISION_TYPES = ['ENFORCEMENT_SUSPENSION', 'URGENT_MEASURE', 'OTHER'] as const;
 export type DecisionType = (typeof DECISION_TYPES)[number];
 
@@ -36,6 +48,8 @@ export interface Proceeding {
   updatedAt: string;
   /** The judicial circuit chosen for this proceeding (LD-060), if any. */
   circuit?: CircuitSummary | null;
+  /** The capacity of the authority in this stage (LD-076); absent or null when not specified. */
+  authorityCapacities?: Capacity[] | null;
 }
 
 /** The extended judgment of LD-051 (section 9); every field is null until recorded. */
@@ -63,6 +77,8 @@ export interface Judgment {
   caseId: string;
   judgmentDate: string;
   outcome: Outcome;
+  /** Absent on judgments recorded before LD-076. */
+  effectOnAuthority?: EffectOnAuthority | null;
   summary: string | null;
   final: boolean;
   /** Absent in answers of servers older than LD-051. */
@@ -117,6 +133,8 @@ export interface ProceedingInput {
   filingDate: string | null;
   parentProceedingId: string | null;
   circuitId?: string | null;
+  /** LD-076: the capacity of the authority in this stage; at most two for an appeal, one elsewhere. */
+  authorityCapacities?: Capacity[];
 }
 
 export function createProceeding(caseId: string, input: ProceedingInput): Promise<Proceeding> {
@@ -126,6 +144,7 @@ export function createProceeding(caseId: string, input: ProceedingInput): Promis
 export interface JudgmentInput {
   judgmentDate: string | null;
   outcome: Outcome | null;
+  effectOnAuthority: EffectOnAuthority | null;
   final: boolean;
   summary: string | null;
   /** Left out, the extended fields are untouched; given, it replaces all of them. */

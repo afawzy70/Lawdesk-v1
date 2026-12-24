@@ -58,6 +58,8 @@ final class JudgmentRequests {
     record Create(
             @NotNull @PastOrPresent LocalDate judgmentDate,
             @NotNull Outcome outcome,
+            /** LD-076: required for the judgment of every stage. */
+            @NotNull EffectOnAuthority effectOnAuthority,
             @Size(max = 4000) String summary,
             @JsonProperty("final") Boolean finalJudgment,
             @Valid Details details,
@@ -67,13 +69,14 @@ final class JudgmentRequests {
     record Update(
             @NotNull @PastOrPresent LocalDate judgmentDate,
             @NotNull Outcome outcome,
+            @NotNull EffectOnAuthority effectOnAuthority,
             @Size(max = 4000) String summary,
             @JsonProperty("final") Boolean finalJudgment,
             @Valid Details details,
             @NotNull Long version) {
 
         Create decision() {
-            return new Create(judgmentDate, outcome, summary, finalJudgment, details, null);
+            return new Create(judgmentDate, outcome, effectOnAuthority, summary, finalJudgment, details, null);
         }
     }
 
@@ -93,13 +96,14 @@ final class JudgmentRequests {
     record AppealDeadlineBody(UUID deadlineId) {
     }
 
-    record Response(UUID id, UUID proceedingId, UUID caseId, LocalDate judgmentDate, Outcome outcome, String summary,
+    record Response(UUID id, UUID proceedingId, UUID caseId, LocalDate judgmentDate, Outcome outcome,
+            EffectOnAuthority effectOnAuthority, String summary,
             @JsonProperty("final") boolean finalJudgment, DetailsView details, AppealDeadlineView appealDeadline,
             long version, Instant createdAt, Instant updatedAt) {
 
         static Response of(Judgment j, UUID caseId, DetailsView details, AppealDeadlineView appealDeadline) {
             return new Response(j.getId(), j.getProceedingId(), caseId, j.getJudgmentDate(), j.getOutcome(),
-                    j.getSummary(), j.isFinal(), details, appealDeadline, j.getVersion(), j.getCreatedAt(),
+                    j.getEffectOnAuthority(), j.getSummary(), j.isFinal(), details, appealDeadline, j.getVersion(), j.getCreatedAt(),
                     j.getUpdatedAt());
         }
     }

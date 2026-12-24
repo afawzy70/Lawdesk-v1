@@ -81,7 +81,7 @@ check("the lead times are an explicit choice: unconfigured means no leadDays at 
 
 # --- (a) a manual deadline is not official until a competent member approves it ----------------------------------------------
 status, judgment = manager.call("POST", "/api/v1/proceedings/%s/judgment" % proceeding, {
-    "judgmentDate": iso(today), "outcome": "PARTIAL", "summary": "حكم اختباري (%s)" % MARK, "final": False})
+    "judgmentDate": iso(today), "outcome": "PARTIAL", "effectOnAuthority": "PARTLY_AGAINST", "summary": "حكم اختباري (%s)" % MARK, "final": False})
 check("a synthetic judgment is recorded as a source", status, 201)
 due = iso(today + datetime.timedelta(days=30))
 status, manual = staff.call("POST", deadlines, {

@@ -21,8 +21,8 @@ class FirstInstanceIntake implements FirstInstanceRecorder {
     @Override
     @Transactional
     public void record(UUID caseId, UUID courtId, String courtCaseNumber, int courtCaseYear, LocalDate filingDate,
-            UUID circuitId) {
+            UUID circuitId, String authorityCapacity) {
         proceedings.create(caseId, new ProceedingRequests.Create(Stage.FIRST_INSTANCE, courtId, courtCaseNumber,
-                courtCaseYear, filingDate, null, circuitId));
+                courtCaseYear, filingDate, null, circuitId, authorityCapacity == null ? null : java.util.List.of(authorityCapacity)));
     }
 }

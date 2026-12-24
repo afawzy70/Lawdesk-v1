@@ -141,7 +141,7 @@ class JudgmentService {
             throw new BusinessRuleException(Rules.JUDGMENT_BEFORE_FILING, "the judgment precedes the filing");
         }
         String summary = request.summary() == null || request.summary().isBlank() ? null : request.summary().trim();
-        judgment.decide(request.judgmentDate(), request.outcome(), summary, Boolean.TRUE.equals(request.finalJudgment()));
+        judgment.decide(request.judgmentDate(), request.outcome(), request.effectOnAuthority(), summary, Boolean.TRUE.equals(request.finalJudgment()));
     }
 
     /** Flushes now, so a concurrent second judgment becomes a 409 instead of a failure at commit. */

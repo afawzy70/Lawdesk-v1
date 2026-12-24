@@ -88,7 +88,7 @@ class PostJudgmentApiTest extends JudicialApiTestSupport {
 
     @Test
     void theStatusFollowsTheOutcomeAndEveryOpponentIsALitigantOfItsOwn() throws Exception {
-        String[][] cases = {{"1", "IN_FAVOUR", "AWAITING_APPEAL_PERIOD"}, {"2", "AGAINST", "PREPARING_APPEAL"},
+        String[][] cases = {{"1", "DISMISSED", "PREPARING_APPEAL"}, {"2", "AGAINST", "PREPARING_APPEAL"},
                 {"3", "PARTIAL", "PREPARING_APPEAL"}};
         for (String[] row : cases) {
             Judged judged = judged(row[0], row[1], false, "خصم أ", "خصم ب");
@@ -111,16 +111,29 @@ class PostJudgmentApiTest extends JudicialApiTestSupport {
     }
 
     @Test
-    void anOutcomeOutsideTheSourceOrAFinalOldJudgmentIsRefusedWithoutWriting() throws Exception {
-        Judged dismissed = judged("4", "DISMISSED", false);
+    void aJudgmentWhollyForTheAuthorityOrAFinalOldJudgmentIsRefusedWithoutWriting() throws Exception {
+        Judged forTheAuthority = judged("4", "IN_FAVOUR", false);
         Judged alreadyFinal = judged("5", "AGAINST", true);
 
-        register(dismissed.judgment()).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.rule").value("OUTCOME_NOT_COVERED"));
+        register(forTheAuthority.judgment()).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.rule").value("OUTCOME_NOT_COVERED"));
         register(alreadyFinal.judgment()).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.rule").value("JUDGMENT_ALREADY_FINAL"));
         read(alreadyFinal.judgment()).andExpect(jsonPath("$.blockedBy").value("JUDGMENT_ALREADY_FINAL"));
         assertThat(rows("judgment_procedural")).isZero();
         assertThat(rows("judgment_litigant")).isZero();
+    }
+
+    @Test
+    void anyOutcomeAgainstTheAuthorityEntersTheRecordAndAnUndeterminedEffectEntersToo() throws Exception {
+        for (String outcome : new String[] {"INADMISSIBLE", "NO_JURISDICTION", "OTHER"}) {
+            Judged judged = judged(outcome.substring(0, 1) + "1", outcome, false);
+            register(judged.judgment()).andExpect(status().isCreated()).andExpect(jsonPath("$.proceduralStatus").value("PREPARING_APPEAL"));
+        }
+        // a judgment recorded before the effect existed has none: it enters, and the researcher decides
+        Judged legacy = judged("6", "IN_FAVOUR", false);
+        jdbc.update("update judgment set effect_on_authority = null where id = ?", legacy.judgment());
+        register(legacy.judgment()).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.proceduralStatus").value("AWAITING_APPEAL_PERIOD"));
     }
 
     @Test
@@ -189,8 +202,8 @@ class PostJudgmentApiTest extends JudicialApiTestSupport {
         Judged judged = judged("9", "AGAINST", false);
         register(judged.judgment()).andExpect(status().isCreated());
         String url = "/api/v1/judgments/" + judged.judgment();
-        for (String change : new String[] {"\"2025-04-20\",\"outcome\":\"AGAINST\",\"final\":true",
-                "\"2025-04-20\",\"outcome\":\"IN_FAVOUR\",\"final\":false", "\"2025-04-21\",\"outcome\":\"AGAINST\",\"final\":false"}) {
+        for (String change : new String[] {"\"2025-04-20\",\"outcome\":\"AGAINST\",\"effectOnAuthority\":\"FULLY_AGAINST\",\"final\":true",
+                "\"2025-04-20\",\"outcome\":\"IN_FAVOUR\",\"effectOnAuthority\":\"FULLY_FOR\",\"final\":false", "\"2025-04-21\",\"outcome\":\"AGAINST\",\"effectOnAuthority\":\"FULLY_AGAINST\",\"final\":false"}) {
             mvc.perform(put(url).with(as(CLERK, "clerk", Permission.JUDGMENT_MANAGE)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"judgmentDate\":" + change + ",\"version\":0}"))
                     .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.rule").value("JUDGMENT_R6_MANAGED"));
@@ -203,7 +216,7 @@ class PostJudgmentApiTest extends JudicialApiTestSupport {
                 .hasMessageContaining("post-judgment record");
         // the summary stays editable
         mvc.perform(put(url).with(as(CLERK, "clerk", Permission.JUDGMENT_MANAGE)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"judgmentDate\":\"2025-04-20\",\"outcome\":\"AGAINST\",\"summary\":\"note\",\"final\":false,\"version\":0}"))
+                        .content("{\"judgmentDate\":\"2025-04-20\",\"outcome\":\"AGAINST\",\"effectOnAuthority\":\"FULLY_AGAINST\",\"summary\":\"note\",\"final\":false,\"version\":0}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.summary").value("note"));
     }
 

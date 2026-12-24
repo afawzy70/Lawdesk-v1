@@ -117,7 +117,7 @@ def workflow(backend, report, n, admin_name="admin"):
     proceeding = ok("POST", "/api/v1/cases/%s/proceedings" % cid, {"stage": "FIRST_INSTANCE", "courtId": court.get("id"),
                     "courtCaseNumber": str(100 + n), "courtCaseYear": 2026, "filingDate": "2026-01-12"})
     judgment = ok("POST", "/api/v1/proceedings/%s/judgment" % proceeding.get("id"),
-                  {"judgmentDate": "2026-02-01", "outcome": "AGAINST", "summary": "drill"})
+                  {"judgmentDate": "2026-02-01", "outcome": "AGAINST", "effectOnAuthority": "FULLY_AGAINST", "summary": "drill"})
     deadline = ok("POST", "/api/v1/cases/%s/deadlines" % cid, {"sourceType": "JUDGMENT", "sourceId": judgment.get("id"),
                   "dueOn": "2026-03-01", "action": "appeal"})
     ok("PUT", "/api/v1/judgments/%s/appeal-deadline" % judgment.get("id"), {"deadlineId": deadline.get("id")})

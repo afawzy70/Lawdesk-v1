@@ -2,6 +2,7 @@ package com.lawdesk.proceedings;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.validation.constraints.Max;
@@ -29,7 +30,9 @@ final class ProceedingRequests {
             @NotNull @PastOrPresent LocalDate filingDate,
             UUID parentProceedingId,
             /** Optional judicial circuit of the court (LD-060); it must belong to {@code courtId}. */
-            UUID circuitId) {
+            UUID circuitId,
+            /** LD-076: the capacity of the authority in this stage; optional. */
+            List<String> authorityCapacities) {
     }
 
     /** Stage and parent are fixed once recorded; court, number, year and filing date can be corrected. */
@@ -41,19 +44,21 @@ final class ProceedingRequests {
             @NotNull Long version,
             /** LD-060: omitted keeps the recorded circuit; a value replaces it; {@code clearCircuit} removes it. */
             UUID circuitId,
-            Boolean clearCircuit) {
+            Boolean clearCircuit,
+            /** LD-076: replaces the capacities when given (an empty list clears them). */
+            List<String> authorityCapacities) {
     }
 
     record Response(UUID id, UUID caseId, Stage stage, UUID courtId, String courtCode, String courtNameAr,
             String courtNameEn, String courtCaseNumber, int courtCaseYear, LocalDate filingDate,
             UUID parentProceedingId, boolean hasJudgment, long version, Instant createdAt, Instant updatedAt,
-            CircuitLinks.CircuitSummary circuit) {
+            CircuitLinks.CircuitSummary circuit, List<String> authorityCapacities) {
 
         static Response of(Proceeding p, Court court, boolean hasJudgment, CircuitLinks.CircuitSummary circuit) {
             return new Response(p.getId(), p.getCaseId(), p.getStage(), p.getCourtId(), court.getCode(),
                     court.getNameAr(), court.getNameEn(), p.getCourtCaseNumber(), p.getCourtCaseYear(),
                     p.getFilingDate(), p.getParentProceedingId(), hasJudgment, p.getVersion(), p.getCreatedAt(),
-                    p.getUpdatedAt(), circuit);
+                    p.getUpdatedAt(), circuit, p.getAuthorityCapacities());
         }
     }
 }
