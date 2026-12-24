@@ -40,7 +40,7 @@ const FIGURES: DashboardReport = {
     to: '2026-10-31',
     recorded: 12,
     final: 5,
-    byOutcome: { IN_FAVOUR: 6, AGAINST: 3, PARTIAL: 2, DISMISSED: 1, OTHER: 0 },
+    byOutcome: { IN_FAVOUR: 6, AGAINST: 3, PARTIAL: 2, DISMISSED: 1, INADMISSIBLE: 0, NO_JURISDICTION: 0, OTHER: 0 },
   },
   operations: {
     hearingsThisWeek: 5,
@@ -143,6 +143,8 @@ describe('dashboard with real figures (LD-030)', () => {
       'Against the client3',
       'Partly in favour2',
       'Dismissed1',
+      'Inadmissible0',
+      'No jurisdiction0',
       'Other0',
     ]);
   });

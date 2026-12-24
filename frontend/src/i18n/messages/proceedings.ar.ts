@@ -23,6 +23,8 @@ export const proceedingsAr: Record<keyof typeof proceedingsEn, string> = {
   'proceedings.outcome.AGAINST': 'ضد الموكل',
   'proceedings.outcome.PARTIAL': 'لصالح الموكل جزئيًا',
   'proceedings.outcome.DISMISSED': 'رفض الدعوى',
+  'proceedings.outcome.INADMISSIBLE': 'عدم قبول',
+  'proceedings.outcome.NO_JURISDICTION': 'عدم اختصاص',
   'proceedings.outcome.OTHER': 'أخرى',
   'proceedings.decisions': 'القرارات الخاصة',
   'proceedings.decision': '{type}: {effect}، {date}',

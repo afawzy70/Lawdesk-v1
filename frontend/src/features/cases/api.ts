@@ -188,6 +188,7 @@ export interface CaseListItem {
   status: CaseStatus;
   openedOn: string;
   updatedAt: string;
+  litigationStatus?: LitigationStatus | null;
 }
 
 /** The shared list shape (architecture/CONTRACTS.md §4). */
@@ -203,6 +204,8 @@ export interface CaseSearch {
   q?: string;
   status?: CaseStatus;
   caseType?: CaseType;
+  /** LD-076: a status of the approved list, or NONE for the cases that have none yet. */
+  litigationStatus?: LitigationStatus | 'NONE';
   page?: number;
 }
 
@@ -236,6 +239,7 @@ export function caseQuery(search: CaseSearch): string {
   if (q !== '') params.set('q', q);
   if (search.status !== undefined) params.set('status', search.status);
   if (search.caseType !== undefined) params.set('caseType', search.caseType);
+  if (search.litigationStatus !== undefined) params.set('litigationStatus', search.litigationStatus);
   if (search.page !== undefined && search.page > 0) params.set('page', String(search.page));
   const query = params.toString();
   return query === '' ? '' : `?${query}`;
@@ -666,7 +670,12 @@ export interface LitigationChange {
   overrideReason: string;
 }
 
-export function changeLitigationStatus(id: string, change: LitigationChange, version: number): Promise<LegalCase> {
+export function changeLitigationStatus(
+  id: string,
+  change: LitigationChange,
+  version: number,
+  acknowledgeOpenItems = false,
+): Promise<LegalCase> {
   return api(`${BASE}/${encodeURIComponent(id)}/litigation-status`, {
     method: 'POST',
     body: {
@@ -677,6 +686,7 @@ export function changeLitigationStatus(id: string, change: LitigationChange, ver
       note: blankToNull(change.note),
       overrideReason: blankToNull(change.overrideReason),
       version,
+      ...(acknowledgeOpenItems ? { acknowledgeOpenItems: true } : {}),
     },
   });
 }

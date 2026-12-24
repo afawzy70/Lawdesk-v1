@@ -36,15 +36,17 @@ class LitigationStatusService {
     private final CaseAccessPolicy access;
     private final AuditLog audit;
     private final JdbcClient jdbc;
+    private final CaseClosingCheck closing;
 
     LitigationStatusService(CaseRepository cases, CaseTimeline timeline, CurrentActor currentActor,
-            CaseAccessPolicy access, AuditLog audit, JdbcClient jdbc) {
+            CaseAccessPolicy access, AuditLog audit, JdbcClient jdbc, CaseClosingCheck closing) {
         this.cases = cases;
         this.timeline = timeline;
         this.currentActor = currentActor;
         this.access = access;
         this.audit = audit;
         this.jdbc = jdbc;
+        this.closing = closing;
     }
 
     List<LitigationStatusRequests.Reference> reference() {
@@ -57,8 +59,8 @@ class LitigationStatusService {
         access.requireView(id);
         LegalCase current = cases.find(id).orElseThrow(() -> new NotFoundException("case"));
         access.requireDistribute(id, Permission.CASE_STATUS_CHANGE);
-        if (current.status().detailsReadOnly()) {
-            throw new BusinessRuleException(CaseService.CASE_READ_ONLY, "case " + id + " is " + current.status());
+        if (current.status() == CaseStatus.ARCHIVED) {
+            throw new BusinessRuleException(CaseService.CASE_READ_ONLY, "case " + id + " is archived");
         }
         if (current.version() != request.version()) {
             throw new ConflictException("case " + id + " has changed since version " + request.version());
@@ -101,7 +103,26 @@ class LitigationStatusService {
                 throw new FieldErrorException("waitingUntil", "FutureOrPresent");
             }
         }
-        LegalCase changed = cases.changeLitigationStatus(id, request.version(), stored, to.name(), actor.id())
+        // The lifecycle status follows the status (owner decision). Ending a case still passes the closing check, and
+        // reopening a closed one still needs a reason, exactly as when the lifecycle status was changed by hand.
+        CaseStatus lifecycle = to.lifecycle();
+        boolean ends = lifecycle == CaseStatus.CLOSED || lifecycle == CaseStatus.ARCHIVED;
+        String acknowledged = "";
+        if (ends && current.status() != lifecycle) {
+            CaseClosingCheck.Result open = closing.of(id);
+            if (open.hasWarnings()) {
+                if (!Boolean.TRUE.equals(request.acknowledgeOpenItems())) {
+                    throw new BusinessRuleException(CaseService.CLOSING_OPEN_ITEMS, "the case still has open items: "
+                            + open.findings().stream().map(CaseClosingCheck.Finding::code).toList());
+                }
+                acknowledged = " [open items acknowledged: " + String.join(", ",
+                        open.findings().stream().map(f -> f.code() + "=" + f.count()).toList()) + "]";
+            }
+        }
+        if (current.status() == CaseStatus.CLOSED && !ends && request.note() == null) {
+            throw new BusinessRuleException(CaseService.REASON_REQUIRED, "reopening a closed case needs a reason");
+        }
+        LegalCase changed = cases.changeLitigationStatus(id, request.version(), stored, to.name(), lifecycle, actor.id())
                 .orElseThrow(() -> new ConflictException("case " + id + " has changed concurrently"));
         jdbc.sql("""
                 insert into case_status_history (case_id, from_status, to_status, changed_by, next_hearing_on,
@@ -115,6 +136,10 @@ class LitigationStatusService {
         timeline.append(id, CaseTimeline.CASE_LITIGATION_STATUS_CHANGED,
                 CaseTimeline.fit((from == null ? "—" : from.name()) + " -> " + to.name()
                         + (override ? " [administrator override: " + request.overrideReason() + "]" : "")), actor.id());
+        if (current.status() != lifecycle) {
+            timeline.append(id, CaseTimeline.CASE_STATUS_CHANGED, CaseTimeline.fit(current.status() + " -> " + lifecycle
+                    + " (follows the case status)" + acknowledged), actor.id());
+        }
         if (override) {
             audit.recordWithChange("CASE_STATUS_OVERRIDE", actor.id(), actor.username(), "CASE", id.toString(),
                     (from == null ? "-" : from.name()) + "->" + to.name());

@@ -95,6 +95,20 @@ public enum LitigationStatus {
         return needsNextHearing;
     }
 
+    /**
+     * The lifecycle status that follows from this status (owner decision, LD-076): before the lawsuit is open; filing, hearing,
+     * judgment and appeal, and execution are active; suspended or transferred is suspended; the four ending statuses close the
+     * case and the archive archives it. The lifecycle status is never set by hand for a case that has a status.
+     */
+    public CaseStatus lifecycle() {
+        return switch (main) {
+            case PRE_LITIGATION -> CaseStatus.OPEN;
+            case FILING, IN_COURT, JUDGMENT, EXECUTION -> CaseStatus.ACTIVE;
+            case SUSPENDED -> CaseStatus.SUSPENDED;
+            case CLOSED -> this == ARCHIVED ? CaseStatus.ARCHIVED : CaseStatus.CLOSED;
+        };
+    }
+
     /** A status of waiting: it records who must act and by when. */
     public boolean isWaiting() {
         return waiting;

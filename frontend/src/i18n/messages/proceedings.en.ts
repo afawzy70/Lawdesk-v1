@@ -21,6 +21,8 @@ export const proceedingsEn = {
   'proceedings.outcome.AGAINST': 'Against the client',
   'proceedings.outcome.PARTIAL': 'Partly in favour',
   'proceedings.outcome.DISMISSED': 'Dismissed',
+  'proceedings.outcome.INADMISSIBLE': 'Inadmissible',
+  'proceedings.outcome.NO_JURISDICTION': 'No jurisdiction',
   'proceedings.outcome.OTHER': 'Other',
   'proceedings.decisions': 'Special decisions',
   'proceedings.decision': '{type}: {effect}, {date}',

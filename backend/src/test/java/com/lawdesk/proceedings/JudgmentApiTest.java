@@ -76,6 +76,17 @@ class JudgmentApiTest extends JudicialApiTestSupport {
     }
 
     @Test
+    void inadmissibleAndNoJurisdictionAreOutcomesOfTheirOwn() throws Exception {
+        String[] outcomes = {"INADMISSIBLE", "NO_JURISDICTION"};
+        for (int i = 0; i < outcomes.length; i++) {
+            String outcome = outcomes[i];
+            UUID proceeding = firstInstance("9" + i, createCase(outcome));
+            mvc.perform(postJudgment(proceeding, "{\"judgmentDate\":\"2025-04-20\",\"outcome\":\"" + outcome + "\"}"))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.outcome").value(outcome));
+        }
+    }
+
+    @Test
     void listsTheJudgmentsOfOneCase() throws Exception {
         UUID caseId = createCase("Listed");
         UUID p1 = firstInstance("3", caseId);

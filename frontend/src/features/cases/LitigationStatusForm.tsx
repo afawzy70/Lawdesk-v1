@@ -4,9 +4,11 @@ import type { MessageKey } from '../../i18n/catalog';
 import { useI18n } from '../../i18n/I18nContext';
 import {
   changeLitigationStatus,
+  getClosingCheck,
   getLitigationHistory,
   getLitigationReference,
   LITIGATION_STATUSES,
+  type ClosingFinding,
   type LegalCase,
   type LitigationChange,
   type LitigationEntry,
@@ -36,6 +38,7 @@ const EMPTY: LitigationChange = {
 function explain(error: unknown): MessageKey {
   if (isStatus(error, 422, 'STATUS_TRANSITION_NOT_ALLOWED')) return 'litigation.notAllowed';
   if (isStatus(error, 422, 'STATUS_UNCHANGED')) return 'litigation.unchanged';
+  if (isStatus(error, 422, 'REASON_REQUIRED')) return 'litigation.reasonRequired';
   if (isStatus(error, 409)) return 'cases.edit.conflict';
   if (isStatus(error, 403)) return 'litigation.forbidden';
   if (isStatus(error, 400)) return 'litigation.missing';
@@ -55,6 +58,7 @@ export function LitigationStatusForm({ legalCase, editable, onChanged, onReload 
   const [override, setOverride] = useState(false);
   const [failure, setFailure] = useState<MessageKey | null>(null);
   const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState<ClosingFinding[] | null>(null);
   const canOverride = auth?.state.status === 'signedIn' && auth.state.me.permissions.includes('ROLE_MANAGE');
 
   useEffect(() => {
@@ -85,8 +89,8 @@ export function LitigationStatusForm({ legalCase, editable, onChanged, onReload 
     setValues({ ...values, ...patch });
   };
 
-  const submit = async (event: SyntheticEvent) => {
-    event.preventDefault();
+  const submit = async (event: SyntheticEvent | null, acknowledge = false) => {
+    event?.preventDefault();
     if (choice === '') {
       setFailure('litigation.missing');
       return;
@@ -98,10 +102,19 @@ export function LitigationStatusForm({ legalCase, editable, onChanged, onReload 
         legalCase.id,
         { ...values, status: choice, overrideReason: override ? values.overrideReason : '' },
         legalCase.version,
+        acknowledge,
       );
       onChanged();
     } catch (error) {
-      setFailure(explain(error));
+      if (isStatus(error, 422, 'CLOSING_OPEN_ITEMS_NOT_ACKNOWLEDGED')) {
+        try {
+          setOpen((await getClosingCheck(legalCase.id)).findings);
+        } catch (inner) {
+          setFailure(explain(inner));
+        }
+      } else {
+        setFailure(explain(error));
+      }
     } finally {
       setSaving(false);
     }
@@ -125,6 +138,25 @@ export function LitigationStatusForm({ legalCase, editable, onChanged, onReload 
                   {t('cases.edit.reload')}
                 </button>
               ) : null}
+            </div>
+          )}
+          {open === null ? null : (
+            <div className="case-alert" role="alert" aria-label={t('gap.closing.title')}>
+              <p>{t('gap.closing.title')}</p>
+              <ul>
+                {open.map((finding) => (
+                  <li key={finding.code}>{t(`gap.closing.${finding.code}` as MessageKey, { count: String(finding.count) })}</li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  void submit(null, true);
+                }}
+              >
+                {t('gap.closing.confirm')}
+              </button>
             </div>
           )}
           <div className="case-field">

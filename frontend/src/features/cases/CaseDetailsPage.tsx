@@ -172,6 +172,8 @@ function CaseDetails({ id }: { id: string }) {
         <div className="case-workspace-index">
           {archived ? (
             <p className="case-notice">{t('cases.details.archived')}</p>
+          ) : legalCase.details?.litigationStatus != null ? (
+            <p className="case-notice">{t('litigation.followsNote')}</p>
           ) : (
             <CaseStatusForm
               key={`${String(legalCase.version)}-${String(generation)}`}

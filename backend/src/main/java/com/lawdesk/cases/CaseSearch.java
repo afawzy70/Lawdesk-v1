@@ -17,6 +17,8 @@ record CaseSearch(
         @Size(max = 100) String q,
         List<CaseStatus> status,
         List<CaseType> caseType,
+        /** LD-076: a status of the approved list, or NONE for the cases that have none yet. */
+        @Pattern(regexp = "NONE|" + LitigationStatus.PATTERN) String litigationStatus,
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate openedFrom,
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate openedTo,
         @Min(0) Integer page,

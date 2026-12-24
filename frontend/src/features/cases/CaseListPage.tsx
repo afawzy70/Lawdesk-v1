@@ -9,6 +9,7 @@ import {
   CASE_STATUSES,
   CASE_TYPES,
   caseQuery,
+  LITIGATION_STATUSES,
   searchCases,
   type CaseListItem,
   type CaseSearch,
@@ -28,6 +29,9 @@ type Load =
   | { kind: 'failed'; message: MessageKey }
   | { kind: 'loaded'; result: PageResponse<CaseListItem> };
 
+/** The values of the status filter: a status of the approved list, or the cases that have none yet (LD-076). */
+const LITIGATION_FILTERS = ['NONE', ...LITIGATION_STATUSES] as const;
+
 function oneOf<T extends string>(values: readonly T[], value: string | null): T | undefined {
   return values.find((candidate) => candidate === value);
 }
@@ -38,10 +42,12 @@ function searchFrom(params: URLSearchParams): CaseSearch {
   const q = params.get('q')?.trim() ?? '';
   const status = oneOf(CASE_STATUSES, params.get('status'));
   const caseType = oneOf(CASE_TYPES, params.get('caseType'));
+  const litigation = oneOf(LITIGATION_FILTERS, params.get('litigationStatus'));
   const page = Number.parseInt(params.get('page') ?? '', 10);
   if (q !== '') search.q = q;
   if (status !== undefined) search.status = status;
   if (caseType !== undefined) search.caseType = caseType;
+  if (litigation !== undefined) search.litigationStatus = litigation;
   if (page > 0) search.page = page;
   return search;
 }
@@ -105,9 +111,11 @@ export function CaseListPage() {
     const q = text('q').trim();
     const status = oneOf(CASE_STATUSES, text('status'));
     const caseType = oneOf(CASE_TYPES, text('caseType'));
+    const litigation = oneOf(LITIGATION_FILTERS, text('litigationStatus'));
     if (q !== '') next.q = q;
     if (status !== undefined) next.status = status;
     if (caseType !== undefined) next.caseType = caseType;
+    if (litigation !== undefined) next.litigationStatus = litigation;
     navigate(next);
   };
 
@@ -156,6 +164,18 @@ export function CaseListPage() {
             ))}
           </select>
         </label>
+        <label>
+          {t('cases.field.litigation')}
+          <select name="litigationStatus" defaultValue={search.litigationStatus ?? ''}>
+            <option value="">{t('cases.list.anyLitigation')}</option>
+            <option value="NONE">{t('cases.list.noLitigation')}</option>
+            {LITIGATION_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {t(`details.litigation.${status}`)}
+              </option>
+            ))}
+          </select>
+        </label>
         <div className="case-actions">
           <button type="submit" className="primary">
             {t('cases.list.apply')}
@@ -193,6 +213,7 @@ export function CaseListPage() {
                   <th scope="col">{t('cases.field.title')}</th>
                   <th scope="col">{t('cases.field.caseType')}</th>
                   <th scope="col">{t('cases.field.status')}</th>
+                <th scope="col">{t('cases.field.litigation')}</th>
                   <th scope="col">{t('cases.field.openedOn')}</th>
                   <th scope="col">{t('cases.field.updatedAt')}</th>
                 </tr>
@@ -211,6 +232,9 @@ export function CaseListPage() {
                     <td data-label={t('cases.field.caseType')}>{t(`cases.type.${item.caseType}`)}</td>
                     <td data-label={t('cases.field.status')}>
                       <span className="case-status" data-status={item.status}>{t(`cases.status.${item.status}`)}</span>
+                    </td>
+                    <td data-label={t('cases.field.litigation')}>
+                      {item.litigationStatus == null ? t('cases.list.noLitigation') : t(`details.litigation.${item.litigationStatus}`)}
                     </td>
                     <td data-label={t('cases.field.openedOn')}>{formatDate(item.openedOn, locale)}</td>
                     <td data-label={t('cases.field.updatedAt')}>{formatDateTime(item.updatedAt, locale)}</td>

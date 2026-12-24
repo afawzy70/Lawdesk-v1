@@ -506,8 +506,10 @@ class CaseBoundEndpointsAccessTest extends PostgresTestSupport {
         int checked = 0;
         // Hand-built handlers go first: a DELETE or a withdrawal elsewhere in the walk would otherwise change the records they need.
         List<Map.Entry<RequestMappingInfo, HandlerMethod>> ordered = new ArrayList<>(mappings.getHandlerMethods().entrySet());
+        // LD-076: recording a status takes the lifecycle status out of manual hands, so that handler goes after the manual change.
         ordered.sort(java.util.Comparator.comparingInt(e -> BUILT_BODIES.keySet().stream()
-                .anyMatch(k -> k.startsWith(e.getValue().getBeanType().getSimpleName() + "#" + e.getValue().getMethod().getName() + " ")) ? 0 : 1));
+                .anyMatch(k -> k.startsWith(e.getValue().getBeanType().getSimpleName() + "#" + e.getValue().getMethod().getName() + " "))
+                ? (e.getValue().getBeanType().getSimpleName().equals("LitigationStatusController") ? 1 : 0) : 2));
         for (Map.Entry<RequestMappingInfo, HandlerMethod> entry : ordered) {
             if (!isApi(entry.getKey())) {
                 continue;

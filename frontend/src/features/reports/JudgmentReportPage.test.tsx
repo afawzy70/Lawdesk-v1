@@ -49,7 +49,7 @@ function report(items: JudgmentRow[], extra: Partial<JudgmentReport> = {}): Resp
     summary: {
       total: 2,
       final: 1,
-      byOutcome: { IN_FAVOUR: 0, AGAINST: 1, PARTIAL: 1, DISMISSED: 0, OTHER: 0 },
+      byOutcome: { IN_FAVOUR: 0, AGAINST: 1, PARTIAL: 1, DISMISSED: 0, INADMISSIBLE: 0, NO_JURISDICTION: 0, OTHER: 0 },
       byStage: { FIRST_INSTANCE: 1, APPEAL: 1, CASSATION: 0, CONSTITUTIONAL: 0, ENFORCEMENT: 0, GRIEVANCE: 0 },
     },
     ...extra,
@@ -109,6 +109,8 @@ describe('judgments report (LD-032)', () => {
       'Against the client1',
       'Partly in favour1',
       'Dismissed0',
+      'Inadmissible0',
+      'No jurisdiction0',
       'Other0',
       'First instance1',
       'Appeal1',

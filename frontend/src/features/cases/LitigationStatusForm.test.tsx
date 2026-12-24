@@ -43,13 +43,22 @@ const failure = (status: number, rule?: string) => () =>
 const caseWith = (litigationStatus: LitigationStatus | null) =>
   ({ id: 'c1', status: 'OPEN', version: 4, details: { litigationStatus } }) as unknown as LegalCase;
 
-function show(options: { status?: LitigationStatus | null; permissions?: Permission[] | null; editable?: boolean; post?: () => Response } = {}) {
-  const { status = 'ASSIGNED', permissions = [], editable = true, post = () => jsonResponse({}) } = options;
+function show(
+  options: {
+    status?: LitigationStatus | null;
+    permissions?: Permission[] | null;
+    editable?: boolean;
+    post?: () => Response;
+    closing?: { code: string; count: number }[];
+  } = {},
+) {
+  const { status = 'ASSIGNED', permissions = [], editable = true, post = () => jsonResponse({}), closing = [] } = options;
   const api = fakeApi({
     routes: {
       'GET /api/v1/litigation-statuses': () => jsonResponse(REFERENCE),
       'GET /api/v1/cases/c1/litigation-status/history': () => jsonResponse(HISTORY),
       'POST /api/v1/cases/c1/litigation-status': post,
+      'GET /api/v1/cases/c1/closing-check': () => jsonResponse({ findings: closing }),
     },
   });
   vi.stubGlobal('fetch', api);
@@ -148,6 +157,35 @@ describe('the status of a case', () => {
         expect(await screen.findByText(expected)).toBeInTheDocument();
       }
     }
+  });
+
+  it('shows the open items before a case is ended and ends it only after they are acknowledged', async () => {
+    const user = userEvent.setup();
+    let calls = 0;
+    const { bodies } = show({
+      post: () => (calls++ === 0 ? failure(422, 'CLOSING_OPEN_ITEMS_NOT_ACKNOWLEDGED')() : jsonResponse({})),
+      closing: [{ code: 'OPEN_TASK', count: 2 }],
+    });
+    const select = await screen.findByLabelText('New litigation status');
+    await screen.findByRole('option', { name: 'Under study' });
+    await user.selectOptions(select, 'UNDER_STUDY');
+    await user.click(screen.getByRole('button', { name: 'Change the case status' }));
+    expect(await screen.findByText(/open items/i)).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Close the case anyway' }));
+    await waitFor(() => {
+      expect(bodies()).toHaveLength(2);
+    });
+    expect(bodies()[1]).toMatchObject({ status: 'UNDER_STUDY', acknowledgeOpenItems: true });
+  });
+
+  it('asks for the reason when a closed case is reopened', async () => {
+    const user = userEvent.setup();
+    show({ post: failure(422, 'REASON_REQUIRED') });
+    const select = await screen.findByLabelText('New litigation status');
+    await screen.findByRole('option', { name: 'Under study' });
+    await user.selectOptions(select, 'UNDER_STUDY');
+    await user.click(screen.getByRole('button', { name: 'Change the case status' }));
+    expect(await screen.findByText('Reopening a closed case needs a note giving the reason.')).toBeInTheDocument();
   });
 
   it('lets an administrator leave the approved transitions, with a reason', async () => {

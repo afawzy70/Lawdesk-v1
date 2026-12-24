@@ -197,14 +197,15 @@ class CaseRepository {
     }
 
     /** LD-076: moves the procedural status if {@code expectedVersion} is still current and the status is still {@code from}. */
-    Optional<LegalCase> changeLitigationStatus(UUID id, long expectedVersion, String from, String to, UUID actor) {
+    Optional<LegalCase> changeLitigationStatus(UUID id, long expectedVersion, String from, String to, CaseStatus lifecycle,
+            UUID actor) {
         return jdbc.sql("""
                         update legal_case
-                        set litigation_status = :to, version = version + 1, updated_at = now(), updated_by = :actor
+                        set litigation_status = :to, status = :lifecycle, version = version + 1, updated_at = now(), updated_by = :actor
                         where id = :id and version = :version and litigation_status is not distinct from :from
                         returning\s""" + COLUMNS)
                 .param("id", id).param("version", expectedVersion).param("from", from, java.sql.Types.VARCHAR)
-                .param("to", to).param("actor", actor)
+                .param("to", to).param("lifecycle", lifecycle.name()).param("actor", actor)
                 .query(CaseRepository::row).optional();
     }
 
@@ -252,6 +253,14 @@ class CaseRepository {
             where.append(" and case_type in (:caseType)");
             params.put("caseType", search.caseType().stream().map(Enum::name).toList());
         }
+        if (search.litigationStatus() != null) {
+            if (search.litigationStatus().equals("NONE")) {
+                where.append(" and litigation_status is null");
+            } else {
+                where.append(" and litigation_status = :litigationStatus");
+                params.put("litigationStatus", search.litigationStatus());
+            }
+        }
         if (search.openedFrom() != null) {
             where.append(" and opened_on >= :openedFrom");
             params.put("openedFrom", search.openedFrom());
@@ -268,7 +277,7 @@ class CaseRepository {
         // doubled the time of every list (LD-058 performance run). Only a page past the end needs the count on its own.
         long[] counted = {-1};
         List<CaseListItem> items = jdbc.sql("""
-                        select id, reference_no, title, case_type, status, opened_on, updated_at, count(*) over () as total
+                        select id, reference_no, title, case_type, status, opened_on, updated_at, litigation_status, count(*) over () as total
                         from legal_case c""" + where + orderBy(search.sort()) + " limit :limit offset :offset")
                 .params(params)
                 .query((rs, rowNum) -> {
@@ -280,7 +289,8 @@ class CaseRepository {
                         CaseType.valueOf(rs.getString("case_type")),
                         CaseStatus.valueOf(rs.getString("status")),
                         rs.getObject("opened_on", LocalDate.class),
-                        rs.getObject("updated_at", OffsetDateTime.class).toInstant());
+                        rs.getObject("updated_at", OffsetDateTime.class).toInstant(),
+                        rs.getString("litigation_status"));
                 })
                 .list();
         long total = counted[0] >= 0 ? counted[0]

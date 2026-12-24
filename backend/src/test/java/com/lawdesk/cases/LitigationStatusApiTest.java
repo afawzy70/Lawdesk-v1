@@ -146,4 +146,64 @@ class LitigationStatusApiTest extends GovernmentIntakeTestSupport {
                 .andExpect(status().isBadRequest());
         assertThat(current()).isEqualTo("NEW");
     }
+
+    private String lifecycle() {
+        return jdbc.queryForObject("select status from legal_case where id = ?", String.class, caseId);
+    }
+
+    @Test
+    void theLifecycleStatusFollowsTheMainStatusAndIsNeverSetByHand() throws Exception {
+        move(member(), "\"status\":\"NEW\"").andExpect(status().isOk());
+        assertThat(lifecycle()).isEqualTo("OPEN");
+        move(member(), "\"status\":\"ASSIGNED\"").andExpect(status().isOk());
+        move(member(), "\"status\":\"UNDER_STUDY\"").andExpect(status().isOk());
+        move(member(), "\"status\":\"AWAITING_SERVICE\",\"nextHearingOn\":\"" + tomorrow + "\",\"waitingParty\":\"The court\",\"waitingUntil\":\""
+                + tomorrow + "\"").andExpect(status().isOk());
+        assertThat(lifecycle()).isEqualTo("ACTIVE");
+        move(member(), "\"status\":\"ACTIVE\",\"nextHearingOn\":\"" + tomorrow + "\"").andExpect(status().isOk());
+        move(member(), "\"status\":\"STAYED_PENDING\"").andExpect(status().isOk());
+        assertThat(lifecycle()).isEqualTo("SUSPENDED");
+        mvc.perform(post("/api/v1/cases/" + caseId + "/status").with(as(primary, "editor", Permission.CASE_VIEW, Permission.CASE_STATUS_CHANGE))
+                .with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"ACTIVE\",\"version\":" + version() + "}")).andExpect(status().isUnprocessableEntity());
+        assertThat(lifecycle()).isEqualTo("SUSPENDED");
+    }
+
+    @Test
+    void endingACaseClosesItAndReopeningNeedsAReason() throws Exception {
+        move(member(), "\"status\":\"SETTLED\"").andExpect(status().isOk());
+        assertThat(lifecycle()).isEqualTo("CLOSED");
+        move(member(), "\"status\":\"UNDER_EXECUTION\"").andExpect(status().isUnprocessableEntity());
+        move(member(), "\"status\":\"UNDER_EXECUTION\",\"note\":\"execution opened\"").andExpect(status().isOk());
+        assertThat(lifecycle()).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    void theArchiveArchivesTheCaseAndNothingChangesAfterIt() throws Exception {
+        move(member(), "\"status\":\"NEW\"").andExpect(status().isOk());
+        move(member(), "\"status\":\"ARCHIVED\"").andExpect(status().isOk());
+        assertThat(lifecycle()).isEqualTo("ARCHIVED");
+        move(administrator(), "\"status\":\"ASSIGNED\",\"overrideReason\":\"mistake\"").andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void anEndingStatusStopsAtTheOpenItemsOfTheClosingCheck() throws Exception {
+        jdbc.update("insert into task (case_id, title, assignee_id, created_by, updated_by) values (?, 'SYNTH-DOC open task', ?, ?, ?)",
+                caseId, primary, primary, primary);
+        move(member(), "\"status\":\"SETTLED\"").andExpect(status().isUnprocessableEntity());
+        assertThat(lifecycle()).isEqualTo("OPEN");
+        move(member(), "\"status\":\"SETTLED\",\"acknowledgeOpenItems\":true").andExpect(status().isOk());
+        assertThat(lifecycle()).isEqualTo("CLOSED");
+    }
+
+    @Test
+    void theListFindsTheCasesThatHaveNoStatusYet() throws Exception {
+        mvc.perform(get("/api/v1/cases?litigationStatus=NONE").with(as(primary, "viewer", Permission.CASE_VIEW)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1));
+        move(member(), "\"status\":\"NEW\"").andExpect(status().isOk());
+        mvc.perform(get("/api/v1/cases?litigationStatus=NONE").with(as(primary, "viewer", Permission.CASE_VIEW)))
+                .andExpect(jsonPath("$.totalItems").value(0));
+        mvc.perform(get("/api/v1/cases?litigationStatus=NEW").with(as(primary, "viewer", Permission.CASE_VIEW)))
+                .andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].litigationStatus").value("NEW"));
+    }
 }

@@ -24,13 +24,25 @@ of the matrix are the same 88, every status can be reached from the first one, a
   `AWAITING_NOTIFICATION`→`AWAITING_SERVICE`, `AWAITING_MEMO`→`AWAITING_BRIEF`, `STAYED`→`STAYED_PENDING`). Their meaning is
   unchanged. `legal_case` is therefore listed in `deploy/preflight/expected-data-changes.txt` for this release.
 
-## Points where the file and the system differ (reported to the owner)
+## Owner decisions applied
 
-1. The lifecycle status of a case (open, active, suspended, closed, archived) is kept as it is, with its closing checks. The two
-   are independent; nothing moves one when the other changes.
-2. Rule 2 (result of a judgment: for the authority, against it, partly for it, inadmissible, no jurisdiction, other): the
-   system has in favour, against, partial, dismissed and other. «No jurisdiction» has no value yet. Not changed here.
-3. Cases loaded earlier have no recorded next session as a record (it is in their notes), so the rule «a status needs the next
-   session» applies when their status is changed, not retroactively.
-4. Older cases (before LD-075) have no status until one is recorded.
-5. Rule 4 records the party and the deadline; reminders built on them are a later step.
+1. **The lifecycle status follows the status.** It is set from the main status of the recorded status and is never changed by
+   hand for a case that has one: before the lawsuit → open; filing, hearing, judgment and appeal, execution → active; suspended or
+   transferred → suspended; settled, abandoned, deemed void, lapsed → closed; closed / archived → archived. The closing checks are
+   unchanged: ending a case still shows the open items and needs them acknowledged, and reopening a closed case still needs a
+   reason. An archived case stays final and read-only, administrator included. V972 sets the lifecycle status of the cases that
+   already have a status in the same way.
+2. **Judgment outcomes.** `INADMISSIBLE` (عدم قبول) and `NO_JURISDICTION` (عدم اختصاص) are outcomes of their own, apart from
+   `DISMISSED` (رفض). The list is: in favour, against, partial, dismissed, inadmissible, no jurisdiction, other. The post-judgment
+   record covers only in favour, against and partial; the two new outcomes are, like dismissed, not covered (rule
+   `OUTCOME_NOT_COVERED`), so no appeal rule is invented for them.
+3. **Next session of loaded cases.** The condition applies when a status is changed. The date written in the notes of loaded cases
+   is to be moved into the next-session field; the cases without a clear date are listed for manual review.
+4. **Cases without a status.** `GET /api/v1/cases?litigationStatus=NONE` and a filter and a column on the case list.
+5. **Reminders** are a later step; the waiting party and the deadline are recorded now.
+
+## Still different from the file
+
+- Cases loaded earlier have no recorded next session as a record (see 3).
+- Older cases (before LD-075) have no status until one is recorded; the first recording may be any status.
+- An archived case cannot be left again, even with an administrator override, because archived cases are final in the system.

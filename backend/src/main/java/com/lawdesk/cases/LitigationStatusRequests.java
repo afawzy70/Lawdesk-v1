@@ -28,7 +28,9 @@ final class LitigationStatusRequests {
             @Size(max = 1000) String note,
             /** An administrator may leave the approved transitions, with the reason. */
             @Size(max = 500) String overrideReason,
-            @NotNull Long version) {
+            @NotNull Long version,
+            /** The case still has open items and the member has seen them (as when a case is closed). */
+            Boolean acknowledgeOpenItems) {
 
         Change {
             waitingParty = Text.trimToNull(waitingParty);

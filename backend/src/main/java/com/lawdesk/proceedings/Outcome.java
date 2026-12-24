@@ -6,5 +6,9 @@ public enum Outcome {
     AGAINST,
     PARTIAL,
     DISMISSED,
+    /** عدم قبول (LD-076): a result of its own, apart from dismissal. */
+    INADMISSIBLE,
+    /** عدم اختصاص (LD-076). */
+    NO_JURISDICTION,
     OTHER
 }

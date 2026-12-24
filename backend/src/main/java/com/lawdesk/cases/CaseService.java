@@ -33,6 +33,7 @@ class CaseService implements CaseLookup {
     static final String DATE_RANGE_INVALID = "DATE_RANGE_INVALID";
     static final String STATUS_TRANSITION_NOT_ALLOWED = "STATUS_TRANSITION_NOT_ALLOWED";
     static final String REASON_REQUIRED = "REASON_REQUIRED";
+    static final String STATUS_FOLLOWS_CASE_STATUS = "STATUS_FOLLOWS_CASE_STATUS";
     static final String CLOSING_OPEN_ITEMS = "CLOSING_OPEN_ITEMS_NOT_ACKNOWLEDGED";
     static final String MEMBER_NOT_ELIGIBLE = "MEMBER_NOT_ELIGIBLE";
 
@@ -231,6 +232,10 @@ class CaseService implements CaseLookup {
         ActorRef actor = currentActor.require();
         LegalCase current = get(id);
         access.requireDistribute(id, Permission.CASE_STATUS_CHANGE);
+        // LD-076 (owner decision): once a case has a status the lifecycle status follows it and is never set by hand.
+        if (current.details().litigationStatus() != null) {
+            throw new BusinessRuleException(STATUS_FOLLOWS_CASE_STATUS, "the lifecycle status follows the case status");
+        }
         CaseStatus target = CaseStatus.valueOf(request.status());
         if (current.version() != request.version()) {
             throw new ConflictException("case " + id + " has changed since version " + request.version());

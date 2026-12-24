@@ -9,7 +9,7 @@ import type { JudgmentDetailsInput, ClaimResultInput } from '../pleadings/api';
 export const STAGES = ['FIRST_INSTANCE', 'APPEAL', 'CASSATION', 'CONSTITUTIONAL', 'ENFORCEMENT', 'GRIEVANCE'] as const;
 export type Stage = (typeof STAGES)[number];
 
-export const OUTCOMES = ['IN_FAVOUR', 'AGAINST', 'PARTIAL', 'DISMISSED', 'OTHER'] as const;
+export const OUTCOMES = ['IN_FAVOUR', 'AGAINST', 'PARTIAL', 'DISMISSED', 'INADMISSIBLE', 'NO_JURISDICTION', 'OTHER'] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 
 export const DECISION_TYPES = ['ENFORCEMENT_SUSPENSION', 'URGENT_MEASURE', 'OTHER'] as const;

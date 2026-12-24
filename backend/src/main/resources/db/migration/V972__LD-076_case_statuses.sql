@@ -47,6 +47,16 @@ alter table legal_case add constraint legal_case_litigation_status_known check (
         'LAPSED',
         'ARCHIVED'));
 
+-- The lifecycle status follows the status (owner decision): it is set from the main status of the recorded status.
+update legal_case set status = case
+        when litigation_status in ('NEW', 'ASSIGNED', 'UNDER_STUDY', 'SETTLEMENT_TALKS') then 'OPEN'
+        when litigation_status in ('DRAFTING', 'AWAITING_FILING', 'FILED', 'AWAITING_SERVICE', 'ACTIVE', 'ADJOURNED', 'AWAITING_BRIEF', 'AWAITING_DOCUMENTS', 'REFERRED_TO_EXPERT', 'AWAITING_EXPERT_REPORT', 'REFERRED_TO_INVESTIGATION', 'RESERVED_FOR_JUDGMENT', 'JUDGMENT_POSTPONED', 'REOPENED_FOR_PLEADING', 'JUDGMENT_ISSUED', 'APPEAL_WINDOW', 'APPEALED', 'FINAL_JUDGMENT', 'UNDER_EXECUTION', 'EXECUTED') then 'ACTIVE'
+        when litigation_status in ('STAYED_PENDING', 'STAYED_BY_AGREEMENT', 'STAYED_AS_PENALTY', 'INTERRUPTED', 'STRUCK_OFF', 'TRANSFERRED', 'CONSOLIDATED') then 'SUSPENDED'
+        when litigation_status in ('SETTLED', 'ABANDONED', 'DEEMED_VOID', 'LAPSED') then 'CLOSED'
+        when litigation_status in ('ARCHIVED') then 'ARCHIVED'
+        else status end
+    where litigation_status is not null;
+
 create table case_status_history (
     id              uuid          primary key default gen_random_uuid(),
     case_id         uuid          not null references legal_case (id),
@@ -145,3 +155,8 @@ begin
 end $$;
 create trigger case_status_history_guard before update or delete on case_status_history
     for each row execute function case_status_history_is_history();
+
+-- Owner decision: "inadmissible" (عدم قبول) and "no jurisdiction" (عدم اختصاص) are outcomes of their own, apart from "dismissed".
+alter table judgment drop constraint judgment_outcome_known;
+alter table judgment add constraint judgment_outcome_known
+    check (outcome in ('IN_FAVOUR', 'AGAINST', 'PARTIAL', 'DISMISSED', 'INADMISSIBLE', 'NO_JURISDICTION', 'OTHER'));
