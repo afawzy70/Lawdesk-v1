@@ -18,7 +18,7 @@ const JUDGMENT = { id: 'j1', proceedingId: 'p1', caseId: 'c1', judgmentDate: '20
 const FORMER = { partyId: 'x1', name: 'Nile Trading', role: 'OPPONENT', side: 'DEFENDANT', joinedAt: '2025-01-01T00:00:00Z', leftAt: '2025-02-01T00:00:00Z' };
 const page = (items: unknown[]) => jsonResponse({ items, totalItems: items.length, totalPages: 1 });
 
-function show(permissions: string[], failPosts = 0) {
+function show(permissions: string[], failPosts = 0, failStatus = 409) {
   const posts: { path: string; body: Record<string, unknown> }[] = [];
   let failures = failPosts;
   const fetchDouble = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -30,7 +30,7 @@ function show(permissions: string[], failPosts = 0) {
       posts.push({ path, body: JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Record<string, unknown> });
       if (failures > 0) {
         failures -= 1;
-        return Promise.resolve(jsonResponse({ status: 409, title: 'Conflict' }, 409));
+        return Promise.resolve(jsonResponse({ status: failStatus, title: 'Failed' }, failStatus));
       }
       return Promise.resolve(path.endsWith('/restore') ? new Response(null, { status: 204 }) : jsonResponse({}));
     }
@@ -42,7 +42,7 @@ function show(permissions: string[], failPosts = 0) {
   });
   vi.stubGlobal('fetch', fetchDouble);
   let changed = 0;
-  render(
+  const view = render(
     <MemoryRouter initialEntries={['/?lang=en']}>
       <LocaleProvider>
         <AuthContext.Provider
@@ -56,7 +56,7 @@ function show(permissions: string[], failPosts = 0) {
       </LocaleProvider>
     </MemoryRouter>,
   );
-  return { posts, fetchDouble, changed: () => changed };
+  return { posts, fetchDouble, changed: () => changed, unmount: view.unmount };
 }
 
 describe('administrator corrections', () => {
@@ -136,5 +136,40 @@ describe('administrator corrections', () => {
     await user.click(restore);
     expect(await screen.findByText('The party is back on the case.')).toBeInTheDocument();
     expect(posts[0]).toEqual({ path: '/api/v1/cases/c1/parties/x1/restore', body: { reason: 'entered by mistake' } });
+  });
+
+  it('clears the fields again when no stage or judgment is chosen, and says so when the server fails', async () => {
+    const user = userEvent.setup();
+    show(['ROLE_MANAGE'], 1, 500);
+    await user.click(await screen.findByText('Administrator corrections'));
+    const form = screen.getByRole('form', { name: 'Correct a case number' });
+    const stage = await within(form).findByLabelText('Stage');
+    await user.selectOptions(stage, 'p1');
+    expect(within(form).getByLabelText('Case number')).toHaveValue('10');
+    await user.selectOptions(stage, '');
+    expect(within(form).getByLabelText('Case number')).toHaveValue('');
+
+    const judgment = screen.getByRole('form', { name: 'Correct a frozen judgment' });
+    const chooser = await within(judgment).findByLabelText('Judgment');
+    await user.selectOptions(chooser, 'j1');
+    expect(within(judgment).getByLabelText('Judgment date')).toHaveValue('2025-04-20');
+    await user.selectOptions(chooser, '');
+    expect(within(judgment).getByLabelText('Judgment date')).toHaveValue('');
+
+    await user.selectOptions(stage, 'p1');
+    await user.type(within(form).getByLabelText('Reason (at least 10 characters)'), 'typed wrongly at intake');
+    await user.click(within(form).getByRole('checkbox'));
+    await user.click(within(form).getByRole('button', { name: 'Apply the correction' }));
+    expect(await within(form).findByRole('alert')).not.toHaveTextContent('already recorded at this court');
+  });
+
+  it('ignores what arrives after the panel was closed', async () => {
+    const user = userEvent.setup();
+    const { unmount, fetchDouble } = show(['ROLE_MANAGE']);
+    await user.click(await screen.findByText('Administrator corrections'));
+    unmount();
+    await waitFor(() => {
+      expect(fetchDouble.mock.calls.length).toBeGreaterThan(2);
+    });
   });
 });

@@ -140,6 +140,7 @@ class ArchiveController {
     @PostMapping("/documents/{id}/restore")
     @PreAuthorize(Permission.Codes.ROLE_MANAGE)
     ResponseEntity<Void> restore(@PathVariable UUID id, @RequestBody Reason body) {
+        documents.get(id); // access first: someone who cannot see the case learns nothing, not even that the reason was wrong
         String why = body.reason() == null ? "" : body.reason().strip();
         if (why.length() < 10 || why.length() > 500) {
             throw new com.lawdesk.api.FieldErrorException("reason", "Size");
