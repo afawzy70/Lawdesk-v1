@@ -156,7 +156,9 @@ class DatabaseOwnershipTransferTest {
                 + " and tablename not in ('flyway_schema_history', 'app_release') order by 1", String.class)) {
             // LD-068 (V968) adds the CASE_REVIEW rows; every other row of the table must stay as it was.
             String keep = table.equals("role_permission") ? " where permission <> 'CASE_REVIEW'" : "";
-            result.put(table, admin.queryForObject("select count(*) || ':' || md5(coalesce(string_agg(t::text, ',' order by t::text), ''))"
+            // LD-075 (V971) adds the empty litigation_status column to legal_case; every earlier column must stay as it was.
+            String row = table.equals("legal_case") ? "(to_jsonb(t) - 'litigation_status')::text" : "t::text";
+            result.put(table, admin.queryForObject("select count(*) || ':' || md5(coalesce(string_agg(" + row + ", ',' order by " + row + "), ''))"
                     + " from lawdesk." + table + " t" + keep, String.class));
         }
         return result;
