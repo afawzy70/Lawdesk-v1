@@ -32,6 +32,11 @@ public interface ChangeTarget {
     /** The values the fields have now, as text. */
     Map<String, String> current(UUID targetId, UUID caseId, Set<String> fields);
 
+    /** A readable form of a stored value (for an id, its name); the value itself by default. */
+    default String label(String field, String value) {
+        return value;
+    }
+
     /** Refuses a proposed value that could never be applied (wrong shape, a duplicate); changes nothing. */
     void check(UUID targetId, UUID caseId, Map<String, String> proposed);
 

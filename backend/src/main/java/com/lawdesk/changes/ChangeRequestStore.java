@@ -136,7 +136,7 @@ class ChangeRequestStore {
                 select exists (
                   select 1 from legal_case c join app_user p on p.id = c.primary_member_id
                   where c.id = :case and (
-                        p.id = :user
+                        p.id = :user or c.alternate_member_id = :user
                      or p.direct_supervisor_id = :user
                      or (p.direct_supervisor_id is null and p.org_unit_id is not null and exists (
                            select 1 from app_user h join user_role ur on ur.user_id = h.id join app_role r on r.id = ur.role_id

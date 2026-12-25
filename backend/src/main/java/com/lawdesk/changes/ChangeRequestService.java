@@ -137,7 +137,7 @@ public class ChangeRequestService {
         for (Map.Entry<String, String> e : proposed.entrySet()) {
             String now = current.getOrDefault(e.getKey(), "");
             if (!now.equals(e.getValue())) {
-                changes.add(new ChangeRequests.Change(e.getKey(), now, e.getValue()));
+                changes.add(new ChangeRequests.Change(e.getKey(), now, e.getValue(), target.label(e.getKey(), now), target.label(e.getKey(), e.getValue())));
             }
         }
         if (changes.isEmpty()) {

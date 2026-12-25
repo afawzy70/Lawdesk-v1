@@ -34,7 +34,7 @@ create table change_request (
     constraint change_request_decision_complete
         check ((status = 'PENDING') = (decided_at is null) and (status = 'PENDING') = (decided_by is null)),
     constraint change_request_rejection_explained
-        check (status <> 'REJECTED' or length(btrim(coalesce(decision_reason, ''))) >= 5),
+        check (status <> 'REJECTED' or length(btrim(coalesce(decision_reason, ''))) >= 10),
     constraint change_request_not_decided_by_requester check (status not in ('APPROVED', 'REJECTED') or decided_by <> requested_by),
     constraint change_request_withdrawn_by_requester check (status <> 'WITHDRAWN' or decided_by = requested_by),
     constraint change_request_applied_only_when_approved check (applied_at is null or status = 'APPROVED')

@@ -157,4 +157,39 @@ class ChangeRequestApiTest extends ArchiveTestSupport {
         assertThat(count("select count(*) from change_request_event where request_id = ?::uuid and event = 'APPLY_FAILED'", id)).isOne();
         assertThat(count("select count(*) from change_request_event where request_id = ?::uuid and event = 'APPROVED'", id)).isZero();
     }
+
+    @Test
+    void theAlternateMemberAsksLikeTheResponsibleResearcherAndTheCourtOfAStageIsEditedWithoutDuplicates() throws Exception {
+        UUID researcher = user("Researcher");
+        UUID alternate = user("Alternate");
+        UUID admin = user("Admin");
+        UUID caseId = newCase(researcher);
+        jdbc.update("update legal_case set alternate_member_id = ? where id = ?", alternate, caseId);
+        UUID proceeding = firstInstance(caseId);
+        UUID target = jdbc.queryForObject("""
+                insert into court (code, name_ar, name_en, level, active, created_by, updated_by)
+                values (?, 'محكمة الهدف', 'Target court', 'FIRST_INSTANCE', true, gen_random_uuid(), gen_random_uuid()) returning id""",
+                UUID.class, "AR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        String edit = submit(caseId, "EDIT", "PROCEEDING", proceeding, "[{\"field\":\"courtId\",\"proposed\":\"" + target + "\"}]");
+        // an appeal court does not fit a first-instance stage
+        UUID appeal = jdbc.queryForObject("""
+                insert into court (code, name_ar, name_en, level, active, created_by, updated_by)
+                values (?, 'استئناف', 'Appeal', 'APPEAL', true, gen_random_uuid(), gen_random_uuid()) returning id""",
+                UUID.class, "AR-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        post(member(alternate, Permission.CASE_VIEW), "/api/v1/change-requests",
+                submit(caseId, "EDIT", "PROCEEDING", proceeding, "[{\"field\":\"courtId\",\"proposed\":\"" + appeal + "\"}]"))
+                .andExpect(status().isBadRequest());
+        // the same number already recorded at the target court for this stage is a duplicate
+        UUID other = newCase();
+        jdbc.update("""
+                insert into proceeding (case_id, stage, court_id, court_case_number, court_case_year, filing_date, created_by, updated_by)
+                select ?, 'FIRST_INSTANCE', ?, court_case_number, court_case_year, filing_date, created_by, updated_by
+                from proceeding where id = ?""", other, target, proceeding);
+        post(member(alternate, Permission.CASE_VIEW), "/api/v1/change-requests", edit).andExpect(status().isConflict());
+        jdbc.update("delete from proceeding where case_id = ?", other);
+        String id = id(post(member(alternate, Permission.CASE_VIEW), "/api/v1/change-requests", edit).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.changes[0].proposedLabel").value("محكمة الهدف")));
+        post(administrator(admin), "/api/v1/change-requests/" + id + "/approve", "{}").andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select court_id from proceeding where id = ?", UUID.class, proceeding)).isEqualTo(target);
+    }
 }
