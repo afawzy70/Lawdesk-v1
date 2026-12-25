@@ -11,7 +11,6 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-import com.lawdesk.api.ConflictException;
 import com.lawdesk.api.FieldErrorException;
 import com.lawdesk.changes.ChangeKind;
 import com.lawdesk.changes.ChangeTarget;
@@ -133,7 +132,7 @@ class ProceedingChangeTarget implements ChangeTarget {
                 .param("p", targetId).param("court", court).param("year", year).param("number", number)
                 .param("stage", row.get("stage")).query(Boolean.class).single();
         if (taken) {
-            throw new ConflictException("this number is already recorded at this court for this stage");
+            throw new com.lawdesk.api.BusinessRuleException("CHANGE_NUMBER_TAKEN", "this number is already recorded at this court for this stage");
         }
     }
 

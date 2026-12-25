@@ -2,6 +2,7 @@ import type { Messages } from './en';
 import { authAr } from './auth.ar';
 import { adminAr } from './admin.ar';
 import { accessAr } from './access.ar';
+import { changesAr } from './changes.ar';
 import { casesAr } from './cases.ar';
 import { circuitsAr } from './circuits.ar';
 import { courtsAr } from './courts.ar';
@@ -69,6 +70,7 @@ export const ar: Messages = {
   ...authAr,
   ...adminAr,
   ...accessAr,
+  ...changesAr,
   ...casesAr,
   ...courtsAr,
   ...circuitsAr,

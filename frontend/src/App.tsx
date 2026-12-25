@@ -1,3 +1,4 @@
+import { ChangeRequestsPage } from './features/changes/ChangeRequestsPage';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider } from './features/auth/AuthProvider';
@@ -74,6 +75,7 @@ export function AppRoutes({ locale }: LocaleProps) {
               {libraryRoutes()}
               {deadlineRoutes()}
               {complaintRoutes()}
+              <Route path="/admin/change-requests" element={<ChangeRequestsPage />} />
               <Route path="/admin/reviews" element={<ReviewQueuePage />} />
               <Route path="/case-reviews" element={<Navigate to="/admin/reviews" replace />} />
               {archiveRoutes()}

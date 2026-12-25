@@ -1,3 +1,4 @@
+import { CaseChangeRequests } from '../changes/CaseChangeRequests';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import type { MessageKey } from '../../i18n/catalog';
@@ -147,6 +148,7 @@ function CaseDetails({ id }: { id: string }) {
           </p>
         )}
       </div>
+      <CaseChangeRequests legalCase={legalCase} generation={generation} />
       <CaseOverview legalCase={legalCase} />
       <details className="case-tools">
         <summary>{t('overview.tools')}</summary>

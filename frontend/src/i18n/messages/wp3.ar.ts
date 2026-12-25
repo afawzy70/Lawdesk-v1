@@ -213,5 +213,9 @@ export const wp3Ar: Record<Keys, string> = {
   'wp3.notification.RISK_HIGH': 'أصبح مستوى المخاطر في القضية {caseReferenceNo} مرتفعًا ({level}).',
   'wp3.notification.unknown': 'لديك إشعار.',
   'wp3.notification.JUDGMENT_CORRECTED': 'صحّح مدير النظام الحكم في القضية {caseReferenceNo} (تاريخه الآن {judgmentDate}). راجع ميعاد الطعن.',
+  'wp3.notification.CHANGE_REQUEST_NEW': 'الطلب رقم {number} على القضية {caseReferenceNo} ينتظر قرارك.',
+  'wp3.notification.CHANGE_REQUEST_APPROVED': 'تم اعتماد طلبك رقم {number} على القضية {caseReferenceNo} وتنفيذه.',
+  'wp3.notification.CHANGE_REQUEST_REJECTED': 'تم رفض طلبك رقم {number} على القضية {caseReferenceNo}: {reason}',
+  'wp3.notification.CHANGE_REQUEST_LATE': 'الطلب رقم {number} على القضية {caseReferenceNo} ينتظر منذ أكثر من ثلاثة أيام عمل.',
   'wp3.notification.MEMO_DUE': 'المذكرة «{title}» في القضية {caseReferenceNo} موعد تقديمها {dueOn}.',
 };

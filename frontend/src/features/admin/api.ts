@@ -15,6 +15,7 @@ export interface UserView {
   updatedAt: string;
   version: number;
   orgUnitId?: string | null;
+  directSupervisorId?: string | null;
 }
 
 export interface RoleView {
