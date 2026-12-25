@@ -153,16 +153,14 @@ public class DateReminders {
                         new Member(rs.getObject("responsible_member_id", UUID.class),
                                 rs.getObject("primary_member_id", UUID.class), rs.getObject("alternate_member_id", UUID.class))))
                 .list();
-        int raised = 0;
+        List<NotificationPublisher.Item> items = new ArrayList<>();
         for (Row row : rows) {
             for (UUID person : row.people().all()) {
-                if (notifications.publish(person, NotificationTypes.HEARING_NO_RESULT, row.caseId(), "HEARING:" + row.id(),
-                        Map.of("caseReferenceNo", row.reference(), "hearingDate", row.date().toString()))) {
-                    raised++;
-                }
+                items.add(new NotificationPublisher.Item(person, NotificationTypes.HEARING_NO_RESULT, row.caseId(),
+                        "HEARING:" + row.id(), Map.of("caseReferenceNo", row.reference(), "hearingDate", row.date().toString()), null));
             }
         }
-        return raised;
+        return notifications.publishAll(items);
     }
 
     /** A case registered in the last days with a specialist or an alternate; the one who registered it is not told. */
@@ -177,16 +175,16 @@ public class DateReminders {
                         rs.getString("reference_no"), rs.getObject("primary_member_id", UUID.class),
                         rs.getObject("alternate_member_id", UUID.class), rs.getObject("created_by", UUID.class)))
                 .list();
-        int raised = 0;
+        List<NotificationPublisher.Item> items = new ArrayList<>();
         for (Row row : rows) {
             for (UUID person : new Member(null, row.primary(), row.alternate()).all()) {
-                if (!person.equals(row.createdBy()) && notifications.publish(person, NotificationTypes.CASE_NEW, row.id(),
-                        "CASE:" + row.id(), Map.of("caseReferenceNo", row.reference()))) {
-                    raised++;
+                if (!person.equals(row.createdBy())) {
+                    items.add(new NotificationPublisher.Item(person, NotificationTypes.CASE_NEW, row.id(), "CASE:" + row.id(),
+                            Map.of("caseReferenceNo", row.reference()), null));
                 }
             }
         }
-        return raised;
+        return notifications.publishAll(items);
     }
 
     /** A judgment recorded in the last days; the one who recorded it is not told. */
@@ -203,17 +201,17 @@ public class DateReminders {
                         rs.getObject("judgment_date", LocalDate.class), rs.getObject("primary_member_id", UUID.class),
                         rs.getObject("alternate_member_id", UUID.class), rs.getObject("created_by", UUID.class)))
                 .list();
-        int raised = 0;
+        List<NotificationPublisher.Item> items = new ArrayList<>();
         for (Row row : rows) {
             for (UUID person : new Member(null, row.primary(), row.alternate()).all()) {
-                if (!person.equals(row.createdBy()) && notifications.publish(person, NotificationTypes.JUDGMENT_NEW,
-                        row.caseId(), "JUDGMENT:" + row.id(),
-                        Map.of("caseReferenceNo", row.reference(), "judgmentDate", row.date().toString()))) {
-                    raised++;
+                if (!person.equals(row.createdBy())) {
+                    items.add(new NotificationPublisher.Item(person, NotificationTypes.JUDGMENT_NEW, row.caseId(),
+                            "JUDGMENT:" + row.id(),
+                            Map.of("caseReferenceNo", row.reference(), "judgmentDate", row.date().toString()), null));
                 }
             }
         }
-        return raised;
+        return notifications.publishAll(items);
     }
 
     /** A request whose latest reply is incomplete: the documents asked for have not all arrived. */
@@ -235,17 +233,16 @@ public class DateReminders {
                         rs.getString("name"), rs.getString("reference_no"), new Member(null,
                                 rs.getObject("primary_member_id", UUID.class), rs.getObject("alternate_member_id", UUID.class))))
                 .list();
-        int raised = 0;
+        List<NotificationPublisher.Item> items = new ArrayList<>();
         for (Row row : rows) {
             for (UUID person : row.people().all()) {
-                if (notifications.publish(person, NotificationTypes.DOCUMENT_MISSING, row.caseId(), "EVIDENCE:" + row.id(),
+                items.add(new NotificationPublisher.Item(person, NotificationTypes.DOCUMENT_MISSING, row.caseId(),
+                        "EVIDENCE:" + row.id(),
                         Map.of("evidenceName", row.name().length() > 120 ? row.name().substring(0, 120) : row.name(),
-                                "caseReferenceNo", row.reference()))) {
-                    raised++;
-                }
+                                "caseReferenceNo", row.reference()), null));
             }
         }
-        return raised;
+        return notifications.publishAll(items);
     }
 
     private int missingDocuments() {
@@ -261,17 +258,14 @@ public class DateReminders {
                         new Member(rs.getObject("responsible_member_id", UUID.class),
                                 rs.getObject("primary_member_id", UUID.class), rs.getObject("alternate_member_id", UUID.class))))
                 .list();
-        int raised = 0;
+        List<NotificationPublisher.Item> items = new ArrayList<>();
         for (Row row : rows) {
             for (UUID person : row.people().all()) {
-                if (notifications.publish(person, NotificationTypes.DOCUMENT_MISSING, row.caseId(),
-                        "INFO_REQUEST:" + row.id(),
-                        Map.of("requestNo", row.requestNo(), "caseReferenceNo", row.reference()),
-                        "r" + row.replies())) {
-                    raised++;
-                }
+                items.add(new NotificationPublisher.Item(person, NotificationTypes.DOCUMENT_MISSING, row.caseId(),
+                        "INFO_REQUEST:" + row.id(), Map.of("requestNo", row.requestNo(), "caseReferenceNo", row.reference()),
+                        "r" + row.replies()));
             }
         }
-        return raised;
+        return notifications.publishAll(items);
     }
 }
