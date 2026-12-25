@@ -40,7 +40,7 @@ class ProceedingChangeTarget implements ChangeTarget {
 
     @Override
     public Set<String> editableFields() {
-        return Set.of("courtCaseNumber", "courtCaseYear", "filingDate");
+        return Set.of("courtId", "courtCaseNumber", "courtCaseYear", "filingDate");
     }
 
     @Override
@@ -61,11 +61,12 @@ class ProceedingChangeTarget implements ChangeTarget {
 
     @Override
     public Map<String, String> current(UUID targetId, UUID caseId, Set<String> fields) {
-        Map<String, Object> row = jdbc.sql("select court_case_number, court_case_year, filing_date from proceeding where id = :p")
+        Map<String, Object> row = jdbc.sql("select court_id, court_case_number, court_case_year, filing_date from proceeding where id = :p")
                 .param("p", targetId).query().singleRow();
         Map<String, String> out = new LinkedHashMap<>();
         for (String f : fields) {
             Object v = switch (f) {
+                case "courtId" -> row.get("court_id");
                 case "courtCaseNumber" -> row.get("court_case_number");
                 case "courtCaseYear" -> row.get("court_case_year");
                 default -> row.get("filing_date");
@@ -76,9 +77,33 @@ class ProceedingChangeTarget implements ChangeTarget {
     }
 
     @Override
+    public String label(String field, String value) {
+        if (!field.equals("courtId") || value == null || value.isBlank()) {
+            return value;
+        }
+        try {
+            return jdbc.sql("select name_ar from court where id = :c").param("c", UUID.fromString(value)).query(String.class).optional().orElse(value);
+        } catch (IllegalArgumentException e) {
+            return value;
+        }
+    }
+
+    @Override
     public void check(UUID targetId, UUID caseId, Map<String, String> proposed) {
         Map<String, Object> row = jdbc.sql("select court_id, court_case_number, court_case_year, stage from proceeding where id = :p")
                 .param("p", targetId).query().singleRow();
+        UUID court = (UUID) row.get("court_id");
+        if (proposed.containsKey("courtId")) {
+            try {
+                court = UUID.fromString(proposed.get("courtId"));
+            } catch (IllegalArgumentException e) {
+                throw new FieldErrorException("courtId", "Pattern");
+            }
+            if (!jdbc.sql("select exists (select 1 from court where id = :c and level = :stage)").param("c", court)
+                    .param("stage", row.get("stage")).query(Boolean.class).single()) {
+                throw new FieldErrorException("courtId", "NotFound");
+            }
+        }
         String number = proposed.getOrDefault("courtCaseNumber", (String) row.get("court_case_number"));
         int year;
         try {
@@ -105,7 +130,7 @@ class ProceedingChangeTarget implements ChangeTarget {
         boolean taken = jdbc.sql("""
                 select exists (select 1 from proceeding where id <> :p and court_id = :court and court_case_year = :year
                                and lower(court_case_number) = lower(:number) and stage = :stage)""")
-                .param("p", targetId).param("court", row.get("court_id")).param("year", year).param("number", number)
+                .param("p", targetId).param("court", court).param("year", year).param("number", number)
                 .param("stage", row.get("stage")).query(Boolean.class).single();
         if (taken) {
             throw new ConflictException("this number is already recorded at this court for this stage");
@@ -117,7 +142,8 @@ class ProceedingChangeTarget implements ChangeTarget {
         Map<String, Object> now = jdbc.sql("""
                 select court_id, court_case_number, court_case_year, filing_date, version from proceeding where id = :p""")
                 .param("p", targetId).query().singleRow();
-        proceedings.update(targetId, new ProceedingRequests.Update((UUID) now.get("court_id"),
+        proceedings.update(targetId, new ProceedingRequests.Update(
+                proposed.containsKey("courtId") ? UUID.fromString(proposed.get("courtId")) : (UUID) now.get("court_id"),
                 proposed.getOrDefault("courtCaseNumber", (String) now.get("court_case_number")),
                 proposed.containsKey("courtCaseYear") ? Integer.valueOf(proposed.get("courtCaseYear"))
                         : ((Number) now.get("court_case_year")).intValue(),

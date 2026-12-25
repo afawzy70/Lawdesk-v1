@@ -28,13 +28,14 @@ final class ChangeRequests {
             UUID supportingDocumentId) {
     }
 
-    record Reject(@NotBlank @Size(min = 5, max = 500) String reason) {
+    record Reject(@NotBlank @Size(min = 10, max = 500) String reason) {
     }
 
     record Approve(Boolean acknowledgeConflict) {
     }
 
-    record Change(String field, String current, String proposed) {
+    /** {@code currentLabel}/{@code proposedLabel}: a readable form of a value that is an id (a court's name); empty otherwise. */
+    record Change(String field, String current, String proposed, String currentLabel, String proposedLabel) {
     }
 
     /** {@code targetChanged}: the record changed after the request was written; the administrator is warned before approving. */
