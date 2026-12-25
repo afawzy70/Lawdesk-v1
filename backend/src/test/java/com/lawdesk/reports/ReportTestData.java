@@ -256,6 +256,7 @@ final class ReportTestData {
         bulkCleanup.clear();
         jdbc.execute("truncate hearing_assignee_request"); // LD-069: history rows
         jdbc.execute("truncate case_status_history"); // LD-076: history rows
+        jdbc.execute("truncate change_request_event, change_request"); // LD-073: history rows
         jdbc.execute("truncate judgment_attendance, legal_document_filing, legal_document_plan, legal_document_claim, legal_document_defense, memo_alert_setting"); // LD-070
         jdbc.execute("truncate case_review"); // LD-068: append-only review steps
         jdbc.execute("truncate case_assignment"); // LD-067: history rows are never deleted one by one
