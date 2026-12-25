@@ -51,6 +51,29 @@ public class FollowUpRun {
             String caseReferenceNo) {
     }
 
+    /** The responsible member and the specialist of every hearing flagged for follow-up, raised in bulk (LD-080). */
+    private int hearingsWithoutNextDate() {
+        record Flagged(UUID id, UUID caseId, String reference, String date, UUID responsible, UUID specialist) {
+        }
+        List<Flagged> rows = jdbc.sql("""
+                        select h.id, h.case_id, c.reference_no, h.hearing_date::text as d, h.responsible_member_id,
+                               c.primary_member_id
+                        from hearing h join legal_case c on c.id = h.case_id
+                        where h.follow_up_flag order by h.hearing_date, h.id""")
+                .query((rs, n) -> new Flagged(rs.getObject("id", UUID.class), rs.getObject("case_id", UUID.class),
+                        rs.getString("reference_no"), rs.getString("d"), rs.getObject("responsible_member_id", UUID.class),
+                        rs.getObject("primary_member_id", UUID.class)))
+                .list();
+        List<NotificationPublisher.Item> items = new java.util.ArrayList<>();
+        for (Flagged row : rows) {
+            for (UUID user : recipients(row.responsible(), row.specialist())) {
+                items.add(new NotificationPublisher.Item(user, NotificationPublisher.HEARING_NO_NEXT_DATE, row.caseId(),
+                        "HEARING:" + row.id(), Map.of("caseReferenceNo", row.reference(), "hearingDate", row.date()), null));
+            }
+        }
+        return notifications.publishAll(items);
+    }
+
     @Transactional
     public Result run() {
         LocalDate today = LocalDate.now(ZONE);
@@ -84,11 +107,7 @@ public class FollowUpRun {
                 }
             }
         }
-        List<UUID> withoutDate = jdbc.sql("select id from hearing where follow_up_flag order by hearing_date, id")
-                .query(UUID.class).list();
-        for (UUID hearing : withoutDate) {
-            raised += notifications.publishHearingWithoutDate(hearing, null);
-        }
+        raised += hearingsWithoutNextDate();
         // LD-056 (WP6): late and due tasks, then the notifications that depend on dates and on what happened.
         TaskFollowUp.Outcome taskOutcome = tasks.run();
         raised += taskOutcome.notifications();
