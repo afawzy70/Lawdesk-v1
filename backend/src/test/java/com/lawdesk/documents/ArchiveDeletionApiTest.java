@@ -38,7 +38,7 @@ class ArchiveDeletionApiTest extends ArchiveTestSupport {
     void withdrawingHidesTheDocumentButDeletesNothing() throws Exception {
         UUID caseId = newCase();
         UUID id = document(caseId);
-        post(everything(), "/api/v1/documents/" + id + "/withdraw", withdraw(id)).andExpect(status().isNoContent());
+        post(com.lawdesk.security.TestActors.administering(everything()), "/api/v1/documents/" + id + "/withdraw", withdraw(id)).andExpect(status().isNoContent());
 
         assertThat(count("select count(*) from case_document where id = ? and withdrawn_at is not null", id)).isOne();
         assertThat(count("select count(*) from document_version where document_id = ?", id)).isEqualTo(2);
@@ -47,7 +47,7 @@ class ArchiveDeletionApiTest extends ArchiveTestSupport {
         get(everything(), "/api/v1/documents").andExpect(jsonPath("$.totalItems").value(0));
         get(everything(), "/api/v1/cases/" + caseId + "/documents/withdrawn").andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].withdrawnReason").value("filed in the wrong case"));
-        post(everything(), "/api/v1/documents/" + id + "/withdraw", withdraw(id)).andExpect(status().isUnprocessableContent())
+        post(com.lawdesk.security.TestActors.administering(everything()), "/api/v1/documents/" + id + "/withdraw", withdraw(id)).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.rule").value("DOCUMENT_WITHDRAWN"));
         assertThat(count("select count(*) from audit_event where action = 'DOCUMENT_WITHDRAW' and target_id = ?", id.toString())).isOne();
     }
@@ -55,10 +55,10 @@ class ArchiveDeletionApiTest extends ArchiveTestSupport {
     @Test
     void aReasonIsRequiredToWithdraw() throws Exception {
         UUID id = document(newCase());
-        post(everything(), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"  \",\"version\":" + version(id) + "}")
+        post(com.lawdesk.security.TestActors.administering(everything()), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"  \",\"version\":" + version(id) + "}")
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("reason"));
-        post(everything(), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"x\"}").andExpect(status().isBadRequest());
-        post(everything(), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"x\",\"version\":99}").andExpect(status().isConflict());
+        post(com.lawdesk.security.TestActors.administering(everything()), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"x\"}").andExpect(status().isBadRequest());
+        post(com.lawdesk.security.TestActors.administering(everything()), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"x\",\"version\":99}").andExpect(status().isConflict());
     }
 
     @Test
@@ -67,7 +67,7 @@ class ArchiveDeletionApiTest extends ArchiveTestSupport {
         UUID id = document(caseId);
         post(administrator(), "/api/v1/documents/" + id + "/restore", "{\"version\":" + version(id) + ",\"reason\":\"restored in the test\"}")
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.rule").value("DOCUMENT_NOT_WITHDRAWN"));
-        post(everything(), "/api/v1/documents/" + id + "/withdraw", withdraw(id)).andExpect(status().isNoContent());
+        post(com.lawdesk.security.TestActors.administering(everything()), "/api/v1/documents/" + id + "/withdraw", withdraw(id)).andExpect(status().isNoContent());
         post(administrator(), "/api/v1/documents/" + id + "/restore", "{\"version\":" + version(id) + ",\"reason\":\"restored in the test\"}").andExpect(status().isNoContent());
         get(everything(), "/api/v1/cases/" + caseId + "/documents").andExpect(jsonPath("$.totalItems").value(1));
         assertThat(count("select count(*) from case_document where id = ? and withdrawn_at is null and withdrawn_reason is null", id)).isOne();
@@ -76,7 +76,7 @@ class ArchiveDeletionApiTest extends ArchiveTestSupport {
     @Test
     void onlyASystemAdministratorRestoresAndNeedsAReason() throws Exception {
         UUID id = document(newCase());
-        post(everything(), "/api/v1/documents/" + id + "/withdraw", withdraw(id)).andExpect(status().isNoContent());
+        post(com.lawdesk.security.TestActors.administering(everything()), "/api/v1/documents/" + id + "/withdraw", withdraw(id)).andExpect(status().isNoContent());
         post(everything(), "/api/v1/documents/" + id + "/restore", "{\"version\":" + version(id) + ",\"reason\":\"long enough reason\"}")
                 .andExpect(status().isForbidden());
         post(administrator(), "/api/v1/documents/" + id + "/restore", "{\"version\":" + version(id) + ",\"reason\":\"short\"}")
@@ -101,7 +101,7 @@ class ArchiveDeletionApiTest extends ArchiveTestSupport {
         String body = "{\"reason\":\"wrongly filed; the original is kept in the court file\"}";
         post(everything(), "/api/v1/documents/" + id + "/permanent-deletion", body).andExpect(status().isForbidden());
         var admin = with(Permission.DOCUMENT_ARCHIVE_ADMIN, Permission.DOCUMENT_VIEW, Permission.CASE_VIEW);
-        post(everything(), "/api/v1/documents/" + id + "/withdraw", withdraw(id)).andExpect(status().isNoContent());
+        post(com.lawdesk.security.TestActors.administering(everything()), "/api/v1/documents/" + id + "/withdraw", withdraw(id)).andExpect(status().isNoContent());
         // LD-076 (owner decision): nothing is deleted for good, whoever asks and whatever the state of the document
         post(admin, "/api/v1/documents/" + id + "/permanent-deletion", body).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.rule").value("PERMANENT_DELETION_DISABLED"));
@@ -130,17 +130,17 @@ class ArchiveDeletionApiTest extends ArchiveTestSupport {
         UUID id = attach(member(owner), caseId, pdfFile("memo.pdf", FIRST));
         long v = version(id);
         // Not visible: 404 for every step. Visible but not changeable: 403 for withdrawing.
-        post(outsider(stranger), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"x\",\"version\":" + v + "}").andExpect(status().isNotFound());
-        post(viewer(stranger), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"x\",\"version\":" + v + "}").andExpect(status().isForbidden());
-        post(member(owner), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"x\",\"version\":" + v + "}").andExpect(status().isNoContent());
+        post(com.lawdesk.security.TestActors.administering(outsider(stranger)), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"x\",\"version\":" + v + "}").andExpect(status().isNotFound());
+        post(com.lawdesk.security.TestActors.administering(viewer(stranger)), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"x\",\"version\":" + v + "}").andExpect(status().isForbidden());
+        post(com.lawdesk.security.TestActors.administering(member(owner)), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"x\",\"version\":" + v + "}").andExpect(status().isNoContent());
     }
 
     @Test
     void theOldDeleteCallStillAnswersButOnlyWithdraws() throws Exception {
         UUID caseId = newCase();
         UUID id = attach(everything(), caseId, pdfFile("memo.pdf", FIRST));
-        delete(everything(), "/api/v1/documents/" + id + "?version=0").andExpect(status().isBadRequest());
-        delete(everything(), "/api/v1/documents/" + id + "?version=0&reason=filed%20in%20the%20wrong%20case").andExpect(status().isNoContent());
+        delete(com.lawdesk.security.TestActors.administering(everything()), "/api/v1/documents/" + id + "?version=0").andExpect(status().isBadRequest());
+        delete(com.lawdesk.security.TestActors.administering(everything()), "/api/v1/documents/" + id + "?version=0&reason=filed%20in%20the%20wrong%20case").andExpect(status().isNoContent());
         assertThat(count("select count(*) from case_document where id = ? and withdrawn_at is not null", id)).isOne();
     }
 
@@ -150,7 +150,7 @@ class ArchiveDeletionApiTest extends ArchiveTestSupport {
         jdbc.update("update archive_setting set int_value = 1 where code = 'MAX_DOCUMENTS_PER_CASE'");
         UUID first = attach(everything(), caseId, pdfFile("1.pdf", FIRST));
         upload(everything(), "/api/v1/cases/" + caseId + "/documents", pdfFile("2.pdf", ArchiveFiles.pdfWithText("two"))).andExpect(status().isUnprocessableContent());
-        post(everything(), "/api/v1/documents/" + first + "/withdraw", withdraw(first)).andExpect(status().isNoContent());
+        post(com.lawdesk.security.TestActors.administering(everything()), "/api/v1/documents/" + first + "/withdraw", withdraw(first)).andExpect(status().isNoContent());
         attach(everything(), caseId, pdfFile("2.pdf", ArchiveFiles.pdfWithText("two")));
         // Restoring the first would exceed the limit now.
         post(administrator(), "/api/v1/documents/" + first + "/restore", "{\"version\":" + version(first) + ",\"reason\":\"restored in the test\"}").andExpect(status().isUnprocessableContent())

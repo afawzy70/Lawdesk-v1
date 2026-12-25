@@ -80,7 +80,7 @@ class ArchiveTextSearchApiTest extends ArchiveTestSupport {
         UUID two = newCase();
         UUID a = memo(one);
         memo(two);
-        put(everything(), "/api/v1/documents/" + a + "/classification",
+        put(com.lawdesk.security.TestActors.administering(everything()), "/api/v1/documents/" + a + "/classification",
                 "{\"categoryId\":\"" + categoryId("DEFENSE_MEMO") + "\",\"version\":0}").andExpect(status().isOk());
         get(everything(), SEARCH + q("دفاع")).andExpect(jsonPath("$.totalItems").value(2));
         get(everything(), SEARCH + q("دفاع") + "&caseId=" + one).andExpect(jsonPath("$.totalItems").value(1));
@@ -119,7 +119,7 @@ class ArchiveTextSearchApiTest extends ArchiveTestSupport {
     @Test
     void aWithdrawnDocumentIsNoLongerFound() throws Exception {
         UUID id = memo(newCase());
-        post(everything(), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"wrong case\",\"version\":0}").andExpect(status().isNoContent());
+        post(com.lawdesk.security.TestActors.administering(everything()), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"wrong case\",\"version\":0}").andExpect(status().isNoContent());
         get(everything(), SEARCH + q("دفاع")).andExpect(jsonPath("$.totalItems").value(0));
     }
 

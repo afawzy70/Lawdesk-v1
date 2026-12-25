@@ -135,12 +135,12 @@ class CaseVisibilityApiTest extends GovernmentIntakeTestSupport {
     @Test
     void cantEditWhatYouOnlySee() throws Exception {
         String body = "{\"title\":\"x\",\"caseType\":\"COMMERCIAL\",\"openedOn\":\"2026-01-10\",\"version\":0}";
-        mvc.perform(put("/api/v1/cases/" + caseId).with(reader(headA, "UNIT:" + sectionA)).with(csrf())
+        mvc.perform(put("/api/v1/cases/" + caseId).with(com.lawdesk.security.TestActors.administering(reader(headA, "UNIT:" + sectionA))).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
         // Seeing and the right to change in scope are separate: the supervisor holds both, the viewer only the first.
-        mvc.perform(put("/api/v1/cases/" + caseId).with(supervisor(headA, "UNIT:" + sectionA)).with(csrf())
+        mvc.perform(put("/api/v1/cases/" + caseId).with(com.lawdesk.security.TestActors.administering(supervisor(headA, "UNIT:" + sectionA))).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
-        mvc.perform(put("/api/v1/cases/" + caseId).with(supervisor(outsider)).with(csrf())
+        mvc.perform(put("/api/v1/cases/" + caseId).with(com.lawdesk.security.TestActors.administering(supervisor(outsider))).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(body.replace("\"version\":0", "\"version\":1")))
                 .andExpect(status().isNotFound());
     }
@@ -177,7 +177,7 @@ class CaseVisibilityApiTest extends GovernmentIntakeTestSupport {
         assertThat(listed(reader(grantee))).isEqualTo(1);
         String edit = "{\"title\":\"x\",\"caseType\":\"COMMERCIAL\",\"openedOn\":\"2026-01-10\",\"version\":2}";
         RequestPostProcessor granteeEditor = scoped(grantee, "g", List.of(), Permission.CASE_VIEW, Permission.CASE_EDIT);
-        mvc.perform(put("/api/v1/cases/" + caseId).with(granteeEditor).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/v1/cases/" + caseId).with(com.lawdesk.security.TestActors.administering(granteeEditor)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(edit)).andExpect(status().isForbidden());
 
         String grantId = JsonPath.read(created, "$.id");
@@ -218,7 +218,7 @@ class CaseVisibilityApiTest extends GovernmentIntakeTestSupport {
         RequestPostProcessor worker = scoped(assignee, "w", List.of(), Permission.CASE_VIEW, Permission.CASE_EDIT,
                 Permission.TASK_VIEW, Permission.TASK_MANAGE, Permission.NOTE_MANAGE);
         assertThat(codeOf(worker, "/api/v1/cases/" + caseId)).as("sees the case it holds a task on").isEqualTo(200);
-        mvc.perform(put("/api/v1/cases/" + caseId).with(worker).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/v1/cases/" + caseId).with(com.lawdesk.security.TestActors.administering(worker)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\"x\",\"caseType\":\"COMMERCIAL\",\"openedOn\":\"2026-01-10\",\"version\":0}"))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/v1/cases/" + caseId + "/notes").with(worker).with(csrf())

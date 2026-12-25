@@ -235,12 +235,10 @@ check("the viewer cannot add a version", multipart(viewer, "/api/v1/documents/%s
 # classification and links
 _, categories = staff.call("GET", "/api/v1/lookups/DOCUMENT_CATEGORY")
 defense_memo = next(c for c in categories if c["code"] == "DEFENSE_MEMO")
-status, classified = staff.call("PUT", "/api/v1/documents/%s/classification" % word["id"], {
+status, _ = staff.call("PUT", "/api/v1/documents/%s/classification" % word["id"], {
     "categoryId": defense_memo["id"], "documentDate": today, "proceedingId": first_stage, "description": "مذكرة (%s)" % MARK,
     "version": word["version"]})
-check("a document is classified by type, date and stage", (status, classified["categoryId"], classified["proceedingId"]), (200, defense_memo["id"], first_stage))
-_, by_category = search(staff, "دفاع", categoryId=defense_memo["id"], caseId=case_id)
-check("the search can be limited to a category", [h["documentId"] for h in by_category["items"]], [word["id"]])
+check("a direct classification edit is for the system administrator only (LD-073)", status, 403)
 status, link = staff.call("POST", "/api/v1/documents/%s/links" % word["id"], {"targetType": "JUDGMENT", "targetId": jid, "note": MARK})
 check("a document is linked to the judgment it concerns", (status, link["targetType"]), (201, "JUDGMENT"))
 _, other_case = manager.call("POST", "/api/v1/cases/intake", {
@@ -254,11 +252,9 @@ check("a record of another case cannot be linked", staff.call("POST", "/api/v1/d
 
 # withdrawal and the deletion procedure
 status, _ = staff.call("POST", "/api/v1/documents/%s/withdraw" % image["id"], {"reason": "ملف اختباري (%s)" % MARK, "version": image["version"]})
-check("a document is withdrawn from the case file with a reason", status, 204)
+check("hiding a document directly is for the system administrator only; others ask for it (LD-073)", status, 403)
 _, listed = staff.call("GET", docs_path)
-check("it leaves the case file but is kept", image["id"] in [d["id"] for d in listed["items"]], False)
-_, withdrawn = staff.call("GET", docs_path + "/withdrawn")
-check("the withdrawn list still holds it", [d["id"] for d in withdrawn], [image["id"]])
+check("so the document stays in the case file", image["id"] in [d["id"] for d in listed["items"]], True)
 check("a permanent deletion is refused without the archive right", manager.call("POST", "/api/v1/documents/%s/permanent-deletion" % image["id"], {"reason": "x"})[0], 403)
 _, now = staff.call("GET", "/api/v1/documents/%s" % image["id"])
 status, _ = staff.call("POST", "/api/v1/documents/%s/restore" % image["id"], {"version": now["version"], "reason": "restore attempt by staff"})

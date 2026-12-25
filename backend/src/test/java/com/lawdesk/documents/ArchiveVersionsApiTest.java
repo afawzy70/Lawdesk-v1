@@ -80,7 +80,7 @@ class ArchiveVersionsApiTest extends ArchiveTestSupport {
     @Test
     void aWithdrawnDocumentTakesNoNewVersion() throws Exception {
         UUID id = attach(everything(), newCase(), pdfFile("memo.pdf", FIRST));
-        post(everything(), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"filed twice\",\"version\":0}")
+        post(com.lawdesk.security.TestActors.administering(everything()), "/api/v1/documents/" + id + "/withdraw", "{\"reason\":\"filed twice\",\"version\":0}")
                 .andExpect(status().isNoContent());
         upload(everything(), "/api/v1/documents/" + id + "/versions", pdfFile("v2.pdf", SECOND))
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.rule").value("DOCUMENT_WITHDRAWN"));

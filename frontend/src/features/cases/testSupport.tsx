@@ -1,7 +1,10 @@
 import { render } from '@testing-library/react';
 import { Outlet, RouterProvider, createMemoryRouter } from 'react-router';
 import { vi } from 'vitest';
+import type { Permission } from '../../api/permissions';
 import { LocaleProvider } from '../../i18n/LocaleProvider';
+import { AuthContext } from '../auth/AuthContext';
+import { ADMIN } from '../../test/api';
 import { jsonResponse } from '../../test/http';
 import type { LegalCase } from './api';
 import { CaseCreatePage } from './CaseCreatePage';
@@ -11,13 +14,27 @@ import { CaseListPage } from './CaseListPage';
 
 /** Test-only helpers for the case screens: the routes as App.tsx mounts them, and a scripted backend. */
 
-export function renderCases(path: string, state?: unknown) {
+/** `permissions` signs a user in with them (LD-073: the edit and remove controls belong to ROLE_MANAGE); without it there is no session. */
+export function renderCases(path: string, state?: unknown, permissions?: Permission[]) {
   const router = createMemoryRouter(
     [
       {
         element: (
           <LocaleProvider>
-            <Outlet />
+            {permissions === undefined ? (
+              <Outlet />
+            ) : (
+              <AuthContext.Provider
+                value={{
+                  state: { status: 'signedIn', me: { ...ADMIN, permissions } },
+                  signIn: () => Promise.resolve(true),
+                  signOut: () => Promise.resolve(),
+                  refresh: () => Promise.resolve(),
+                }}
+              >
+                <Outlet />
+              </AuthContext.Provider>
+            )}
           </LocaleProvider>
         ),
         children: [

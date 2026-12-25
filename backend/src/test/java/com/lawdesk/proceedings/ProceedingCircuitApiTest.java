@@ -37,7 +37,7 @@ class ProceedingCircuitApiTest extends JudicialApiTestSupport {
     }
 
     private MockHttpServletRequestBuilder putProceeding(UUID id, String json) {
-        return put("/api/v1/proceedings/" + id).with(as(CLERK, "clerk", Permission.PROCEEDING_MANAGE)).with(csrf())
+        return put("/api/v1/proceedings/" + id).with(as(CLERK, "clerk", Permission.PROCEEDING_MANAGE, Permission.ROLE_MANAGE)).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(json);
     }
 

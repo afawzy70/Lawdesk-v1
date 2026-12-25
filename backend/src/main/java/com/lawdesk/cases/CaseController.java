@@ -67,7 +67,8 @@ class CaseController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize(Permission.Codes.CASE_EDIT)
+    // LD-073: a direct edit is for the system administrator; everyone else asks through POST /api/v1/change-requests.
+    @PreAuthorize(Permission.Codes.ROLE_MANAGE)
     LegalCase update(@PathVariable String id, @Valid @RequestBody UpdateCaseRequest request) {
         return service.update(Text.id(id, "case"), request);
     }

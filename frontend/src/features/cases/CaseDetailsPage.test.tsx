@@ -68,7 +68,7 @@ function backend(state: Backend) {
 describe('case details (LD-014)', () => {
   it('shows the case, its parties and its timeline', async () => {
     backend({ legalCase: CASE, parties: [AHMED], events: [event(2, 'CASE_STATUS_CHANGED'), event(1, 'CASE_CREATED')] });
-    renderCases(PATH);
+    renderCases(PATH, undefined, ['ROLE_MANAGE']);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Case LD-2026-00001' })).toBeInTheDocument();
     expect(screen.getByText('Ahmed v. Nile Trading')).toBeInTheDocument();
@@ -335,7 +335,7 @@ describe('case parties (LD-016)', () => {
     };
     const { requests } = backend(state);
     const user = userEvent.setup();
-    renderCases(PATH);
+    renderCases(PATH, undefined, ['ROLE_MANAGE']);
 
     await user.click(await screen.findByRole('button', { name: 'Remove Ahmed Hassan' }));
     const form = screen.getByRole('form', { name: 'Remove Ahmed Hassan' });
@@ -376,5 +376,15 @@ describe('case parties (LD-016)', () => {
     expect(await screen.findByRole('table', { name: 'أطراف القضية' })).toHaveTextContent('موكل');
     expect(await screen.findByRole('list', { name: 'السجل الزمني' })).toHaveTextContent('إضافة طرف');
     expect(screen.getByRole('button', { name: 'تغيير الحالة' })).toBeInTheDocument();
+  });
+});
+
+describe('direct edits belong to the system administrator (LD-073)', () => {
+  it('offers no edit link and no remove button to anyone else, who asks through the request icons', async () => {
+    backend({ legalCase: CASE, parties: [AHMED], events: [] });
+    renderCases(PATH, undefined, ['CASE_VIEW', 'CASE_EDIT', 'PARTY_MANAGE']);
+    expect(await screen.findByText('Ahmed Hassan')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Edit case' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove Ahmed Hassan' })).not.toBeInTheDocument();
   });
 });

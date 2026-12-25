@@ -1,5 +1,6 @@
 package com.lawdesk.changes;
 
+import static com.lawdesk.security.TestActors.administering;
 import static com.lawdesk.security.TestActors.as;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -149,7 +150,7 @@ class ChangeRequestApiTest extends ArchiveTestSupport {
         String id = id(post(researcher(researcher), "/api/v1/change-requests", submit(caseId, "HIDE", "DOCUMENT", doc, null))
                 .andExpect(status().isCreated()));
         // the document is withdrawn by someone else before the decision: the rule of the owner refuses the second withdrawal
-        post(everything(), "/api/v1/documents/" + doc + "/withdraw", "{\"reason\":\"withdrawn meanwhile\",\"version\":0}").andExpect(status().isNoContent());
+        post(administering(everything()), "/api/v1/documents/" + doc + "/withdraw", "{\"reason\":\"withdrawn meanwhile\",\"version\":0}").andExpect(status().isNoContent());
         post(administrator(admin), "/api/v1/change-requests/" + id + "/approve", "{\"acknowledgeConflict\":true}")
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.rule").value("CHANGE_NOT_APPLIED"));
         assertThat(jdbc.queryForObject("select status from change_request where id = ?::uuid", String.class, id)).isEqualTo("PENDING");
@@ -251,7 +252,7 @@ class ChangeRequestApiTest extends ArchiveTestSupport {
                 {"kind":"HIDE","targetType":"DOCUMENT","targetId":"%s","caseId":"%s","reason":"%s","supportingDocumentId":"%s"}"""
                 .formatted(doc, caseId, WHY, support);
         String id = id(post(researcher(researcher), "/api/v1/change-requests", body).andExpect(status().isCreated()));
-        post(everything(), "/api/v1/documents/" + support + "/withdraw", "{\"reason\":\"withdrawn meanwhile\",\"version\":0}").andExpect(status().isNoContent());
+        post(administering(everything()), "/api/v1/documents/" + support + "/withdraw", "{\"reason\":\"withdrawn meanwhile\",\"version\":0}").andExpect(status().isNoContent());
         get(administrator(admin), "/api/v1/change-requests/" + id + "/supporting-document").andExpect(status().isOk());
         get(researcher(researcher), "/api/v1/change-requests/" + id + "/supporting-document").andExpect(status().isForbidden());
         post(researcher(researcher), "/api/v1/change-requests", submit(caseId, "HIDE", "DOCUMENT", UUID.randomUUID(), null))
