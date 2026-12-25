@@ -257,4 +257,25 @@ class ChangeRequestApiTest extends ArchiveTestSupport {
         post(researcher(researcher), "/api/v1/change-requests", submit(caseId, "HIDE", "DOCUMENT", UUID.randomUUID(), null))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void theListShowsEveryRequestToTheAdministratorAndOnlyTheirOwnToTheOthers() throws Exception {
+        UUID researcher = user("Researcher");
+        UUID admin = user("Admin");
+        UUID caseId = newCase(researcher);
+        UUID doc = attach(member(researcher), caseId, pdfFile("d.pdf", ArchiveFiles.pdfWithText("a filing")));
+        String id = id(post(researcher(researcher), "/api/v1/change-requests", submit(caseId, "HIDE", "DOCUMENT", doc, null)).andExpect(status().isCreated()));
+        get(administrator(admin), "/api/v1/change-requests?status=PENDING").andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].id").value(id))
+                .andExpect(jsonPath("$.items[0].requestedByName").value("Researcher")).andExpect(jsonPath("$.items[0].caseReferenceNo").exists());
+        get(administrator(admin), "/api/v1/change-requests?status=APPROVED").andExpect(jsonPath("$.totalItems").value(0));
+        get(administrator(admin), "/api/v1/change-requests?caseId=" + caseId + "&page=0").andExpect(jsonPath("$.totalItems").value(1));
+        get(researcher(researcher), "/api/v1/change-requests?mine=true").andExpect(jsonPath("$.totalItems").value(1));
+        get(member(user("Other"), Permission.CASE_VIEW), "/api/v1/change-requests").andExpect(jsonPath("$.totalItems").value(0));
+        get(member(user("Other2"), Permission.CASE_VIEW), "/api/v1/change-requests/" + id).andExpect(status().isNotFound());
+        get(researcher(researcher), "/api/v1/change-requests/" + id).andExpect(status().isOk()).andExpect(jsonPath("$.number").exists());
+        get(researcher(researcher), "/api/v1/change-requests-log").andExpect(status().isForbidden());
+        get(administrator(admin), "/api/v1/change-requests-log").andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].event").value("SUBMITTED"));
+    }
 }
