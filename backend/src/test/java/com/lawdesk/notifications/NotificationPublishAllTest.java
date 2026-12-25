@@ -60,4 +60,26 @@ class NotificationPublishAllTest extends ArchiveTestSupport {
         assertThat(publisher.publishAll(items)).isEqualTo(4500);
         assertThat(publisher.publishAll(items)).isZero();
     }
+
+    @Test
+    void aFailingBatchIsLoggedAndThrownNeverSwallowed() {
+        UUID user = user("Bad");
+        UUID caseId = newCase(user);
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(NotificationPublisher.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender = new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            NotificationPublisher.Item bad = new NotificationPublisher.Item(user, "not a valid type", caseId, "CASE:9", Map.of(), null);
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> publisher.publishAll(List.of(bad)))
+                    .isInstanceOf(RuntimeException.class);
+            assertThat(appender.list).anySatisfy(e -> {
+                assertThat(e.getLevel()).isEqualTo(ch.qos.logback.classic.Level.ERROR);
+                assertThat(e.getFormattedMessage()).contains("notification batch of 1 failed");
+            });
+            assertThat(count("select count(*) from notification where record_ref = 'CASE:9'")).isZero();
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
 }

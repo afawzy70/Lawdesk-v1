@@ -3,6 +3,8 @@ package com.lawdesk.notifications;
 import java.util.Map;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -23,6 +25,7 @@ public class NotificationPublisher {
     public static final String HEARING_NO_NEXT_DATE = NotificationTypes.HEARING_NO_NEXT_DATE;
     public static final String RISK_HIGH = NotificationTypes.RISK_HIGH;
 
+    private static final Logger log = LoggerFactory.getLogger(NotificationPublisher.class);
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     private final JdbcClient jdbc;
@@ -100,6 +103,16 @@ public class NotificationPublisher {
     }
 
     private int store(java.util.List<Map<String, Object>> rows) {
+        try {
+            return insert(rows);
+        } catch (RuntimeException e) {
+            // Never swallowed: the caller's transaction rolls back (nothing half-stored) and the next run raises them again.
+            log.error("notification batch of {} failed; the run is rolled back and nothing from it is kept", rows.size(), e);
+            throw e;
+        }
+    }
+
+    private int insert(java.util.List<Map<String, Object>> rows) {
         return jdbc.sql("""
                         insert into notification (user_id, type, case_id, record_ref, params, dedupe_key)
                         select u.id, x.type, x.case_id, x.ref, x.params, x.dedupe
