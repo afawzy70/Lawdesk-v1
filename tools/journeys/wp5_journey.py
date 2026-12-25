@@ -261,8 +261,8 @@ _, withdrawn = staff.call("GET", docs_path + "/withdrawn")
 check("the withdrawn list still holds it", [d["id"] for d in withdrawn], [image["id"]])
 check("a permanent deletion is refused without the archive right", manager.call("POST", "/api/v1/documents/%s/permanent-deletion" % image["id"], {"reason": "x"})[0], 403)
 _, now = staff.call("GET", "/api/v1/documents/%s" % image["id"])
-status, _ = staff.call("POST", "/api/v1/documents/%s/restore" % image["id"], {"version": now["version"]})
-check("a withdrawn document can be restored", status, 204)
+status, _ = staff.call("POST", "/api/v1/documents/%s/restore" % image["id"], {"version": now["version"], "reason": "restore attempt by staff"})
+check("only a system administrator restores a withdrawn document (LD-073)", status, 403)
 
 # --- section 12: a memo goes through the approval cycle -------------------------------------------------------------------
 status, memo = staff.call("POST", "/api/v1/cases/%s/legal-documents" % case_id, {

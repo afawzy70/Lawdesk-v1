@@ -384,7 +384,7 @@ export function CaseDocuments({ caseId }: Props) {
       {canManage ? (
         <WithdrawnDocuments
           caseId={caseId}
-          canAdminister={granted.has('DOCUMENT_ARCHIVE_ADMIN')}
+          canAdminister={granted.has('ROLE_MANAGE')}
           generation={withdrawals}
           onRestored={() => {
             setReload((n) => n + 1);

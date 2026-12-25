@@ -283,7 +283,7 @@ class DocumentService {
     }
 
     @Transactional
-    void restore(UUID id, Long version) {
+    void restore(UUID id, Long version, String reason) {
         ActorRef actor = currentActor.require();
         if (version == null) {
             throw new FieldErrorException("version", "NotNull");
@@ -302,7 +302,7 @@ class DocumentService {
             throw new ConflictException("document was changed by someone else");
         }
         cases.recordEvent(document.caseId(), "DOCUMENT_RESTORED", "Document \"%s\" restored".formatted(document.title()));
-        audit.recordWithChange("DOCUMENT_RESTORE", actor.id(), actor.username(), "DOCUMENT", id.toString(), null);
+        audit.recordWithChange("DOCUMENT_RESTORE", actor.id(), actor.username(), "DOCUMENT", id.toString(), reason);
     }
 
     /**

@@ -78,6 +78,8 @@ export const wp5En = {
   'wp5.doc.withdrawnReason': 'Reason: {reason}',
   'wp5.doc.restore': 'Restore',
   'wp5.doc.restoreLabel': 'Restore {title}',
+  'wp5.doc.restoreReason': 'Reason for restoring {title} (at least 10 characters)',
+  'wp5.doc.restoreByAdmin': 'Only a system administrator restores; submit a restore request.',
   'wp5.doc.restored': 'The document is back in the case file.',
   'wp5.doc.purge': 'Delete permanently',
   'wp5.doc.purgeLabel': 'Delete {title} permanently',

@@ -65,12 +65,25 @@ class ArchiveDeletionApiTest extends ArchiveTestSupport {
     void aWithdrawnDocumentCanBeRestored() throws Exception {
         UUID caseId = newCase();
         UUID id = document(caseId);
-        post(everything(), "/api/v1/documents/" + id + "/restore", "{\"version\":" + version(id) + "}")
+        post(administrator(), "/api/v1/documents/" + id + "/restore", "{\"version\":" + version(id) + ",\"reason\":\"restored in the test\"}")
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.rule").value("DOCUMENT_NOT_WITHDRAWN"));
         post(everything(), "/api/v1/documents/" + id + "/withdraw", withdraw(id)).andExpect(status().isNoContent());
-        post(everything(), "/api/v1/documents/" + id + "/restore", "{\"version\":" + version(id) + "}").andExpect(status().isNoContent());
+        post(administrator(), "/api/v1/documents/" + id + "/restore", "{\"version\":" + version(id) + ",\"reason\":\"restored in the test\"}").andExpect(status().isNoContent());
         get(everything(), "/api/v1/cases/" + caseId + "/documents").andExpect(jsonPath("$.totalItems").value(1));
         assertThat(count("select count(*) from case_document where id = ? and withdrawn_at is null and withdrawn_reason is null", id)).isOne();
+    }
+
+    @Test
+    void onlyASystemAdministratorRestoresAndNeedsAReason() throws Exception {
+        UUID id = document(newCase());
+        post(everything(), "/api/v1/documents/" + id + "/withdraw", withdraw(id)).andExpect(status().isNoContent());
+        post(everything(), "/api/v1/documents/" + id + "/restore", "{\"version\":" + version(id) + ",\"reason\":\"long enough reason\"}")
+                .andExpect(status().isForbidden());
+        post(administrator(), "/api/v1/documents/" + id + "/restore", "{\"version\":" + version(id) + ",\"reason\":\"short\"}")
+                .andExpect(status().isBadRequest());
+        post(administrator(), "/api/v1/documents/" + id + "/restore", "{\"version\":" + version(id) + ",\"reason\":\"long enough reason\"}")
+                .andExpect(status().isNoContent());
+        assertThat(count("select count(*) from audit_event where action = 'DOCUMENT_RESTORE' and reason = 'long enough reason'")).isPositive();
     }
 
     @Test
@@ -94,7 +107,7 @@ class ArchiveDeletionApiTest extends ArchiveTestSupport {
                 .andExpect(jsonPath("$.rule").value("PERMANENT_DELETION_DISABLED"));
         assertThat(count("select count(*) from case_document where id = ? and withdrawn_at is not null", id)).isOne();
         assertThat(count("select count(*) from document_version where document_id = ?", id)).isEqualTo(2);
-        post(everything(), "/api/v1/documents/" + id + "/restore", "{\"version\":" + version(id) + "}").andExpect(status().isNoContent());
+        post(administrator(), "/api/v1/documents/" + id + "/restore", "{\"version\":" + version(id) + ",\"reason\":\"restored in the test\"}").andExpect(status().isNoContent());
         assertThat(count("select count(*) from case_document where id = ? and withdrawn_at is null", id)).isOne();
     }
 
@@ -140,7 +153,11 @@ class ArchiveDeletionApiTest extends ArchiveTestSupport {
         post(everything(), "/api/v1/documents/" + first + "/withdraw", withdraw(first)).andExpect(status().isNoContent());
         attach(everything(), caseId, pdfFile("2.pdf", ArchiveFiles.pdfWithText("two")));
         // Restoring the first would exceed the limit now.
-        post(everything(), "/api/v1/documents/" + first + "/restore", "{\"version\":" + version(first) + "}").andExpect(status().isUnprocessableContent())
+        post(administrator(), "/api/v1/documents/" + first + "/restore", "{\"version\":" + version(first) + ",\"reason\":\"restored in the test\"}").andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.rule").value("DOCUMENT_LIMIT_REACHED"));
+    }
+
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor administrator() {
+        return with(com.lawdesk.security.Permission.values());
     }
 }

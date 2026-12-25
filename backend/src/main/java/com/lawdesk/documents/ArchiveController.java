@@ -136,10 +136,19 @@ class ArchiveController {
         return ResponseEntity.noContent().build();
     }
 
+    /** LD-073: only a system administrator restores a hidden document, with a reason; others ask through the approval cycle. */
     @PostMapping("/documents/{id}/restore")
-    @PreAuthorize(Permission.Codes.DOCUMENT_MANAGE)
+    @PreAuthorize(Permission.Codes.ROLE_MANAGE)
     ResponseEntity<Void> restore(@PathVariable UUID id, @RequestBody Reason body) {
-        documents.restore(id, body.version());
+        documents.get(id); // access first: someone who cannot see the case learns nothing, not even that the reason was wrong
+        String why = body.reason() == null ? "" : body.reason().strip();
+        if (why.length() < 10 || why.length() > 500) {
+            throw new com.lawdesk.api.FieldErrorException("reason", "Size");
+        }
+        com.lawdesk.security.AdminOverride.run(currentActor.require().id(), why, () -> {
+            documents.restore(id, body.version(), why);
+            return null;
+        });
         return ResponseEntity.noContent().build();
     }
 

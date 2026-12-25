@@ -81,6 +81,8 @@ export const wp5Ar: Record<Keys, string> = {
   'wp5.doc.withdrawnReason': 'السبب: {reason}',
   'wp5.doc.restore': 'استرجاع',
   'wp5.doc.restoreLabel': 'استرجاع {title}',
+  'wp5.doc.restoreReason': 'سبب استرجاع {title} (10 أحرف على الأقل)',
+  'wp5.doc.restoreByAdmin': 'الاسترجاع لمدير النظام؛ قدّم طلب استرجاع.',
   'wp5.doc.restored': 'عاد المستند إلى ملف القضية.',
   'wp5.doc.purge': 'حذف نهائي',
   'wp5.doc.purgeLabel': 'حذف {title} نهائيًا',

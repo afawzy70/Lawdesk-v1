@@ -41,7 +41,6 @@ class ArchiveVisibilityApiTest extends ArchiveTestSupport {
                 new Call(HttpMethod.PUT, "/api/v1/documents/" + doc + "/classification", "{\"version\":0}", true),
                 new Call(HttpMethod.POST, "/api/v1/documents/" + doc + "/text/reprocess", "{}", true),
                 new Call(HttpMethod.POST, "/api/v1/documents/" + doc + "/withdraw", "{\"reason\":\"x\",\"version\":0}", true),
-                new Call(HttpMethod.POST, "/api/v1/documents/" + doc + "/restore", "{\"version\":0}", true),
                 new Call(HttpMethod.GET, "/api/v1/cases/" + caseId + "/legal-documents", null, false),
                 new Call(HttpMethod.GET, "/api/v1/legal-documents/" + legal, null, false),
                 new Call(HttpMethod.GET, "/api/v1/legal-documents/" + legal + "/events", null, false),
