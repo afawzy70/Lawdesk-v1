@@ -61,7 +61,7 @@ class StageCapacityApiTest extends JudicialApiTestSupport {
         // the first stage keeps its own capacity
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/proceedings/" + firstInstance)
                 .with(as(Permission.PROCEEDING_VIEW))).andExpect(jsonPath("$.authorityCapacities[0]").value("DEFENDANT"));
-        mvc.perform(put("/api/v1/proceedings/" + appeal).with(as(Permission.PROCEEDING_MANAGE)).with(csrf())
+        mvc.perform(put("/api/v1/proceedings/" + appeal).with(as(Permission.PROCEEDING_MANAGE, Permission.ROLE_MANAGE)).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"courtId":"%s","courtCaseNumber":"10","courtCaseYear":2025,"filingDate":"2025-05-01","version":0,

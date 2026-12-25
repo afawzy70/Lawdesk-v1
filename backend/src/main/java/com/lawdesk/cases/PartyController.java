@@ -93,7 +93,8 @@ class PartyController {
     }
 
     @DeleteMapping("/api/v1/cases/{id}/parties/{partyId}")
-    @PreAuthorize(Permission.Codes.PARTY_MANAGE)
+    // LD-073: hiding a party directly is for the system administrator; everyone else asks through the approval cycle.
+    @PreAuthorize(Permission.Codes.ROLE_MANAGE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void unlink(@PathVariable String id, @PathVariable String partyId, @RequestParam(required = false) String reason) {
         service.unlink(Text.id(id, "case"), Text.id(partyId, "case party"), reason);

@@ -97,7 +97,8 @@ class AdministratorOverrideApiTest extends GovernmentIntakeTestSupport {
                     .contentType(MediaType.APPLICATION_JSON).content("{}"), reason);
             mvc.perform(request).andExpect(status().isBadRequest()).andExpect(jsonPath("$.rule").value("OVERRIDE_REASON_REQUIRED"));
         }
-        edit(staff(), REASON, "A member of staff asking").andExpect(status().isNotFound());
+        // LD-073: a direct edit is the administrator's alone, so the permission check answers before the case is looked at
+        edit(staff(), REASON, "A member of staff asking").andExpect(status().isForbidden());
         assertThat(logged()).isZero();
     }
 
@@ -123,7 +124,7 @@ class AdministratorOverrideApiTest extends GovernmentIntakeTestSupport {
                 .isEqualTo(1);
         // the same user, not in administrator mode, still cannot edit an archived case
         jdbc.update("update legal_case set status = 'ARCHIVED' where id = ?", caseId);
-        edit(staff(), null, "No").andExpect(status().isNotFound());
+        edit(staff(), null, "No").andExpect(status().isForbidden());
     }
 
     @Test
@@ -157,7 +158,7 @@ class AdministratorOverrideApiTest extends GovernmentIntakeTestSupport {
 
     @Test
     void ordinaryWorkIsNotLogged() throws Exception {
-        mvc.perform(put("/api/v1/cases/" + caseId).with(as(primary, "member", Permission.CASE_VIEW, Permission.CASE_EDIT)).with(csrf())
+        mvc.perform(put("/api/v1/cases/" + caseId).with(as(primary, "member", Permission.CASE_VIEW, Permission.CASE_EDIT, Permission.ROLE_MANAGE)).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\"Ordinary edit\",\"caseType\":\"COMMERCIAL\",\"subject\":\"Breach of supply contract\",\"openedOn\":\"2026-01-10\",\"version\":"
                         + version() + "}")).andExpect(status().isOk());

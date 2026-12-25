@@ -119,7 +119,7 @@ abstract class GovernmentIntakeTestSupport extends PostgresTestSupport {
     }
 
     MockHttpServletRequestBuilder putCase(RequestPostProcessor user, UUID id, String json) {
-        return put("/api/v1/cases/" + id).with(user).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json);
+        return put("/api/v1/cases/" + id).with(com.lawdesk.security.TestActors.administering(user)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json);
     }
 
     MockHttpServletRequestBuilder assign(RequestPostProcessor user, UUID id, String json) {

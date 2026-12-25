@@ -39,6 +39,24 @@ public final class TestActors {
         return scoped(id, username, List.of("ALL"), withEdit);
     }
 
+    /**
+     * LD-073: the same user, who is also a system administrator (ROLE_MANAGE), for the direct edits of a case, a stage, a
+     * party or a document that only an administrator makes. Everything else about the user (scope, membership) is kept.
+     */
+    public static RequestPostProcessor administering(RequestPostProcessor user) {
+        return request -> {
+            var prepared = user.postProcessRequest(request);
+            var current = org.springframework.security.test.web.support.WebTestUtils.getSecurityContextRepository(prepared)
+                    .loadContext(new org.springframework.security.web.context.HttpRequestResponseHolder(prepared,
+                            new org.springframework.mock.web.MockHttpServletResponse()))
+                    .getAuthentication();
+            var authorities = new java.util.ArrayList<org.springframework.security.core.GrantedAuthority>(current.getAuthorities());
+            authorities.add(new SimpleGrantedAuthority(Permission.ROLE_MANAGE.name()));
+            return authentication(UsernamePasswordAuthenticationToken.authenticated(current.getPrincipal(), null, authorities))
+                    .postProcessRequest(prepared);
+        };
+    }
+
     /** Holds the given permissions and exactly the given scope tokens ({@code ALL}, {@code UNIT:<id>}, {@code TYPE:<t>}). */
     public static RequestPostProcessor scoped(UUID id, String username, Collection<String> scopes,
             Permission... permissions) {

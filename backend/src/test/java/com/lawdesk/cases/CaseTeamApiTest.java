@@ -97,7 +97,7 @@ class CaseTeamApiTest extends GovernmentIntakeTestSupport {
         mvc.perform(get("/api/v1/cases").with(only(helper))).andExpect(jsonPath("$.totalItems").value(1));
         mvc.perform(putCase(only(helper), caseId, "{\"title\":\"X\",\"caseType\":\"COMMERCIAL\",\"openedOn\":\"2026-01-10\",\"version\":0}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(delete("/api/v1/cases/" + caseId + "/parties/" + UUID.randomUUID()).param("reason", "entered by mistake").with(only(helper)).with(csrf()))
+        mvc.perform(delete("/api/v1/cases/" + caseId + "/parties/" + UUID.randomUUID()).param("reason", "entered by mistake").with(com.lawdesk.security.TestActors.administering(only(helper))).with(csrf()))
                 .andExpect(status().isForbidden());
         schedule(helper, "2026-12-15").andExpect(status().isCreated());
         mvc.perform(multipart("/api/v1/cases/" + caseId + "/documents")
