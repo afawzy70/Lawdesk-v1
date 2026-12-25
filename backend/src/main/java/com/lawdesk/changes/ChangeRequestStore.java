@@ -64,6 +64,7 @@ class ChangeRequestStore {
 
     List<Row> list(String status, UUID requester, UUID caseId, int limit, int offset) {
         return jdbc.sql(SELECT + """
+                
                  where (cast(:status as text) is null or r.status = :status)
                    and (cast(:requester as uuid) is null or r.requested_by = :requester)
                    and (cast(:caseId as uuid) is null or r.case_id = :caseId)
