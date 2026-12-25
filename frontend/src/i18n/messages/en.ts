@@ -1,6 +1,7 @@
 import { authEn } from './auth.en';
 import { adminEn } from './admin.en';
 import { accessEn } from './access.en';
+import { changesEn } from './changes.en';
 import { casesEn } from './cases.en';
 import { circuitsEn } from './circuits.en';
 import { courtsEn } from './courts.en';
@@ -72,6 +73,7 @@ export const en = {
   ...authEn,
   ...adminEn,
   ...accessEn,
+  ...changesEn,
   ...casesEn,
   ...courtsEn,
   ...circuitsEn,

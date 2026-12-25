@@ -106,7 +106,7 @@ public class ChangeRequestService {
                 return created;
             });
         } catch (DuplicateKeyException e) {
-            throw new ConflictException("an open request already exists for this record");
+            throw new BusinessRuleException("CHANGE_REQUEST_ALREADY_OPEN", "an open request already exists for this record");
         }
         ChangeRequestStore.Row row = store.find(id).orElseThrow();
         for (UUID administrator : store.administrators()) {
@@ -271,6 +271,12 @@ public class ChangeRequestService {
         long total = store.eventCount();
         return new com.lawdesk.api.PageResponse<>(store.events(limit, Math.max(0, page) * limit), Math.max(0, page), limit, total,
                 (int) ((total + limit - 1) / limit));
+    }
+
+    /** True when the signed-in user may ask for a change on the case (the case itself must be visible to them). */
+    public boolean mayRequest(UUID caseId) {
+        access.requireView(caseId);
+        return store.mayRequest(currentActor.require().id(), caseId);
     }
 
     /** What the case record shows for hidden records: that something is hidden, never what. */

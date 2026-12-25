@@ -14,6 +14,7 @@ const TABS: readonly { path: string; label: MessageKey; requires: Permission }[]
   { path: '/admin/deadlines', label: 'admin.tabs.deadlines', requires: 'DEADLINE_VIEW' },
   { path: '/admin/archive', label: 'gap.archive.tab', requires: 'DOCUMENT_ARCHIVE_ADMIN' },
   { path: '/admin/reviews', label: 'admin.tabs.reviews', requires: 'CASE_REVIEW' },
+  { path: '/admin/change-requests', label: 'admin.tabs.changes', requires: 'ROLE_MANAGE' },
   { path: '/admin/audit', label: 'admin.tabs.audit', requires: 'AUDIT_VIEW' },
 ];
 

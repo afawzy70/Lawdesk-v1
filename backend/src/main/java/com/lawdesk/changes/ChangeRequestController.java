@@ -77,6 +77,12 @@ class ChangeRequestController {
         return service.events(page, size);
     }
 
+    @GetMapping("/change-requests/eligibility")
+    @PreAuthorize(Permission.Codes.CASE_VIEW)
+    java.util.Map<String, Boolean> eligibility(@RequestParam UUID caseId) {
+        return java.util.Map.of("mayRequest", service.mayRequest(caseId));
+    }
+
     @GetMapping("/cases/{caseId}/hidden-items")
     @PreAuthorize(Permission.Codes.CASE_VIEW)
     List<ChangeRequests.HiddenItem> hidden(@PathVariable UUID caseId) {
