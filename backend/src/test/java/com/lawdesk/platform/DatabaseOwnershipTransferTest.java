@@ -57,7 +57,7 @@ class DatabaseOwnershipTransferTest {
                 "complaint_document", "complaint_grievance_decision", "complaint_referral_draft", "complaint_request", "complaint_respondent",
                 "complaint_session", "complaint_status_history", "complaint_alert_setting",
                 "case_party_departed", "case_assignment", "case_review", "case_review_setting",
-                "hearing_assignee_request", "case_status_history", "admin_change_log",
+                "hearing_assignee_request", "case_status_history", "admin_change_log", "change_request", "change_request_event",
                 "judgment_attendance", "legal_document_claim", "legal_document_defense", "legal_document_filing", "legal_document_plan", "memo_alert_setting"}) {
             expectedNew.put(table, "0:d41d8cd98f00b204e9800998ecf8427e");
         }
@@ -162,6 +162,8 @@ class DatabaseOwnershipTransferTest {
                 case "legal_case" -> "(to_jsonb(t) - 'litigation_status')::text";
                 case "proceeding" -> "(to_jsonb(t) - 'authority_capacities' - 'earlier_stages_unrecorded')::text";
                 case "judgment" -> "(to_jsonb(t) - 'effect_on_authority')::text";
+                // LD-073 (V976) adds the empty direct_supervisor_id column to app_user.
+                case "app_user" -> "(to_jsonb(t) - 'direct_supervisor_id')::text";
                 default -> "t::text";
             };
             result.put(table, admin.queryForObject("select count(*) || ':' || md5(coalesce(string_agg(" + row + ", ',' order by " + row + "), ''))"

@@ -335,6 +335,7 @@ jobs:
                 legal_case) row="(to_jsonb(x) - 'litigation_status')::text" ;;
                 proceeding) row="(to_jsonb(x) - 'authority_capacities' - 'earlier_stages_unrecorded')::text" ;;
                 judgment) row="(to_jsonb(x) - 'effect_on_authority')::text" ;;
+                app_user) row="(to_jsonb(x) - 'direct_supervisor_id')::text" ;;
               esac
               echo "$t $(db "select count(*) || ':' || md5(coalesce(string_agg($row, ',' order by $row), '')) from lawdesk.$t x")"
             done

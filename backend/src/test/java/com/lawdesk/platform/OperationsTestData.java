@@ -67,6 +67,7 @@ public final class OperationsTestData {
         jdbc.update("delete from expert");
         jdbc.execute("truncate hearing_assignee_request"); // LD-069: history rows
         jdbc.execute("truncate case_status_history"); // LD-076: history rows
+        jdbc.execute("truncate change_request_event, change_request"); // LD-073: history rows
         jdbc.execute("truncate judgment_attendance, legal_document_filing, legal_document_plan, legal_document_claim, legal_document_defense, memo_alert_setting"); // LD-070
         jdbc.update("delete from hearing where adjourned_from_id is not null");
         jdbc.update("delete from hearing");

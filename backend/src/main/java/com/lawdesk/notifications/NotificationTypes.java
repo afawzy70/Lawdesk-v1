@@ -43,6 +43,12 @@ public final class NotificationTypes {
     // LD-076: an administrator corrected a judgment that has a post-judgment record.
     public static final String JUDGMENT_CORRECTED = "JUDGMENT_CORRECTED";
 
+    // LD-073: the approval cycle of change requests.
+    public static final String CHANGE_REQUEST_NEW = "CHANGE_REQUEST_NEW";
+    public static final String CHANGE_REQUEST_APPROVED = "CHANGE_REQUEST_APPROVED";
+    public static final String CHANGE_REQUEST_REJECTED = "CHANGE_REQUEST_REJECTED";
+    public static final String CHANGE_REQUEST_LATE = "CHANGE_REQUEST_LATE";
+
     /** One kind. {@code core} marks the eleven of the requirements; {@code position} is their order there. */
     public record Type(String code, boolean core, int position) {
     }
@@ -58,7 +64,9 @@ public final class NotificationTypes {
             new Type(CASE_REVIEW_REQUESTED, false, 16), new Type(CASE_RETURNED, false, 17),
             new Type(CASE_REVIEW_LATE, false, 18), new Type(HEARING_ASSIGNEE_REQUESTED, false, 19),
             new Type(HEARING_ASSIGNEE_DECIDED, false, 20), new Type(MEMO_DUE, false, 21),
-            new Type(JUDGMENT_CORRECTED, false, 22));
+            new Type(JUDGMENT_CORRECTED, false, 22), new Type(CHANGE_REQUEST_NEW, false, 23),
+            new Type(CHANGE_REQUEST_APPROVED, false, 24), new Type(CHANGE_REQUEST_REJECTED, false, 25),
+            new Type(CHANGE_REQUEST_LATE, false, 26));
 
     private static final Set<String> CODES = ALL.stream().map(Type::code).collect(Collectors.toUnmodifiableSet());
 
