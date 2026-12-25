@@ -2,6 +2,7 @@
 (preflight.py, which ships with every release) and by tools/db-split/compat_drill.py. Standard library only. It writes test
 records: it is only ever pointed at a disposable copy of a database."""
 import datetime
+import http.client
 import json
 import re
 import time
@@ -16,6 +17,9 @@ NEW_PASSWORD = "Drill-Changed-" + uuid.uuid4().hex[:12]
 USER_PASSWORD = "Drill-User-" + uuid.uuid4().hex[:12]
 
 
+ID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|(?<=/)\d{3,}(?=/|$|\?)")
+
+
 class Failed(Exception):
     pass
 
@@ -24,9 +28,17 @@ class Report:
     def __init__(self, echo_detail=True):
         """`echo_detail=False` prints check names only: a deployment's output is published, and details can quote data."""
         self.checks, self.facts, self.echo_detail = [], {}, echo_detail
+        self.steps, self.mark = [], time.time()
+
+    def step(self, method, path, status, seconds):
+        """One call of the API drill: the method, the path with its identifiers taken out, the answer and how long it took. The
+        path template and the status are all that is kept, so the line can be published."""
+        self.steps.append("step %s %s %s %.1fs" % (method, ID.sub("{id}", path), status, seconds))
 
     def check(self, name, ok, detail=""):
-        self.checks.append({"check": name, "ok": bool(ok), "detail": str(detail)[:600]})
+        now = time.time()
+        self.checks.append({"check": name, "ok": bool(ok), "detail": str(detail)[:600], "seconds": round(now - self.mark)})
+        self.mark = now
         print(("PASS " if ok else "FAIL ") + name + ("" if ok or not self.echo_detail else "  -> " + str(detail)[:600]), flush=True)
 
     def require(self, name, ok, detail=""):
@@ -100,7 +112,16 @@ def workflow(backend, report, n, admin_name="admin"):
 
     def ok(method, path, body=None, expect=(200, 201, 204), **kw):
         calls.append(path)
-        status, payload = admin.call(method, path, body, **kw)
+        started = time.time()
+        try:
+            status, payload = admin.call(method, path, body, **kw)
+        except (OSError, http.client.HTTPException) as e:  # the call itself never answered: say which one and for how long, and stop the drill
+            seconds = time.time() - started
+            report.step(method, path, type(e).__name__, seconds)
+            name = "%s: %s %s did not answer (%s after %.0fs)" % (tag, method, ID.sub("{id}", path), type(e).__name__, seconds)
+            report.check(name, False)
+            raise Failed(name) from e
+        report.step(method, path, status, time.time() - started)
         if status not in expect:
             failures.append("%s %s -> %s %s" % (method, path, status, str(payload)[:200]))
         return payload if isinstance(payload, (dict, list)) else {}

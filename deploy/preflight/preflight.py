@@ -130,7 +130,8 @@ def public_evidence(report, release, current):
             lines.append("%s=%s" % (key, report.facts[key]))
     if "backup" in report.facts:
         lines.append("backup=%s sha256=%s" % (Path(report.facts["backup"]["file"]).name, report.facts["backup"]["sha256"]))
-    lines += ["%s %s" % ("PASS" if c["ok"] else "FAIL", c["check"]) for c in report.checks]
+    lines += ["%s %s [%ds]" % ("PASS" if c["ok"] else "FAIL", c["check"], c.get("seconds", 0)) for c in report.checks]
+    lines += getattr(report, "steps", [])
     lines.append("-----END LAWDESK EVIDENCE-----")
     return "\n".join(lines) + "\n"
 
@@ -339,7 +340,7 @@ def main():
     try:
         run(args, report, work, cleanup)
     except BaseException as e:  # any failure, an interruption included, refuses the deployment after cleaning up
-        report.check("preflight completed", False, "%s: %s" % (type(e).__name__, str(e)[:400]))
+        report.check("preflight completed (%s)" % type(e).__name__, False, "%s: %s" % (type(e).__name__, str(e)[:400]))
     finally:
         for signum in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             signal.signal(signum, signal.SIG_IGN)

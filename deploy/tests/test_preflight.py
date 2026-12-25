@@ -138,3 +138,53 @@ class DataChangeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DrillDiagnosticsTest(unittest.TestCase):
+    """A deployment refused by the rehearsal says which step failed, how, and how long each step took, with no data in it."""
+
+    def setUp(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "preflight"))
+
+    def test_a_call_that_never_answers_is_named_and_stops_the_drill(self):
+        import contextlib
+        import io
+        import socket
+
+        import preflight
+
+        class Backend:
+            tag = "candidate"
+            base = "http://backend.invalid"
+
+        out = io.StringIO()
+        report = preflight.workflow.Report(echo_detail=False)
+        original = preflight.workflow.Client.call
+        calls = []
+
+        def call(self, method, path, body=None, raw=None, content_type="application/json"):
+            calls.append(path)
+            if path.startswith("/api/v1/auth/csrf") or path.startswith("/api/v1/auth/login"):
+                return 200, {"mustChangePassword": False}
+            if path == "/api/v1/me":
+                return 200, {"id": "x"}
+            raise socket.timeout("timed out")
+
+        preflight.workflow.Client.call = call
+        try:
+            with contextlib.redirect_stdout(out), self.assertRaises(preflight.workflow.Failed):
+                preflight.workflow.workflow(Backend(), report, 1, admin_name="a")
+        finally:
+            preflight.workflow.Client.call = original
+        names = [c["check"] for c in report.checks if not c["ok"]]
+        self.assertEqual(["candidate: GET /api/v1/cases?size=100 did not answer (TimeoutError after 0s)"], names)
+        self.assertIn("step GET /api/v1/me 200", "\n".join(report.steps))
+        text = preflight.public_evidence(report, "a" * 40, "b" * 40)
+        self.assertIn("FAIL candidate: GET /api/v1/cases?size=100 did not answer (TimeoutError after 0s) [0s]", text)
+        self.assertIn("step GET /api/v1/cases?size=100 TimeoutError 0.0s", text)
+
+    def test_identifiers_are_taken_out_of_the_steps(self):
+        import preflight
+        report = preflight.workflow.Report(echo_detail=False)
+        report.step("PUT", "/api/v1/cases/6f5d743c-ff88-4d5f-b826-32992eca55ff/documents/12345?size=5", 200, 1.26)
+        self.assertEqual(["step PUT /api/v1/cases/{id}/documents/{id}?size=5 200 1.3s"], report.steps)
