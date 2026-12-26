@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.lawdesk.api.PageResponse;
 import com.lawdesk.cases.CaseAccessPolicy;
+import com.lawdesk.security.CurrentActor;
 import com.lawdesk.security.Permission;
 
 /**
@@ -39,10 +40,12 @@ class AuditController {
 
     private final JdbcTemplate jdbc;
     private final CaseAccessPolicy access;
+    private final CurrentActor currentActor;
 
-    AuditController(JdbcTemplate jdbc, CaseAccessPolicy access) {
+    AuditController(JdbcTemplate jdbc, CaseAccessPolicy access, CurrentActor currentActor) {
         this.jdbc = jdbc;
         this.access = access;
+        this.currentActor = currentActor;
     }
 
     @GetMapping
@@ -97,10 +100,12 @@ class AuditController {
     /**
      * Section 5 of LD-DOC-04: the details of an event about a case (old and new values, civil numbers, settlement amounts)
      * are shown to AUDIT_VIEW only together with the scope of that case; for other cases the event stays listed (who did
-     * what, when) and its details are masked.
+     * what, when) and its details are masked. The system administrator (ROLE_MANAGE) is never masked.
      */
     private AuditEventView scoped(AuditEventView e) {
-        if (!"CASE".equals(e.targetType())) {
+        // LD-081: the system administrator sees every event whole, the record it was made on included. The administrator
+        // holds no case scope, so without this the case of an event was hidden from the one who answers for the log.
+        if (!"CASE".equals(e.targetType()) || currentActor.has(Permission.ROLE_MANAGE)) {
             return e;
         }
         UUID caseId;
