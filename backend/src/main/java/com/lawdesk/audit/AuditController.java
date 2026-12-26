@@ -34,7 +34,7 @@ class AuditController {
     /** One recorded event, as stored; it never holds passwords, hashes, session ids or tokens. */
     record AuditEventView(long id, Instant occurredAt, UUID actorId, String actorUsername, String action,
             String targetType, String targetId, AuditLog.Outcome outcome, String reason, String requestId,
-            boolean masked) {
+            boolean masked, String attemptedLogin, String clientAddress) {
     }
 
     private final JdbcTemplate jdbc;
@@ -81,7 +81,7 @@ class AuditController {
         paged.add(page.getOffset());
         List<AuditEventView> items = jdbc.query("""
                 select id, occurred_at, actor_id, actor_username, action, target_type, target_id, outcome, reason,
-                       request_id
+                       request_id, attempted_login, client_address
                 from audit_event""" + where + " order by occurred_at desc, id desc limit ? offset ?",
                 (rs, row) -> view(rs), paged.toArray()).stream().map(this::scoped).toList();
         return PageResponse.from(new PageImpl<>(items, page, total));
@@ -91,7 +91,8 @@ class AuditController {
         return new AuditEventView(rs.getLong("id"), rs.getTimestamp("occurred_at").toInstant(),
                 rs.getObject("actor_id", UUID.class), rs.getString("actor_username"), rs.getString("action"),
                 rs.getString("target_type"), rs.getString("target_id"),
-                AuditLog.Outcome.valueOf(rs.getString("outcome")), rs.getString("reason"), rs.getString("request_id"), false);
+                AuditLog.Outcome.valueOf(rs.getString("outcome")), rs.getString("reason"), rs.getString("request_id"), false,
+                rs.getString("attempted_login"), rs.getString("client_address"));
     }
 
     /**
@@ -114,6 +115,6 @@ class AuditController {
         }
         // The case reference is withdrawn as well as the details: a user outside the case's scope learns nothing about it.
         return new AuditEventView(e.id(), e.occurredAt(), e.actorId(), e.actorUsername(), e.action(), e.targetType(),
-                null, e.outcome(), null, e.requestId(), true);
+                null, e.outcome(), null, e.requestId(), true, null, null);
     }
 }

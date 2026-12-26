@@ -65,7 +65,7 @@ class AuthController {
         try {
             signedIn = authentication.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(login, password));
         } catch (AuthenticationException e) {
-            refused(login, e);
+            refused(login, request.getRemoteAddr(), e);
             throw new BadCredentialsException("refused");
         }
         LawdeskUser user = ((LawdeskUser) signedIn.getPrincipal()).withoutPassword();
@@ -81,7 +81,7 @@ class AuthController {
         return MeResponse.of(user);
     }
 
-    private void refused(String login, AuthenticationException e) {
+    private void refused(String login, String clientAddress, AuthenticationException e) {
         var account = accounts.findByLogin(login);
         String reason;
         if (e instanceof LockedException) {
@@ -94,8 +94,7 @@ class AuthController {
             reason = "BAD_CREDENTIALS";
             accounts.recordFailure(account.get().id());
         }
-        audit.record("LOGIN", AuditLog.Outcome.FAILURE, account.map(a -> a.id()).orElse(null),
-                account.map(a -> a.username()).orElse(login), "USER", account.map(a -> a.id().toString()).orElse(null),
-                reason);
+        audit.recordRefusedLogin(account.map(a -> a.id()).orElse(null), account.map(a -> a.username()).orElse(null), login,
+                clientAddress, reason);
     }
 }

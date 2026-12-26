@@ -54,6 +54,9 @@ class AuditTrailTest extends PostgresTestSupport {
                         "LOGOUT:SUCCESS:null");
         assertThat(events).allSatisfy(e -> assertThat((String) e.get("request_id")).isNotBlank());
         assertThat(events.get(1).get("actor_id")).isEqualTo(user.id());
+        // a successful sign-in carries no typed name or address, only the refused ones do
+        assertThat(jdbc.queryForObject("select count(*) from audit_event where actor_username = ? and outcome = 'SUCCESS'"
+                + " and (attempted_login is not null or client_address is not null)", Integer.class, user.username())).isZero();
     }
 
     @Test
@@ -68,6 +71,14 @@ class AuditTrailTest extends PostgresTestSupport {
         var ghost = eventsFor(unknown);
         assertThat(ghost).extracting(e -> e.get("reason")).containsExactly("UNKNOWN_USER");
         assertThat(ghost.get(0).get("actor_id")).isNull();
+        // LD-082: what was typed and where it came from are kept, also for a name that does not exist; never the password
+        var typed = jdbc.queryForMap("select attempted_login, client_address from audit_event where actor_username = ?", unknown);
+        assertThat(typed.get("attempted_login")).isEqualTo(unknown);
+        assertThat((String) typed.get("client_address")).isNotBlank();
+        var known = jdbc.queryForMap("select attempted_login, client_address from audit_event where actor_username = ?",
+                disabled.username());
+        assertThat(known.get("attempted_login")).isEqualTo(disabled.username());
+        assertThat((String) known.get("client_address")).isNotBlank();
         String everything = jdbc.queryForList("select * from audit_event").toString();
         assertThat(everything).doesNotContain("a secret that must not be logged").doesNotContain(TestUsers.PASSWORD)
                 .doesNotContain("$2a$").doesNotContain("$2b$");
@@ -80,6 +91,8 @@ class AuditTrailTest extends PostgresTestSupport {
 
         Integer longest = jdbc.queryForObject("select max(length(actor_username)) from audit_event", Integer.class);
         assertThat(longest).isLessThanOrEqualTo(64);
+        Integer typed = jdbc.queryForObject("select max(length(attempted_login)) from audit_event", Integer.class);
+        assertThat(typed).isLessThanOrEqualTo(128);
     }
 
     @Test
