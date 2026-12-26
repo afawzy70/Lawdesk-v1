@@ -45,8 +45,9 @@ class FollowUpScaleTest extends ArchiveTestSupport {
         FollowUpRun.Result again = run.run();
         long againMillis = System.currentTimeMillis() - started;
         assertThat(again.notifications()).isZero();
-        // one statement per twelve thousand notifications answered in about half a second; the old loop needed eight
-        assertThat(firstMillis).as("first run").isLessThan(6000);
+        // Measured here: 1.3-1.5 s first and 0.5-0.6 s repeat; the old loop needed 15 s and 8 s. The limits are a guard against the old
+        // loop, with room for a runner about twice as slow: 10 s and 4 s.
+        assertThat(firstMillis).as("first run").isLessThan(10_000);
         assertThat(againMillis).as("repeat run").isLessThan(4000);
     }
 
@@ -84,9 +85,11 @@ class FollowUpScaleTest extends ArchiveTestSupport {
         FollowUpRun.Result again = run.run();
         long againMillis = System.currentTimeMillis() - started;
         assertThat(again.notifications()).isZero();
-        // six thousand hearings flagged for follow-up took 20 s the first time and 11 s again, one statement set each
-        assertThat(firstMillis).as("first run").isLessThan(8000);
-        assertThat(againMillis).as("repeat run").isLessThan(4000);
+        // Six thousand hearings flagged for follow-up took 20 s the first time and 11 s again, one statement set each. Measured now:
+        // 3.4-4.5 s first and 1.3-1.4 s repeat, up to 7.6 s and 2.4 s on a runner 1.7 times slower (a loaded CI runner took 12.2 s where a
+        // developer machine took 7.1 s). 15 s and 8 s still fail the old loop and do not depend on the runner.
+        assertThat(firstMillis).as("first run").isLessThan(15_000);
+        assertThat(againMillis).as("repeat run").isLessThan(8000);
         assertThat(count("select count(*) from notification where type = 'HEARING_NO_NEXT_DATE'")).isEqualTo(6000);
     }
 }
