@@ -64,7 +64,7 @@ class ArchiveVisibilityApiTest extends ArchiveTestSupport {
             case "PUT" -> MockMvcRequestBuilders.put(call.path());
             default -> MockMvcRequestBuilders.post(call.path());
         };
-        request.with(user).with(csrf());
+        request.with(com.lawdesk.security.TestActors.administering(user)).with(csrf());
         if (call.json() != null) {
             request.contentType("application/json").content(call.json());
         }

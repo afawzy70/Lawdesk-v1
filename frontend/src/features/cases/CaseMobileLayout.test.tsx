@@ -60,7 +60,7 @@ describe('case details on a narrow screen (QAD-027)', () => {
     { lang: 'ar', dir: 'rtl', parties: 'أطراف القضية', table: 'جدول أطراف القضية', timeline: 'السجل الزمني', stages: 'درجات التقاضي', remove: 'إزالة' },
   ])('contains the parties table in a named, focusable scroll region ($lang)', async (c) => {
     backend();
-    renderCases(`/cases/${CASE.id}?lang=${c.lang}`);
+    renderCases(`/cases/${CASE.id}?lang=${c.lang}`, undefined, ['ROLE_MANAGE']);
 
     const table = await screen.findByRole('table', { name: c.parties });
     expect(document.documentElement).toHaveAttribute('dir', c.dir);

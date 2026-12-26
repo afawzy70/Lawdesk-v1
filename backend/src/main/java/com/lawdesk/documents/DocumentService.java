@@ -193,10 +193,21 @@ class DocumentService {
         return download(document, store.version(id, versionNo).orElseThrow(() -> new NotFoundException("version")));
     }
 
+    /** LD-073: the file that supports a change request, for the system administrator who decides it, hidden or not. */
+    @Transactional(readOnly = true)
+    Download downloadSupporting(UUID id) {
+        CaseDocument document = get(id);
+        return download(document, store.version(id, document.currentVersionNo()).orElseThrow(() -> new NotFoundException("document")), true);
+    }
+
     private Download download(CaseDocument document, DocumentVersion version) {
+        return download(document, version, false);
+    }
+
+    private Download download(CaseDocument document, DocumentVersion version, boolean administrator) {
         ActorRef actor = currentActor.require();
         // A withdrawn document is out of the case file: only those who manage or administer the archive still reach its file.
-        if (document.withdrawnAt() != null && !currentActor.has(com.lawdesk.security.Permission.DOCUMENT_MANAGE)
+        if (!administrator && document.withdrawnAt() != null && !currentActor.has(com.lawdesk.security.Permission.DOCUMENT_MANAGE)
                 && !currentActor.has(com.lawdesk.security.Permission.DOCUMENT_ARCHIVE_ADMIN)) {
             throw new NotFoundException("document");
         }

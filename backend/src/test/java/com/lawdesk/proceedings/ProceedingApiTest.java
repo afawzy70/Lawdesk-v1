@@ -102,7 +102,7 @@ class ProceedingApiTest extends JudicialApiTestSupport {
         UUID id = recordProceeding(caseId, proceeding("FIRST_INSTANCE", court, "1", 2024, "2024-02-01", null));
         UUID editor = UUID.randomUUID();
 
-        mvc.perform(put("/api/v1/proceedings/" + id).with(as(editor, "editor", Permission.PROCEEDING_MANAGE))
+        mvc.perform(put("/api/v1/proceedings/" + id).with(as(editor, "editor", Permission.PROCEEDING_MANAGE, Permission.ROLE_MANAGE))
                         .with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"courtId":"%s","courtCaseNumber":"77","courtCaseYear":2024,"filingDate":"2024-02-05",
@@ -219,7 +219,7 @@ class ProceedingApiTest extends JudicialApiTestSupport {
         UUID court = createCourt("FI-9", "FIRST_INSTANCE");
         UUID appealCourt = createCourt("AP-9", "APPEAL");
         UUID id = recordProceeding(caseId, proceeding("FIRST_INSTANCE", court, "1", 2025, "2025-01-01", null));
-        mvc.perform(put("/api/v1/proceedings/" + id).with(as(Permission.PROCEEDING_MANAGE)).with(csrf())
+        mvc.perform(put("/api/v1/proceedings/" + id).with(as(Permission.PROCEEDING_MANAGE, Permission.ROLE_MANAGE)).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"courtId":"%s","courtCaseNumber":"1","courtCaseYear":2025,"filingDate":"2025-01-01",
@@ -229,7 +229,7 @@ class ProceedingApiTest extends JudicialApiTestSupport {
 
         // A court deactivated after the proceeding was recorded may stay on it.
         deactivateCourt(court, "FI-9", "FIRST_INSTANCE");
-        mvc.perform(put("/api/v1/proceedings/" + id).with(as(Permission.PROCEEDING_MANAGE)).with(csrf())
+        mvc.perform(put("/api/v1/proceedings/" + id).with(as(Permission.PROCEEDING_MANAGE, Permission.ROLE_MANAGE)).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"courtId":"%s","courtCaseNumber":"2","courtCaseYear":2025,"filingDate":"2025-01-01",
@@ -313,10 +313,10 @@ class ProceedingApiTest extends JudicialApiTestSupport {
         UUID id = recordProceeding(caseId, proceeding("FIRST_INSTANCE", court, "1", 2025, "2025-01-01", null));
         String update = """
                 {"courtId":"%s","courtCaseNumber":"%s","courtCaseYear":2025,"filingDate":"2025-01-01","version":0}""";
-        mvc.perform(put("/api/v1/proceedings/" + id).with(as(Permission.PROCEEDING_MANAGE)).with(csrf())
+        mvc.perform(put("/api/v1/proceedings/" + id).with(as(Permission.PROCEEDING_MANAGE, Permission.ROLE_MANAGE)).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(update.formatted(court, "2")))
                 .andExpect(status().isOk());
-        mvc.perform(put("/api/v1/proceedings/" + id).with(as(Permission.PROCEEDING_MANAGE)).with(csrf())
+        mvc.perform(put("/api/v1/proceedings/" + id).with(as(Permission.PROCEEDING_MANAGE, Permission.ROLE_MANAGE)).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content(update.formatted(court, "3")))
                 .andExpect(status().isConflict());
         assertThat(jdbc.queryForObject("select court_case_number from proceeding where id = ?::uuid", String.class,

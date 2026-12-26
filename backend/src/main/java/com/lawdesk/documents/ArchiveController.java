@@ -122,7 +122,8 @@ class ArchiveController {
     // ---- classification and withdrawal -------------------------------------------------------------------------
 
     @PutMapping("/documents/{id}/classification")
-    @PreAuthorize(Permission.Codes.DOCUMENT_MANAGE)
+    // LD-073: a direct edit is for the system administrator; everyone else asks through the approval cycle.
+    @PreAuthorize(Permission.Codes.ROLE_MANAGE)
     DocumentController.Response classify(@PathVariable UUID id, @RequestBody Classification body) {
         CaseDocument document = documents.classify(id, body.version(), body.title(), body.categoryId(),
                 body.documentDate(), body.proceedingId(), body.description());
@@ -130,7 +131,8 @@ class ArchiveController {
     }
 
     @PostMapping("/documents/{id}/withdraw")
-    @PreAuthorize(Permission.Codes.DOCUMENT_MANAGE)
+    // LD-073: hiding a document directly is for the system administrator; everyone else asks through the approval cycle.
+    @PreAuthorize(Permission.Codes.ROLE_MANAGE)
     ResponseEntity<Void> withdraw(@PathVariable UUID id, @RequestBody Reason body) {
         documents.withdraw(id, body.version(), body.reason());
         return ResponseEntity.noContent().build();

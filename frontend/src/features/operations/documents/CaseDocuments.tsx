@@ -178,6 +178,8 @@ export function CaseDocuments({ caseId }: Props) {
   const headingId = useId();
   const granted = usePermissions();
   const canManage = granted.has('DOCUMENT_MANAGE');
+  // LD-073: hiding a document directly is the system administrator's; everyone else asks with the 🗑️ request.
+  const administrator = granted.has('ROLE_MANAGE');
   const [openId, setOpenId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [withdrawals, setWithdrawals] = useState(0);
@@ -288,7 +290,7 @@ export function CaseDocuments({ caseId }: Props) {
                   >
                     {openId === d.id ? t('wp5.doc.hideDetails') : t('wp5.doc.details')}
                   </button>
-                  {canManage ? (
+                  {canManage && administrator ? (
                     <button
                       type="button"
                       aria-label={t('operations.document.removeLabel', { title: d.title })}

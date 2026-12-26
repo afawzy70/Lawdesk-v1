@@ -109,7 +109,7 @@ describe('the archive panel of a document', () => {
       'POST /api/v1/documents/d1/versions': version(3, true, text('EXTRACTED')),
       'POST /api/v1/documents/d1/text/reprocess': text('PENDING'),
     });
-    renderWith(panel(true, () => { changed.push('x'); }), { permissions: ['DOCUMENT_VIEW', 'DOCUMENT_MANAGE'] });
+    renderWith(panel(true, () => { changed.push('x'); }), { permissions: ['DOCUMENT_VIEW', 'DOCUMENT_MANAGE', 'ROLE_MANAGE'] });
     const form = await screen.findByRole('form', { name: 'Add a new version' });
     await user.click(within(form).getByRole('button', { name: 'Add version' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Choose a file.');
@@ -129,7 +129,7 @@ describe('the archive panel of a document', () => {
     const user = userEvent.setup();
     const answers = [problem(400, { errors: [{ field: 'file', code: 'UnsupportedFormat' }] }), problem(422, { rule: 'LEGAL_DOCUMENT_LOCKED' })];
     serve({ ...base, 'GET /api/v1/documents/d1/versions': [version(1, true, null)], 'POST /api/v1/documents/d1/versions': () => answers.shift() });
-    renderWith(panel(true), { permissions: ['DOCUMENT_VIEW', 'DOCUMENT_MANAGE'] });
+    renderWith(panel(true), { permissions: ['DOCUMENT_VIEW', 'DOCUMENT_MANAGE', 'ROLE_MANAGE'] });
     const form = await screen.findByRole('form', { name: 'Add a new version' });
     await user.upload(within(form).getByLabelText('New file (Statement of claim)'), new File(['x'], 'a.pdf', { type: 'application/pdf' }));
     await user.click(within(form).getByRole('button', { name: 'Add version' }));
@@ -146,7 +146,7 @@ describe('the archive panel of a document', () => {
       [`GET /api/v1/cases/${CASE}/proceedings`]: pageOf([{ id: 'p1', caseId: CASE, stage: 'FIRST_INSTANCE', courtCaseNumber: '1055', courtCaseYear: 2026 }]),
       'PUT /api/v1/documents/d1/classification': DOC,
     });
-    renderWith(panel(true), { permissions: ['DOCUMENT_VIEW', 'DOCUMENT_MANAGE'] });
+    renderWith(panel(true), { permissions: ['DOCUMENT_VIEW', 'DOCUMENT_MANAGE', 'ROLE_MANAGE'] });
     const form = await screen.findByRole('form', { name: 'Classification' });
     await user.selectOptions(await within(form).findByLabelText('Category'), 'cat1');
     expect(within(form).getByRole('option', { name: /Defence memo \(needs the owner’s approval\)/ })).toBeVisible();
@@ -175,6 +175,14 @@ describe('the archive panel of a document', () => {
     expect(screen.getByText('Not linked to any record.')).toBeVisible();
   });
 
+  it('keeps the classification read-only for someone who manages documents but is not the system administrator (LD-073)', async () => {
+    serve({ ...base, 'GET /api/v1/documents/d1/versions': [] });
+    renderWith(panel(true), { permissions: ['DOCUMENT_VIEW', 'DOCUMENT_MANAGE'] });
+    const form = await screen.findByRole('form', { name: 'Classification' });
+    expect(within(form).queryByRole('button', { name: 'Save classification' })).not.toBeInTheDocument();
+    expect(within(form).getByLabelText('Title')).toBeDisabled();
+  });
+
   it('links the document to a claim and removes the link', async () => {
     const user = userEvent.setup();
     let links = [] as unknown[];
@@ -191,7 +199,7 @@ describe('the archive panel of a document', () => {
         return new Response(null, { status: 204 });
       },
     });
-    renderWith(panel(true), { permissions: ['DOCUMENT_VIEW', 'DOCUMENT_MANAGE'] });
+    renderWith(panel(true), { permissions: ['DOCUMENT_VIEW', 'DOCUMENT_MANAGE', 'ROLE_MANAGE'] });
     const form = await screen.findByRole('form', { name: 'Link' });
     expect(within(form).getByRole('button', { name: 'Link' })).toBeDisabled();
     await user.selectOptions(await within(form).findByLabelText('Record'), 'c1');
@@ -215,7 +223,7 @@ describe('the archive panel of a document', () => {
       'GET /api/v1/tasks': pageOf([{ id: 't1', title: 'Collect exhibits' }]),
       'POST /api/v1/documents/d1/links': problem(422, { rule: 'LINK_NOT_IN_CASE' }),
     });
-    renderWith(panel(true), { permissions: ['DOCUMENT_VIEW', 'DOCUMENT_MANAGE'] });
+    renderWith(panel(true), { permissions: ['DOCUMENT_VIEW', 'DOCUMENT_MANAGE', 'ROLE_MANAGE'] });
     const form = await screen.findByRole('form', { name: 'Link' });
     await user.selectOptions(within(form).getByLabelText('Kind of record'), 'DEFENSE');
     expect(await within(form).findByRole('option', { name: 'Late filing' })).toBeVisible();

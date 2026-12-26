@@ -1,8 +1,10 @@
+import { CaseChangeRequests } from '../changes/CaseChangeRequests';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import type { MessageKey } from '../../i18n/catalog';
 import { formatDateTime, formatNumber } from '../../i18n/format';
 import { useI18n } from '../../i18n/I18nContext';
+import { usePermissions } from '../archive/usePermissions';
 import { withLang } from '../../i18n/locale';
 import { usePageTitle } from '../../i18n/usePageTitle';
 import { NotFoundPage } from '../../pages/NotFoundPage';
@@ -52,6 +54,8 @@ export function CaseDetailsPage() {
 function CaseDetails({ id }: { id: string }) {
   const { locale, t } = useI18n();
   const created = (useLocation().state as CreatedState | null)?.created;
+  // LD-073: a direct edit is the system administrator's; everyone else asks with the ✏️ request below.
+  const administrator = usePermissions().has('ROLE_MANAGE');
   const [generation, setGeneration] = useState(0);
   // The last answer for this case stays visible while a refresh is under way.
   const [result, setResult] = useState<{ id: string; load: Load } | null>(null);
@@ -141,12 +145,13 @@ function CaseDetails({ id }: { id: string }) {
             {confirmation}
           </p>
         )}
-        {legalCase.status === 'CLOSED' || archived ? null : (
+        {legalCase.status === 'CLOSED' || archived || !administrator ? null : (
           <p>
             <Link to={withLang(editCasePath(legalCase.id), locale)}>{t('cases.details.edit')}</Link>
           </p>
         )}
       </div>
+      <CaseChangeRequests legalCase={legalCase} generation={generation} />
       <CaseOverview legalCase={legalCase} />
       <details className="case-tools">
         <summary>{t('overview.tools')}</summary>

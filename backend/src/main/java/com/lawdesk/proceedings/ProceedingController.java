@@ -52,7 +52,8 @@ class ProceedingController {
     }
 
     @PutMapping("/proceedings/{id}")
-    @PreAuthorize(Permission.Codes.PROCEEDING_MANAGE)
+    // LD-073: a direct edit of a stage is for the system administrator; everyone else asks through the approval cycle.
+    @PreAuthorize(Permission.Codes.ROLE_MANAGE)
     ProceedingRequests.Response update(@PathVariable UUID id, @Valid @RequestBody ProceedingRequests.Update request) {
         return service.update(id, request);
     }

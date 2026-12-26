@@ -125,7 +125,8 @@ class DocumentController {
 
     /** Takes the document out of the case file; nothing is deleted. LD-076: the reason is required (the call is {@code POST /documents/{id}/withdraw} in other words). */
     @DeleteMapping("/documents/{id}")
-    @PreAuthorize(Permission.Codes.DOCUMENT_MANAGE)
+    // LD-073: as the withdrawal, hiding a document directly is for the system administrator.
+    @PreAuthorize(Permission.Codes.ROLE_MANAGE)
     ResponseEntity<Void> remove(@PathVariable UUID id, @RequestParam(required = false) Long version,
             @RequestParam(required = false) String reason) {
         service.remove(id, version, reason);

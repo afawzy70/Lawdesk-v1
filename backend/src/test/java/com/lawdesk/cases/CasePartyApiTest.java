@@ -105,9 +105,9 @@ class CasePartyApiTest extends PostgresTestSupport {
     void unlinksAPartyAndRecordsIt() throws Exception {
         link(client, "CLIENT");
 
-        mvc.perform(delete(parties() + "/" + client).param("reason", "entered by mistake").with(as(Permission.PARTY_MANAGE, Permission.CASE_EDIT_IN_SCOPE)).with(csrf()))
+        mvc.perform(delete(parties() + "/" + client).param("reason", "entered by mistake").with(as(Permission.PARTY_MANAGE, Permission.CASE_EDIT_IN_SCOPE, Permission.ROLE_MANAGE)).with(csrf()))
                 .andExpect(status().isNoContent());
-        mvc.perform(delete(parties() + "/" + client).param("reason", "entered by mistake").with(as(Permission.PARTY_MANAGE, Permission.CASE_EDIT_IN_SCOPE)).with(csrf()))
+        mvc.perform(delete(parties() + "/" + client).param("reason", "entered by mistake").with(as(Permission.PARTY_MANAGE, Permission.CASE_EDIT_IN_SCOPE, Permission.ROLE_MANAGE)).with(csrf()))
                 .andExpect(status().isNotFound());
 
         mvc.perform(get(parties()).with(as(Permission.CASE_VIEW))).andExpect(jsonPath("$.length()").value(0));
@@ -118,7 +118,7 @@ class CasePartyApiTest extends PostgresTestSupport {
     @Test
     void aPartyThatLeavesTheCaseStaysOnRecord() throws Exception {
         link(client, "CLIENT");
-        var manager = as(CLERK, "clerk", Permission.PARTY_MANAGE, Permission.CASE_EDIT_IN_SCOPE);
+        var manager = as(CLERK, "clerk", Permission.PARTY_MANAGE, Permission.CASE_EDIT_IN_SCOPE, Permission.ROLE_MANAGE);
         mvc.perform(get(parties() + "/former").with(as(Permission.CASE_VIEW))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
 
@@ -160,7 +160,7 @@ class CasePartyApiTest extends PostgresTestSupport {
 
         link(opponent, "OPPONENT").andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.rule").value("CASE_READ_ONLY"));
-        mvc.perform(delete(parties() + "/" + client).param("reason", "entered by mistake").with(as(Permission.PARTY_MANAGE, Permission.CASE_EDIT_IN_SCOPE)).with(csrf()))
+        mvc.perform(delete(parties() + "/" + client).param("reason", "entered by mistake").with(as(Permission.PARTY_MANAGE, Permission.CASE_EDIT_IN_SCOPE, Permission.ROLE_MANAGE)).with(csrf()))
                 .andExpect(status().isUnprocessableContent());
         assertThat(events()).hasSize(1);
     }

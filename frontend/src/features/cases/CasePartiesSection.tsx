@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type SyntheticEvent } from 'react';
 import type { MessageKey } from '../../i18n/catalog';
 import { useI18n } from '../../i18n/I18nContext';
+import { usePermissions } from '../archive/usePermissions';
 import {
   addCaseParty,
   createParty,
@@ -299,6 +300,8 @@ function FormerParties({ caseId, generation }: { caseId: string; generation: num
 /** LD-016: the parties of a case with their roles; adding and removing them is recorded in the timeline. */
 export function CasePartiesSection({ caseId, authorityPosition, generation, editable, onChanged }: Props) {
   const { t } = useI18n();
+  // LD-073: taking a party off the case directly is the system administrator's; everyone else asks with the 🗑️ request.
+  const administrator = usePermissions().has('ROLE_MANAGE');
   const headingId = useId();
   const key = `${caseId}#${String(generation)}`;
   const [result, setResult] = useState<{ key: string; parties: CaseParty[] | null; failure: MessageKey | null }>();
@@ -356,7 +359,7 @@ export function CasePartiesSection({ caseId, authorityPosition, generation, edit
                 <th scope="col">{t('cases.parties.name')}</th>
                 <th scope="col">{t('cases.parties.kind')}</th>
                 <th scope="col">{t(authorityPosition === null ? 'cases.parties.role' : 'intake.parties.side')}</th>
-                {editable ? (
+                {editable && administrator ? (
                   <th scope="col">
                     <span className="visually-hidden">{t('cases.parties.remove')}</span>
                   </th>
@@ -375,7 +378,7 @@ export function CasePartiesSection({ caseId, authorityPosition, generation, edit
                     {party.side == null ? t(`cases.role.${party.role}`) : t(`intake.position.${party.side}`)}
                     {party.authority === true ? <> <span className="case-tag">{t('intake.authority.tag')}</span></> : null}
                   </td>
-                  {editable ? (
+                  {editable && administrator ? (
                     <td>
                       {party.authority === true ? null : <button
                         type="button"

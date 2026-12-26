@@ -42,7 +42,7 @@ class ExpertFilingChronologyTest extends ExpertTestSupport {
         UUID court = jdbc.queryForObject("select court_id from proceeding where id = ?", UUID.class, proceeding);
         String number = jdbc.queryForObject("select court_case_number from proceeding where id = ?", String.class,
                 proceeding);
-        return put("/api/v1/proceedings/" + proceeding).with(as(Permission.PROCEEDING_MANAGE)).with(csrf())
+        return put("/api/v1/proceedings/" + proceeding).with(as(Permission.PROCEEDING_MANAGE, Permission.ROLE_MANAGE)).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"courtId":"%s","courtCaseNumber":"%s","courtCaseYear":2025,"filingDate":"%s","version":0}"""

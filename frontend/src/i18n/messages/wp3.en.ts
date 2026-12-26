@@ -209,5 +209,9 @@ export const wp3En = {
   'wp3.notification.RISK_HIGH': 'Case {caseReferenceNo} now has a high risk level ({level}).',
   'wp3.notification.unknown': 'You have a notification.',
   'wp3.notification.JUDGMENT_CORRECTED': 'An administrator corrected the judgment of case {caseReferenceNo} (now dated {judgmentDate}). Review the appeal period.',
+  'wp3.notification.CHANGE_REQUEST_NEW': 'Change request #{number} on case {caseReferenceNo} is waiting for your decision.',
+  'wp3.notification.CHANGE_REQUEST_APPROVED': 'Your change request #{number} on case {caseReferenceNo} was approved and carried out.',
+  'wp3.notification.CHANGE_REQUEST_REJECTED': 'Your change request #{number} on case {caseReferenceNo} was rejected: {reason}',
+  'wp3.notification.CHANGE_REQUEST_LATE': 'Change request #{number} on case {caseReferenceNo} has waited more than three working days.',
   'wp3.notification.MEMO_DUE': 'The memo “{title}” in case {caseReferenceNo} is due on {dueOn}.',
 } as const;
