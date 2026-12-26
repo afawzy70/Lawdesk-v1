@@ -24,17 +24,67 @@ class Failed(Exception):
     pass
 
 
+_OBJECT = r"([A-Za-z0-9_.]{1,64})"
+_DENIED = re.compile(r"permission denied for ([a-z ]{3,24}?) " + _OBJECT)
+_OWNER = re.compile(r"must be owner of ([a-z ]{3,24}?) " + _OBJECT)
+_STAMP = re.compile(r'"@timestamp"\s*:\s*"([0-9T:.\-]+)Z?"')
+
+
+def describe_permission_lines(lines, drill_started, drill_ended):
+    """LD-087. What a backend log says about permission errors, with no data in it: where the error came from (the database or a
+    file), what kind it is (the wording of the error and its SQLSTATE), the public name of the object, when it appeared (while the
+    application started, during the API drill, or after it) and how many times. Only these words are ever returned, never the
+    line, so a value quoted by the database ("Failing row contains ...") cannot reach the published report."""
+    found = {}
+    for line in lines:
+        low = line.lower()
+        if not ("permission denied" in low or "must be owner" in low or "42501" in low or "accessdeniedexception" in low):
+            continue
+        denied, owner = _DENIED.search(low), _OWNER.search(low)
+        if denied or owner or "org.postgresql" in low or "42501" in low or "psqlexception" in low:
+            source = "database"
+        elif "accessdeniedexception" in low or "/" in low:
+            source = "files"
+        else:
+            source = "other"
+        if denied:
+            kind, obj = "permission denied for " + denied.group(1).strip(), denied.group(2)
+        elif owner:
+            kind, obj = "must be owner of " + owner.group(1).strip(), owner.group(2)
+        elif source == "files":
+            kind, obj = "file access denied", "(path withheld)"
+        else:
+            kind, obj = "permission error", "(not named)"
+        stamp = _STAMP.search(line)
+        when = "unknown"
+        if stamp:
+            try:
+                moment = datetime.datetime.fromisoformat(stamp.group(1) + "+00:00").timestamp()
+                when = "startup" if moment < drill_started else "drill" if moment <= drill_ended + 1 else "after-drill"
+            except ValueError:
+                pass
+        key = (source, kind, obj, "42501" if "42501" in low or source == "database" and (denied or owner) else "-", when)
+        found[key] = found.get(key, 0) + 1
+    return ["source=%s kind=\"%s\" object=%s sqlstate=%s when=%s count=%d" % (key + (count,))
+            for key, count in sorted(found.items())]
+
+
 class Report:
     def __init__(self, echo_detail=True):
         """`echo_detail=False` prints check names only: a deployment's output is published, and details can quote data."""
         self.checks, self.facts, self.echo_detail = [], {}, echo_detail
         self.steps, self.mark = [], time.time()
-        self.warnings = []
+        self.warnings, self.diagnostics = [], []
 
     def step(self, method, path, status, seconds):
         """One call of the API drill: the method, the path with its identifiers taken out, the answer and how long it took. The
         path template and the status are all that is kept, so the line can be published."""
         self.steps.append("step %s %s %s %.1fs" % (method, ID.sub("{id}", path), status, seconds))
+
+    def diag(self, text):
+        """A published line that explains a failure without changing any verdict."""
+        self.diagnostics.append(text)
+        print("DIAG " + text, flush=True)
 
     def warn(self, text):
         """A finding that does not stop the deployment; it is printed and published as a warning."""
@@ -113,6 +163,7 @@ def workflow(backend, report, n, admin_name="admin"):
     """The existing product, through its API: cases, proceedings, judgments, deadlines, documents, tasks, search, reports, jobs,
     permissions. `n` makes every created value unique, and the case list must keep every case of earlier phases."""
     tag = backend.tag
+    drill_started = time.time()
     admin = signed_in(backend, report, admin_name, ADMIN_PASSWORD, NEW_PASSWORD)
     failures, calls = [], []
 
@@ -202,4 +253,8 @@ def workflow(backend, report, n, admin_name="admin"):
     time.sleep(2)
     report.check("%s: %d API calls of the existing product succeed" % (tag, len(calls)), not failures, "; ".join(failures))
     report.check("%s: every earlier case is still listed" % tag, after == before + 2, (before, after))
-    report.check("%s: no permission error in the backend log" % tag, not backend.permission_errors(), backend.permission_errors()[:5])
+    permission_errors = backend.permission_errors()
+    report.check("%s: no permission error in the backend log" % tag, not permission_errors, permission_errors[:5])
+    if permission_errors and hasattr(backend, "permission_diagnostics"):
+        for line in backend.permission_diagnostics(drill_started, time.time()):
+            report.diag("%s: %s" % (tag, line))

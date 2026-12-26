@@ -103,6 +103,12 @@ class Backend:
         count = sum(1 for line in lines if "permission denied" in line or "must be owner" in line or "42501" in line)
         return ["%d log line(s) mention a permission error" % count] if count else []
 
+    def permission_diagnostics(self, drill_started, drill_ended):
+        """The classified description of the permission errors in the log (workflow.describe_permission_lines): no line, no data."""
+        logs = docker("logs", self.name, check=False)
+        lines = (logs.stdout + logs.stderr).decode(errors="replace").splitlines()
+        return workflow.describe_permission_lines(lines, drill_started, drill_ended)
+
     def remove(self):
         docker("rm", "-f", "-v", self.name, check=False)
 
@@ -132,6 +138,7 @@ def public_evidence(report, release, current):
         lines.append("backup=%s sha256=%s" % (Path(report.facts["backup"]["file"]).name, report.facts["backup"]["sha256"]))
     lines += ["%s %s [%ds]" % ("PASS" if c["ok"] else "FAIL", c["check"], c.get("seconds", 0)) for c in report.checks]
     lines += ["WARN " + w for w in getattr(report, "warnings", [])]
+    lines += ["DIAG " + d for d in getattr(report, "diagnostics", [])]
     lines += getattr(report, "steps", [])
     lines.append("-----END LAWDESK EVIDENCE-----")
     return "\n".join(lines) + "\n"

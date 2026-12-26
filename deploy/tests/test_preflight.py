@@ -269,6 +269,73 @@ class DrillDiagnosticsTest(unittest.TestCase):
         self.assertIn("WARN something to know", text)
         self.assertIn("result=PASS passed=1 failed=0", text)
 
+    # ---- LD-087: what a permission error in the backend log is, without any data ----------------------------------------------
+
+    def test_a_permission_error_is_described_by_source_kind_object_time_and_count_never_by_its_line(self):
+        import datetime
+
+        import preflight
+        started, ended = 1_000_000.0, 1_000_100.0
+
+        def stamp(offset):
+            return datetime.datetime.fromtimestamp(started + offset, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+        lines = [
+            '{"@timestamp":"%s","message":"ERROR: permission denied for table audit_event DETAIL: Failing row contains (secret@example.org)"}' % stamp(-30),
+            '{"@timestamp":"%s","message":"ERROR: permission denied for table audit_event"}' % stamp(-20),
+            '{"@timestamp":"%s","message":"PSQLException: ERROR: permission denied for function pg_blocking_pids"}' % stamp(50),
+            '{"@timestamp":"%s","message":"ERROR: must be owner of table legal_case"}' % stamp(500),
+            '{"@timestamp":"%s","message":"java.nio.file.AccessDeniedException: /secret/host/path/key.pem"}' % stamp(10),
+            'something with permission denied and no time',
+            '{"@timestamp":"%s","message":"all fine"}' % stamp(1),
+        ]
+        described = preflight.workflow.describe_permission_lines(lines, started, ended)
+        text = "\n".join(described)
+        self.assertIn('source=database kind="permission denied for table" object=audit_event sqlstate=42501 when=startup count=2', text)
+        self.assertIn('kind="permission denied for function" object=pg_blocking_pids sqlstate=42501 when=drill count=1', text)
+        self.assertIn('kind="must be owner of table" object=legal_case sqlstate=42501 when=after-drill count=1', text)
+        self.assertIn('source=files kind="file access denied" object=(path withheld) sqlstate=- when=drill count=1', text)
+        self.assertIn("when=unknown count=1", text)
+        for forbidden in ("secret", "example.org", "/secret", "key.pem", "Failing row", "DETAIL"):
+            self.assertNotIn(forbidden, text)
+        self.assertEqual(5, len(described))
+        self.assertEqual([], preflight.workflow.describe_permission_lines(['{"message":"all fine"}'], started, ended))
+
+    def test_the_diagnosis_is_published_and_changes_no_verdict(self):
+        import contextlib
+        import io
+
+        import preflight
+
+        class Backend:
+            tag = "candidate"
+            base = "http://backend.invalid"
+
+            def permission_errors(self):
+                return ["3 log line(s) mention a permission error"]
+
+            def permission_diagnostics(self, started, ended):
+                return ['source=database kind="permission denied for table" object=t sqlstate=42501 when=drill count=3']
+
+        report = preflight.workflow.Report(echo_detail=False)
+        original = preflight.workflow.Client.call
+
+        def call(self, method, path, body=None, raw=None, content_type="application/json"):
+            if path.startswith("/api/v1/auth/"):
+                return 200, {"mustChangePassword": False}
+            return 200, {"id": "00000000-0000-0000-0000-000000000001", "totalItems": 1, "items": []}
+
+        preflight.workflow.Client.call = call
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                preflight.workflow.workflow(Backend(), report, 1, admin_name="a")
+        finally:
+            preflight.workflow.Client.call = original
+        failed = [c["check"] for c in report.checks if not c["ok"]]
+        self.assertIn("candidate: no permission error in the backend log", failed)  # still a failure: the rule is unchanged
+        text = preflight.public_evidence(report, "a" * 40, "b" * 40)
+        self.assertIn('DIAG candidate: source=database kind="permission denied for table" object=t sqlstate=42501 when=drill count=3', text)
+
     def test_identifiers_are_taken_out_of_the_steps(self):
         import preflight
         report = preflight.workflow.Report(echo_detail=False)
