@@ -328,30 +328,37 @@ class CaseBoundSurfacesAccessTest extends Wp9TestSupport {
 
     @Test
     void auditDetailsOfTheSecretCaseAreMaskedForAnOutsider() throws Exception {
+        // an outsider with every permission except the administrator's: the administrator is never masked (LD-081)
+        RequestPostProcessor outsiderWithoutAdmin = outsider(attacker, java.util.Arrays.stream(Permission.values())
+                .filter(p -> p != Permission.ROLE_MANAGE).toArray(Permission[]::new));
+        RequestPostProcessor administrator = outsider(attacker, Permission.ROLE_MANAGE, Permission.AUDIT_VIEW);
         String url = "/api/v1/audit?actor=zqxprobe&size=50";
         var control = get(ownerAs, url);
         assertThat(control.getStatus()).isEqualTo(200);
         assertThat(control.getContentAsString()).as("the owner sees the details").contains(MARKER);
-        var refused = get(attackerAs, url);
+        var refused = get(outsiderWithoutAdmin, url);
         assertThat(refused.getStatus()).isEqualTo(200);
         assertThat(refused.getContentAsString()).as("the outsider sees the event, never the old and new values")
                 .doesNotContain(MARKER).doesNotContain(secretCase.toString()).doesNotContain(reference)
                 .contains("\"masked\":true");
         assertThat(control.getContentAsString()).as("the owner still sees which case the event is about")
                 .contains(secretCase.toString());
+        var adminSees = get(administrator, url);
+        assertThat(adminSees.getContentAsString()).as("the administrator holds no case scope and still sees the case and the details")
+                .contains(secretCase.toString()).contains(MARKER).doesNotContain("\"masked\":true");
         // An event about a case without any details (no reason) hides the case reference just the same.
         jdbc.update("""
                 insert into audit_event (actor_id, actor_username, action, target_type, target_id, outcome)
                 values (?, 'zqxprobe', 'ZQX_ACCESS_PROBE_BARE', 'CASE', ?, 'SUCCESS')""", owner, secretCase.toString());
         String bare = "/api/v1/audit?action=ZQX_ACCESS_PROBE_BARE";
         assertThat(get(ownerAs, bare).getContentAsString()).contains(secretCase.toString());
-        var bareRefused = get(attackerAs, bare);
+        var bareRefused = get(outsiderWithoutAdmin, bare);
         assertThat(bareRefused.getContentAsString()).doesNotContain(secretCase.toString()).contains("\"masked\":true");
         assertThat(JsonPath.<Integer>read(bareRefused.getContentAsString(), "$.totalItems")).isGreaterThanOrEqualTo(1);
         // Other filters reach the same rows and are masked the same way.
         for (String other : List.of("/api/v1/audit?action=ZQX_ACCESS_PROBE", "/api/v1/audit?outcome=SUCCESS&size=200",
                 "/api/v1/audit?actor=zqxprobe&from=2020-01-01T00:00:00Z&to=2100-01-01T00:00:00Z")) {
-            assertThat(get(attackerAs, other).getContentAsString()).as(other).doesNotContain(MARKER)
+            assertThat(get(outsiderWithoutAdmin, other).getContentAsString()).as(other).doesNotContain(MARKER)
                     .doesNotContain(secretCase.toString());
         }
     }
