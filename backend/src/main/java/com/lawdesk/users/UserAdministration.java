@@ -39,6 +39,7 @@ import com.lawdesk.security.Permission;
 public class UserAdministration {
 
     private static final String ADMIN = "ADMIN";
+    private static final String LEGAL_MANAGER = "LEGAL_MANAGER";
     private static final Set<String> MANAGING = Set.of(Permission.USER_MANAGE.name(), Permission.ROLE_MANAGE.name());
 
     private static final String SELECT = """
@@ -99,7 +100,7 @@ public class UserAdministration {
         for (UUID role : roles) {
             jdbc.update("insert into user_role (user_id, role_id) values (?, ?)", id, role);
         }
-        record("USER_CREATE", actor, id, null);
+        record("USER_CREATE", actor, id, roleChange(new TreeSet<>(request.roles()), Set.of()));
         return get(id);
     }
 
@@ -146,7 +147,10 @@ public class UserAdministration {
         UserView user = get(id);
         Set<String> added = new TreeSet<>(requested);
         added.removeAll(user.roles());
+        Set<String> removed = new TreeSet<>(user.roles());
+        removed.removeAll(requested);
         requireMayGrant(added, actorAuthorities);
+        requireMayGrant(removed, actorAuthorities);
         if (user.enabled() && user.roles().contains(ADMIN) && !requested.contains(ADMIN)) {
             requireAnotherEnabledAdministrator(id);
         }
@@ -156,7 +160,7 @@ public class UserAdministration {
         }
         jdbc.update("update app_user set updated_at = now(), updated_by = ?, version = version + 1 where id = ?",
                 actor.id(), id);
-        record("USER_ROLES_CHANGE", actor, id, null);
+        record("USER_ROLES_CHANGE", actor, id, roleChange(added, removed));
         return get(id);
     }
 
@@ -180,7 +184,11 @@ public class UserAdministration {
         }
     }
 
-    /** Roles that manage users or roles (and ADMIN, which holds every permission) need ROLE_MANAGE to grant. */
+    /**
+     * Roles that manage users or roles, ADMIN (which holds every permission) and every role with a department-wide view of the
+     * cases (LEGAL_MANAGER, or any role with an ALL scope) are granted and withdrawn by the system administrator only
+     * (ROLE_MANAGE). A role that widens who sees the cases is not for a user manager to hand out (LD-084).
+     */
     private void requireMayGrant(Iterable<String> roles, Set<String> actorAuthorities) {
         if (actorAuthorities.contains(Permission.ROLE_MANAGE.name())) {
             return;
@@ -190,8 +198,11 @@ public class UserAdministration {
                     select rp.permission from role_permission rp join app_role r on r.id = rp.role_id
                     where r.code = ? and rp.permission in (?, ?)""", String.class, role,
                     Permission.USER_MANAGE.name(), Permission.ROLE_MANAGE.name()).isEmpty();
-            if (managing) {
-                throw new AccessDeniedException("granting " + role + " needs " + MANAGING);
+            boolean departmentWide = LEGAL_MANAGER.equals(role) || Boolean.TRUE.equals(jdbc.queryForObject(
+                    "select exists (select 1 from access_scope where subject_type = 'ROLE' and subject_ref = ? and scope_type = 'ALL')",
+                    Boolean.class, role));
+            if (managing || departmentWide) {
+                throw new AccessDeniedException("granting or withdrawing " + role + " needs " + Permission.ROLE_MANAGE);
             }
         }
     }
@@ -219,6 +230,12 @@ public class UserAdministration {
 
     private Optional<UserView> find(UUID id) {
         return jdbc.query(SELECT + " where u.id = ?", (rs, row) -> view(rs), id).stream().findFirst();
+    }
+
+    /** What a change of roles did, for the audit event: the role codes added and withdrawn (at most 64 characters). */
+    private static String roleChange(Set<String> added, Set<String> removed) {
+        String text = (added.isEmpty() ? "" : "+" + String.join(",", added)) + (removed.isEmpty() ? "" : " -" + String.join(",", removed));
+        return text.isBlank() ? null : text.length() > 64 ? text.substring(0, 64) : text.strip();
     }
 
     private void record(String action, ActorRef actor, UUID target, String reason) {

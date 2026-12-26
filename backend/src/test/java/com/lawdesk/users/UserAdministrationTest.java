@@ -245,8 +245,18 @@ class UserAdministrationTest extends PostgresTestSupport {
 
         mvc.perform(json(put(USERS + "/" + target.id() + "/roles"), "{\"roles\":[\"ADMIN\"]}").with(userManager))
                 .andExpect(status().isForbidden());
+        // LD-084: the department-wide role is the system administrator's to give and to withdraw, and the audit says which
         mvc.perform(json(put(USERS + "/" + target.id() + "/roles"), "{\"roles\":[\"LEGAL_MANAGER\"]}").with(userManager))
+                .andExpect(status().isForbidden());
+        mvc.perform(json(post(USERS), "{\"username\":\"lm-" + target.username() + "\",\"email\":\"lm-" + target.username()
+                + "@example.test\",\"displayName\":\"x\",\"locale\":\"en\",\"temporaryPassword\":\"" + TestUsers.PASSWORD
+                + "\",\"roles\":[\"LEGAL_MANAGER\"]}").with(userManager)).andExpect(status().isForbidden());
+        mvc.perform(json(put(USERS + "/" + target.id() + "/roles"), "{\"roles\":[\"LEGAL_MANAGER\"]}").with(admin()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.roles[0]").value("LEGAL_MANAGER"));
+        mvc.perform(json(put(USERS + "/" + target.id() + "/roles"), "{\"roles\":[\"LEGAL_STAFF\"]}").with(userManager))
+                .andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("select reason from audit_event where action = 'USER_ROLES_CHANGE' and target_id = ?"
+                + " order by id desc limit 1", String.class, target.id().toString())).isEqualTo("+LEGAL_MANAGER -LEGAL_STAFF");
         mvc.perform(json(put(USERS + "/" + target.id() + "/roles"), "{\"roles\":[\"ADMIN\"]}").with(admin()))
                 .andExpect(status().isOk());
     }
