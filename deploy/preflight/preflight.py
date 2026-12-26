@@ -292,12 +292,12 @@ def run(args, report, work, cleanup):
           select u.id, r.id from lawdesk.app_user u, lawdesk.app_role r where u.username = '%s' and r.code = 'ADMIN';
     """ % (ADMIN, hashed, ADMIN))
     candidate = backend("candidate", image, current_env)
-    workflow.workflow(candidate, report, 7001, admin_name=ADMIN, running=args.current)
+    workflow.workflow(candidate, report, 7001, admin_name=ADMIN)
     candidate.remove()
     if not split_before:
         copy.psql((sql / "app-role.sql").read_text(), "postgres")  # what a rollback to the running release runs
     rollback = backend("rollbackRelease", running_image, previous_env)
-    workflow.workflow(rollback, report, 7002, admin_name=ADMIN, running=args.current)
+    workflow.workflow(rollback, report, 7002, admin_name=ADMIN)
     rollback.remove()
 
     # ---- recovery after the deployment: a backup of the migrated database restores

@@ -20,27 +20,8 @@ USER_PASSWORD = "Drill-User-" + uuid.uuid4().hex[:12]
 ID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|(?<=/)\d{3,}(?=/|$|\?)")
 
 
-# TEMPORARY (LD-086), to be removed in the small change that follows the first successful deployment after it. The release
-# that was running when the follow-up run outgrew its 60 seconds on the data of UAT: its own rollback drill cannot pass the
-# call it is replaced for. The exception below is tied to this release by its full identifier and to nothing else.
-KNOWN_SLOW_RUNNING_RELEASE = "51335a39022181f016c99a518fb770bbeddf6f79"
-KNOWN_SLOW_CALL = ("POST", "/api/v1/follow-up/run")
-CANDIDATE_MUST_ANSWER_WITHIN = 10.0
-
-
 class Failed(Exception):
     pass
-
-
-def tolerated_timeout(report, tag, running, method, path, error):
-    """True only for the one call of the one rollback drill named above, only when it timed out (never for any other error), and
-    only when the same call answered 200 on the candidate in under ten seconds."""
-    if tag != "rollbackRelease" or running != KNOWN_SLOW_RUNNING_RELEASE or (method, path) != KNOWN_SLOW_CALL:
-        return False
-    if not isinstance(error, TimeoutError):
-        return False
-    status, seconds = getattr(report, "timings", {}).get(("candidate", method, path), (None, None))
-    return status == 200 and seconds is not None and seconds < CANDIDATE_MUST_ANSWER_WITHIN
 
 
 class Report:
@@ -48,7 +29,7 @@ class Report:
         """`echo_detail=False` prints check names only: a deployment's output is published, and details can quote data."""
         self.checks, self.facts, self.echo_detail = [], {}, echo_detail
         self.steps, self.mark = [], time.time()
-        self.warnings, self.timings = [], {}
+        self.warnings = []
 
     def step(self, method, path, status, seconds):
         """One call of the API drill: the method, the path with its identifiers taken out, the answer and how long it took. The
@@ -128,7 +109,7 @@ def signed_in(backend, report, username, password, new_password):
     return client
 
 
-def workflow(backend, report, n, admin_name="admin", running=None):
+def workflow(backend, report, n, admin_name="admin"):
     """The existing product, through its API: cases, proceedings, judgments, deadlines, documents, tasks, search, reports, jobs,
     permissions. `n` makes every created value unique, and the case list must keep every case of earlier phases."""
     tag = backend.tag
@@ -166,16 +147,10 @@ def workflow(backend, report, n, admin_name="admin", running=None):
             seconds = time.time() - started
             report.step(method, path, type(e).__name__, seconds)
             phases(path)
-            if tolerated_timeout(report, tag, running, method, path, e):
-                report.warn("%s: %s %s did not answer within %.0fs; tolerated for the running release %s only, because the same call answered"
-                            " on the candidate in %.1fs (LD-086, to be removed after the first successful deployment)"
-                            % (tag, method, ID.sub("{id}", path), seconds, running, report.timings[("candidate", method, path)][1]))
-                return {}
             name = "%s: %s %s did not answer (%s after %.0fs)" % (tag, method, ID.sub("{id}", path), type(e).__name__, seconds)
             report.check(name, False)
             raise Failed(name) from e
         report.step(method, path, status, time.time() - started)
-        report.timings[(tag, method, path)] = (status, time.time() - started)
         phases(path)
         if status not in expect:
             failures.append("%s %s -> %s %s" % (method, path, status, str(payload)[:200]))
