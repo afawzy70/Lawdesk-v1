@@ -27,6 +27,9 @@ public class FollowUpRun {
     public record Result(int overdueRequests, int notifications, int lateTasks) {
     }
 
+    /** The advisory lock that keeps two follow-up runs apart. */
+    static final long LOCK_KEY = 8_320_083L;
+
     private static final ZoneId ZONE = ZoneId.of("Asia/Kuwait");
 
     private final JdbcClient jdbc;
@@ -36,9 +39,15 @@ public class FollowUpRun {
 
     private final CaseReviewReminders reviews;
     private final MemoReminders memos;
+    private final FollowUpPhases phases;
+
+    private final int maxRunSeconds;
 
     FollowUpRun(JdbcClient jdbc, NotificationPublisher notifications, TaskFollowUp tasks, DateReminders dates,
-            CaseReviewReminders reviews, MemoReminders memos) {
+            CaseReviewReminders reviews, MemoReminders memos, FollowUpPhases phases,
+            @org.springframework.beans.factory.annotation.Value("${lawdesk.followup.max-run-seconds:1200}") int maxRunSeconds) {
+        this.phases = phases;
+        this.maxRunSeconds = maxRunSeconds;
         this.memos = memos;
         this.reviews = reviews;
         this.jdbc = jdbc;
@@ -74,11 +83,9 @@ public class FollowUpRun {
         return notifications.publishAll(items);
     }
 
-    @Transactional
-    public Result run() {
-        LocalDate today = LocalDate.now(ZONE);
-        int marked = 0;
-        int raised = 0;
+    /** Marks the information requests that passed their date as overdue and tells who is responsible; {marked, raised}. */
+    private int[] lateInfoRequests(LocalDate today) {
+        int[] counts = new int[2];
         List<Late> late = jdbc.sql("""
                         select r.id, r.case_id, r.request_no, r.status, r.responsible_member_id, c.primary_member_id,
                                c.reference_no
@@ -93,7 +100,7 @@ public class FollowUpRun {
                 .list();
         for (Late request : late) {
             if (request.status().equals("SENT") || request.status().equals("AWAITING")) {
-                marked += jdbc.sql("""
+                counts[0] += jdbc.sql("""
                                 update info_request set status_before_overdue = status, status = 'OVERDUE',
                                     version = version + 1, updated_at = now() where id = :id
                                     and status in ('SENT', 'AWAITING')""")
@@ -103,18 +110,48 @@ public class FollowUpRun {
                 if (notifications.publish(user, NotificationPublisher.INFO_REQUEST_OVERDUE, request.caseId(),
                         "INFO_REQUEST:" + request.id(),
                         Map.of("requestNo", request.requestNo(), "caseReferenceNo", request.caseReferenceNo()))) {
-                    raised++;
+                    counts[1]++;
                 }
             }
         }
-        raised += hearingsWithoutNextDate();
+        return counts;
+    }
+
+    @Transactional
+    public Result run() {
+        // Only one run at a time, across every instance: the lock lives as long as this transaction. A second one is refused
+        // and counted, never queued behind the first (LD-083).
+        Boolean free = jdbc.sql("select pg_try_advisory_xact_lock(:key)").param("key", LOCK_KEY).query(Boolean.class).single();
+        if (!Boolean.TRUE.equals(free)) {
+            phases.refused();
+            throw new com.lawdesk.api.ConflictException("A follow-up run is already in progress.");
+        }
+        // The lock goes with the transaction: when the run ends, fails, or the connection is lost. A run that outlasts the longest
+        // it may take is ended by the database itself, which frees the lock, so a stuck run never blocks the next ones for good.
+        jdbc.sql("select set_config('transaction_timeout', :limit, true)").param("limit", maxRunSeconds + "s").query().singleValue();
+        phases.begin(jdbc.sql("select pg_backend_pid()").query(Integer.class).single());
+        try {
+            return runPhases();
+        } finally {
+            phases.end();
+        }
+    }
+
+    private Result runPhases() {
+        LocalDate today = LocalDate.now(ZONE);
+        int[] marked = new int[1];
+        int raised = 0;
+        int[] late = phases.phase("late-info-requests", () -> lateInfoRequests(today));
+        marked[0] = late[0];
+        raised += late[1];
+        raised += phases.phase("hearings-without-next-date", this::hearingsWithoutNextDate);
         // LD-056 (WP6): late and due tasks, then the notifications that depend on dates and on what happened.
-        TaskFollowUp.Outcome taskOutcome = tasks.run();
+        TaskFollowUp.Outcome taskOutcome = phases.phase("tasks", tasks::run);
         raised += taskOutcome.notifications();
-        raised += dates.raise();
-        raised += reviews.raise();
-        raised += memos.raise(today);
-        return new Result(marked, raised, taskOutcome.lateTasks());
+        raised += dates.raise(phases);
+        raised += phases.phase("case-reviews", reviews::raise);
+        raised += phases.phase("memos", () -> memos.raise(today));
+        return new Result(marked[0], raised, taskOutcome.lateTasks());
     }
 
     private static Set<UUID> recipients(UUID... users) {

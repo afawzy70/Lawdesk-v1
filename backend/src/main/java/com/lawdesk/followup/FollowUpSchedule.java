@@ -27,6 +27,8 @@ class FollowUpSchedule {
             FollowUpRun.Result result = run.run();
             log.info("follow-up run: {} requests marked overdue, {} tasks marked late, {} notifications",
                     result.overdueRequests(), result.lateTasks(), result.notifications());
+        } catch (com.lawdesk.api.ConflictException e) {
+            log.info("follow-up run skipped: the previous one is still running");
         } catch (RuntimeException e) {
             log.error("follow-up run failed", e);
         }

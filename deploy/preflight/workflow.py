@@ -110,6 +110,28 @@ def workflow(backend, report, n, admin_name="admin"):
     admin = signed_in(backend, report, admin_name, ADMIN_PASSWORD, NEW_PASSWORD)
     failures, calls = [], []
 
+    def phases(path):
+        """After the follow-up run, the length of each of its phases (names and seconds only), also when it did not answer: the
+        run goes on in the backend, so the phase that is still running is the slow one."""
+        if not path.endswith("/follow-up/run"):
+            return
+        try:
+            status, payload = admin.call("GET", "/api/v1/follow-up/last-run")
+        except (OSError, http.client.HTTPException):
+            return
+        if status == 200 and isinstance(payload, dict):
+            for phase in payload.get("phases") or []:
+                name = re.sub(r"[^a-z0-9-]", "", str(phase.get("name", "")).lower())[:60]
+                report.step("PHASE", "follow-up:" + name, "running" if phase.get("running") else "done",
+                            float(phase.get("seconds") or 0))
+            clean = lambda value: re.sub(r"[^A-Za-z0-9_]", "", str(value or "none"))[:30]  # noqa: E731
+            report.step("RUNS", "follow-up:refused-while-running", int(payload.get("runsRefusedWhileRunning") or 0), 0)
+            database = payload.get("database")
+            if isinstance(database, dict):  # the run is still going: what its database session waits for
+                report.step("SESSION", "follow-up:%s/%s/%s" % (clean(database.get("state")), clean(database.get("waitEventType")),
+                                                               clean(database.get("waitEvent"))),
+                            "blocked-by-%d-sessions" % int(database.get("blockedBySessions") or 0), 0)
+
     def ok(method, path, body=None, expect=(200, 201, 204), **kw):
         calls.append(path)
         started = time.time()
@@ -118,10 +140,12 @@ def workflow(backend, report, n, admin_name="admin"):
         except (OSError, http.client.HTTPException) as e:  # the call itself never answered: say which one and for how long, and stop the drill
             seconds = time.time() - started
             report.step(method, path, type(e).__name__, seconds)
+            phases(path)
             name = "%s: %s %s did not answer (%s after %.0fs)" % (tag, method, ID.sub("{id}", path), type(e).__name__, seconds)
             report.check(name, False)
             raise Failed(name) from e
         report.step(method, path, status, time.time() - started)
+        phases(path)
         if status not in expect:
             failures.append("%s %s -> %s %s" % (method, path, status, str(payload)[:200]))
         return payload if isinstance(payload, (dict, list)) else {}

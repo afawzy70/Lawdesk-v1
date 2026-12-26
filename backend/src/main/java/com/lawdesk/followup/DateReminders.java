@@ -62,9 +62,21 @@ public class DateReminders {
 
     /** @return the number of notifications newly stored */
     public int raise() {
+        return raise(null);
+    }
+
+    /** As {@link #raise()}, timing each kind as a phase of the follow-up run (LD-083). */
+    int raise(FollowUpPhases phases) {
         LocalDate today = CalendarTime.today();
-        return upcoming(today) + conflicts(today) + withoutResult(today) + newCases() + newJudgments()
-                + missingDocuments() + evidenceGaps();
+        return timed(phases, "dates-upcoming", () -> upcoming(today)) + timed(phases, "dates-conflicts", () -> conflicts(today))
+                + timed(phases, "dates-hearings-without-result", () -> withoutResult(today))
+                + timed(phases, "dates-new-cases", this::newCases) + timed(phases, "dates-new-judgments", this::newJudgments)
+                + timed(phases, "dates-missing-documents", this::missingDocuments)
+                + timed(phases, "dates-evidence-gaps", this::evidenceGaps);
+    }
+
+    private static int timed(FollowUpPhases phases, String name, java.util.function.Supplier<Integer> work) {
+        return phases == null ? work.get() : phases.phase(name, work);
     }
 
     // ---- dates ahead -------------------------------------------------------------------------------------------
