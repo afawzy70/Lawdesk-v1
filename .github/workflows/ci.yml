@@ -335,6 +335,8 @@ jobs:
                 legal_case) row="(to_jsonb(x) - 'litigation_status')::text" ;;
                 proceeding) row="(to_jsonb(x) - 'authority_capacities' - 'earlier_stages_unrecorded')::text" ;;
                 judgment) row="(to_jsonb(x) - 'effect_on_authority')::text" ;;
+                # LD-082: a refused sign-in keeps the name typed and the address; both are empty for every stored event.
+                audit_event) row="(to_jsonb(x) - 'attempted_login' - 'client_address')::text" ;;
               esac
               echo "$t $(db "select count(*) || ':' || md5(coalesce(string_agg($row, ',' order by $row), '')) from lawdesk.$t x")"
             done
