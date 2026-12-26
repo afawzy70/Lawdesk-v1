@@ -21,6 +21,9 @@ class FollowUpPhasesTest extends ArchiveTestSupport {
     @Autowired
     private FollowUpPhases phases;
 
+    @Autowired
+    private javax.sql.DataSource dataSource;
+
     @Test
     void aRunListsEveryPhaseInOrderWithItsSeconds() {
         run.run();
@@ -39,7 +42,7 @@ class FollowUpPhasesTest extends ArchiveTestSupport {
     @Test
     void thePhaseThatIsRunningIsShownWhileItRuns() throws Exception {
         List<FollowUpPhases.Snapshot> seen = new java.util.ArrayList<>();
-        phases.begin();
+        phases.begin(0);
         phases.phase("slow", () -> {
             seen.add(phases.snapshot());
             return 1;
@@ -58,5 +61,36 @@ class FollowUpPhasesTest extends ArchiveTestSupport {
                 .andExpect(content().string(org.hamcrest.Matchers.allOf(org.hamcrest.Matchers.containsString("late-info-requests"),
                         org.hamcrest.Matchers.containsString("seconds"))));
         get(with(Permission.CASE_VIEW), "/api/v1/follow-up/last-run").andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aSecondRunIsRefusedWhileOneIsGoingAndSaysSo() throws Exception {
+        // another session holds the lock of the run, as a run in progress does
+        try (java.sql.Connection other = dataSource.getConnection()) {
+            other.setAutoCommit(false);
+            try (var st = other.createStatement()) {
+                st.execute("select pg_advisory_xact_lock(" + FollowUpRun.LOCK_KEY + ")");
+            }
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> run.run())
+                    .isInstanceOf(com.lawdesk.api.ConflictException.class).hasMessageContaining("already in progress");
+            post(with(Permission.INFO_REQUEST_ESCALATE), "/api/v1/follow-up/run", "{}").andExpect(status().isConflict());
+            other.rollback();
+        }
+        // nothing was queued behind it: the next run goes through
+        run.run();
+        assertThat(phases.snapshot().finishedAt()).isNotNull();
+    }
+
+    @Test
+    void whileARunGoesTheSessionIsDescribedWithoutQueryText() {
+        phases.begin(jdbc.queryForObject("select pg_backend_pid()", Integer.class));
+        FollowUpPhases.Snapshot snapshot = phases.snapshot();
+        assertThat(snapshot.finishedAt()).isNull();
+        assertThat(snapshot.database()).isNotNull();
+        assertThat(snapshot.database().blockedBySessions()).isZero();
+        phases.refused();
+        assertThat(phases.snapshot().runsRefusedWhileRunning()).isOne();
+        phases.end();
+        assertThat(phases.snapshot().database()).isNull();
     }
 }

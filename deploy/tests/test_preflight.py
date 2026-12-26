@@ -202,7 +202,10 @@ class DrillDiagnosticsTest(unittest.TestCase):
                 raise socket.timeout("timed out")
             if path == "/api/v1/follow-up/last-run":
                 return 200, {"phases": [{"name": "tasks", "seconds": 0.4, "running": False},
-                                        {"name": "dates-new-cases", "seconds": 61.25, "running": True}]}
+                                        {"name": "dates-new-cases", "seconds": 61.25, "running": True}],
+                             "runsRefusedWhileRunning": 1,
+                             "database": {"state": "active", "waitEventType": "Lock", "waitEvent": "transactionid",
+                                          "blockedBySessions": 2}}
             if path.startswith("/api/v1/auth/"):
                 return 200, {"mustChangePassword": False}
             return 200, {"id": "00000000-0000-0000-0000-000000000001", "totalItems": 1, "items": []}
@@ -217,6 +220,8 @@ class DrillDiagnosticsTest(unittest.TestCase):
         self.assertIn("step POST /api/v1/follow-up/run TimeoutError", text)
         self.assertIn("step PHASE follow-up:tasks done 0.4s", text)
         self.assertIn("step PHASE follow-up:dates-new-cases running 61.2s", text)
+        self.assertIn("step RUNS follow-up:refused-while-running 1 0.0s", text)
+        self.assertIn("step SESSION follow-up:active/Lock/transactionid blocked-by-2-sessions 0.0s", text)
 
     def test_identifiers_are_taken_out_of_the_steps(self):
         import preflight

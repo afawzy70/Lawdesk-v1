@@ -27,6 +27,9 @@ public class FollowUpRun {
     public record Result(int overdueRequests, int notifications, int lateTasks) {
     }
 
+    /** The advisory lock that keeps two follow-up runs apart. */
+    static final long LOCK_KEY = 8_320_083L;
+
     private static final ZoneId ZONE = ZoneId.of("Asia/Kuwait");
 
     private final JdbcClient jdbc;
@@ -112,7 +115,14 @@ public class FollowUpRun {
 
     @Transactional
     public Result run() {
-        phases.begin();
+        // Only one run at a time, across every instance: the lock lives as long as this transaction. A second one is refused
+        // and counted, never queued behind the first (LD-083).
+        Boolean free = jdbc.sql("select pg_try_advisory_xact_lock(:key)").param("key", LOCK_KEY).query(Boolean.class).single();
+        if (!Boolean.TRUE.equals(free)) {
+            phases.refused();
+            throw new com.lawdesk.api.ConflictException("A follow-up run is already in progress.");
+        }
+        phases.begin(jdbc.sql("select pg_backend_pid()").query(Integer.class).single());
         try {
             return runPhases();
         } finally {

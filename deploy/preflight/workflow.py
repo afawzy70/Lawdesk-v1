@@ -124,6 +124,13 @@ def workflow(backend, report, n, admin_name="admin"):
                 name = re.sub(r"[^a-z0-9-]", "", str(phase.get("name", "")).lower())[:60]
                 report.step("PHASE", "follow-up:" + name, "running" if phase.get("running") else "done",
                             float(phase.get("seconds") or 0))
+            clean = lambda value: re.sub(r"[^A-Za-z0-9_]", "", str(value or "none"))[:30]  # noqa: E731
+            report.step("RUNS", "follow-up:refused-while-running", int(payload.get("runsRefusedWhileRunning") or 0), 0)
+            database = payload.get("database")
+            if isinstance(database, dict):  # the run is still going: what its database session waits for
+                report.step("SESSION", "follow-up:%s/%s/%s" % (clean(database.get("state")), clean(database.get("waitEventType")),
+                                                               clean(database.get("waitEvent"))),
+                            "blocked-by-%d-sessions" % int(database.get("blockedBySessions") or 0), 0)
 
     def ok(method, path, body=None, expect=(200, 201, 204), **kw):
         calls.append(path)
