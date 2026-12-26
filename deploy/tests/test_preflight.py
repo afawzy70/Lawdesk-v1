@@ -223,6 +223,97 @@ class DrillDiagnosticsTest(unittest.TestCase):
         self.assertIn("step RUNS follow-up:refused-while-running 1 0.0s", text)
         self.assertIn("step SESSION follow-up:active/Lock/transactionid blocked-by-2-sessions 0.0s", text)
 
+    # ---- LD-086: the one tolerated timeout of the rollback drill ------------------------------------------------------------
+
+    KNOWN = "51335a39022181f016c99a518fb770bbeddf6f79"
+
+    def _drill(self, tag, running, error, candidate=(200, 5.5), path_that_fails="/api/v1/follow-up/run", answer=None):
+        """Runs the whole drill against a stub that raises `error` on `path_that_fails`; returns (report, outcome)."""
+        import contextlib
+        import io
+
+        import preflight
+
+        class Backend:
+            base = "http://backend.invalid"
+
+            def permission_errors(self):
+                return []
+
+        Backend.tag = tag
+        report = preflight.workflow.Report(echo_detail=False)
+        if candidate is not None:
+            report.timings[("candidate", "POST", "/api/v1/follow-up/run")] = candidate
+        original = preflight.workflow.Client.call
+
+        def call(self, method, path, body=None, raw=None, content_type="application/json"):
+            if path == path_that_fails and method == "POST":
+                if answer is not None:
+                    return answer, {}
+                raise error
+            if path.startswith("/api/v1/auth/"):
+                return 200, {"mustChangePassword": False}
+            return 200, {"id": "00000000-0000-0000-0000-000000000001", "totalItems": 1, "items": []}
+
+        preflight.workflow.Client.call = call
+        outcome = "completed"
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                try:
+                    preflight.workflow.workflow(Backend(), report, 1, admin_name="a", running=running)
+                except preflight.workflow.Failed:
+                    outcome = "stopped"
+        finally:
+            preflight.workflow.Client.call = original
+        return report, outcome
+
+    def test_the_known_slow_release_may_time_out_on_the_follow_up_in_the_rollback_drill_with_a_warning(self):
+        import preflight
+        report, outcome = self._drill("rollbackRelease", self.KNOWN, TimeoutError("timed out"))
+        self.assertEqual("completed", outcome)
+        self.assertEqual(1, len(report.warnings))
+        self.assertIn(self.KNOWN, report.warnings[0])
+        self.assertIn("5.5s", report.warnings[0])
+        # nothing about the follow-up call is a failure (the stub's own answers to the permission probes are not under test)
+        self.assertFalse([c for c in report.checks if not c["ok"] and ("follow-up" in c["detail"] or "did not answer" in c["check"])])
+        text = preflight.public_evidence(report, "a" * 40, self.KNOWN)
+        self.assertIn("WARN rollbackRelease: POST /api/v1/follow-up/run did not answer within", text)
+
+    def test_no_other_release_gets_the_exception(self):
+        report, outcome = self._drill("rollbackRelease", "b" * 40, TimeoutError("timed out"))
+        self.assertEqual("stopped", outcome)
+        self.assertEqual([], report.warnings)
+        self.assertIn("rollbackRelease: POST /api/v1/follow-up/run did not answer", [c["check"] for c in report.checks if not c["ok"]][0])
+        report, outcome = self._drill("rollbackRelease", None, TimeoutError("timed out"))
+        self.assertEqual("stopped", outcome)
+
+    def test_the_candidate_never_gets_the_exception(self):
+        report, outcome = self._drill("candidate", self.KNOWN, TimeoutError("timed out"))
+        self.assertEqual("stopped", outcome)
+        self.assertEqual([], report.warnings)
+
+    def test_only_a_timeout_is_tolerated_never_another_error_or_a_server_error(self):
+        import socket
+        for error in (ConnectionResetError("reset"), socket.gaierror("no host"), OSError("boom")):
+            report, outcome = self._drill("rollbackRelease", self.KNOWN, error)
+            self.assertEqual("stopped", outcome, type(error).__name__)
+            self.assertEqual([], report.warnings)
+        report, outcome = self._drill("rollbackRelease", self.KNOWN, None, answer=500)
+        self.assertEqual("completed", outcome)
+        self.assertTrue([c for c in report.checks if not c["ok"] and "follow-up/run -> 500" in c["detail"]])
+        self.assertEqual([], report.warnings)
+
+    def test_no_other_call_is_tolerated(self):
+        report, outcome = self._drill("rollbackRelease", self.KNOWN, TimeoutError("timed out"), path_that_fails="/api/v1/deadlines/reminders/run")
+        self.assertEqual("stopped", outcome)
+        self.assertEqual([], report.warnings)
+
+    def test_the_exception_needs_the_candidate_to_have_answered_quickly(self):
+        for candidate in (None, (500, 1.0), (200, 10.0), (200, 61.0)):
+            report, outcome = self._drill("rollbackRelease", self.KNOWN, TimeoutError("timed out"), candidate=candidate)
+            self.assertEqual("stopped", outcome, candidate)
+            self.assertEqual([], report.warnings)
+
     def test_identifiers_are_taken_out_of_the_steps(self):
         import preflight
         report = preflight.workflow.Report(echo_detail=False)
