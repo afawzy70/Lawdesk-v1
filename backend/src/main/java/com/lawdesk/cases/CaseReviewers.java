@@ -29,30 +29,64 @@ public class CaseReviewers {
         return holding(Permission.CASE_REVIEW, caseId);
     }
 
+    /**
+     * The enabled users who hold {@code :permission} through a role other than the administrator's, each with what the rule
+     * {@code case_changeable} needs of them: whether they may edit in scope and the scope tokens of their roles and of themselves.
+     * Worked out once per user, not once per case and user (LD-085).
+     */
+    private static final String HOLDERS = """
+            select u.id, sc.all_cases, sc.units, sc.types,
+                   exists (select 1 from user_role ur join role_permission rp on rp.role_id = ur.role_id
+                           where ur.user_id = u.id and rp.permission = 'CASE_EDIT_IN_SCOPE') as edit
+            from app_user u
+            cross join lateral (
+                select coalesce(bool_or(s.scope_type = 'ALL'), false) as all_cases,
+                       coalesce(string_agg(case s.scope_type when 'ORG_UNIT' then s.scope_ref
+                                           when 'OWN_UNIT' then u.org_unit_id::text end, ','), '') as units,
+                       coalesce(string_agg(case when s.scope_type = 'CASE_TYPE' then s.scope_ref end, ','), '') as types
+                from access_scope s
+                where (s.subject_type = 'USER' and s.subject_ref = u.id::text)
+                   or (s.subject_type = 'ROLE' and s.subject_ref in (
+                          select r.code from user_role ur join app_role r on r.id = ur.role_id where ur.user_id = u.id))
+            ) sc
+            where u.enabled
+              and exists (select 1 from user_role ur join app_role r on r.id = ur.role_id
+                          join role_permission rp on rp.role_id = r.id
+                          where ur.user_id = u.id and rp.permission = :permission and r.code <> 'ADMIN')""";
+
     /** The same people by another permission, such as the supervisors who distribute a case's work (LD-069). */
     public List<UUID> holding(Permission permission, UUID caseId) {
-        return jdbc.sql("""
-                        select u.id from app_user u
-                        cross join lateral (
-                            select coalesce(bool_or(s.scope_type = 'ALL'), false) as all_cases,
-                                   coalesce(string_agg(case s.scope_type when 'ORG_UNIT' then s.scope_ref
-                                                       when 'OWN_UNIT' then u.org_unit_id::text end, ','), '') as units,
-                                   coalesce(string_agg(case when s.scope_type = 'CASE_TYPE' then s.scope_ref end, ','), '') as types
-                            from access_scope s
-                            where (s.subject_type = 'USER' and s.subject_ref = u.id::text)
-                               or (s.subject_type = 'ROLE' and s.subject_ref in (
-                                      select r.code from user_role ur join app_role r on r.id = ur.role_id where ur.user_id = u.id))
-                        ) sc
-                        where u.enabled
-                          and exists (select 1 from user_role ur join app_role r on r.id = ur.role_id
-                                      join role_permission rp on rp.role_id = r.id
-                                      where ur.user_id = u.id and rp.permission = :permission and r.code <> 'ADMIN')
-                          and case_changeable(:caseId, u.id,
-                                  exists (select 1 from user_role ur join role_permission rp on rp.role_id = ur.role_id
-                                          where ur.user_id = u.id and rp.permission = 'CASE_EDIT_IN_SCOPE'),
-                                  sc.all_cases, sc.units, sc.types)
-                        order by u.id""")
+        return jdbc.sql("select h.id from (" + HOLDERS + ") h"
+                        + " where case_changeable(:caseId, h.id, h.edit, h.all_cases, h.units, h.types) order by h.id")
                 .param("caseId", caseId).param("permission", permission.name()).query(UUID.class).list();
+    }
+
+    /** One reviewer of one waiting case. */
+    public record Late(UUID reviewId, UUID caseId, String referenceNo, UUID reviewer) {
+    }
+
+    /**
+     * Every case waiting for a reviewer since before {@code days} days ago with the people to tell about it, in one statement:
+     * the same people {@link #of(UUID)} names for each case, by the same rule, without working the rule out once per case for
+     * every user (LD-085). A case with nobody to tell is not listed.
+     */
+    public List<Late> lateWithReviewers(int days) {
+        return jdbc.sql("""
+                        with holders as (""" + HOLDERS + """
+                        ), waiting as (
+                            select l.id, l.case_id, c.reference_no, l.acted_at from """ + LATEST + """
+                             l join legal_case c on c.id = l.case_id
+                            where l.action = 'SUBMITTED' and c.status not in ('CLOSED', 'ARCHIVED')
+                              and l.acted_at < now() - make_interval(days => :days)
+                        )
+                        select w.id, w.case_id, w.reference_no, h.id as reviewer
+                        from waiting w join holders h
+                          on case_changeable(w.case_id, h.id, h.edit, h.all_cases, h.units, h.types)
+                        order by w.acted_at, w.id, h.id""")
+                .param("days", days).param("permission", Permission.CASE_REVIEW.name())
+                .query((rs, n) -> new Late(rs.getObject("id", UUID.class), rs.getObject("case_id", UUID.class),
+                        rs.getString("reference_no"), rs.getObject("reviewer", UUID.class)))
+                .list();
     }
 
     /** True while the case was sent for review or returned, and not yet approved. */

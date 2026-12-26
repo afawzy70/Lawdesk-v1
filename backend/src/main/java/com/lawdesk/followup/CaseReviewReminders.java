@@ -1,5 +1,7 @@
 package com.lawdesk.followup;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -27,16 +29,11 @@ class CaseReviewReminders {
         if (days == null) {
             return 0;
         }
-        int raised = 0;
-        for (CaseReviewers.Waiting waiting : reviewers.waitingLongerThan(days)) {
-            for (UUID person : reviewers.of(waiting.caseId())) {
-                if (notifications.publish(person, NotificationTypes.CASE_REVIEW_LATE, waiting.caseId(),
-                        "CASE:" + waiting.caseId(), Map.of("caseReferenceNo", waiting.referenceNo()),
-                        waiting.reviewId().toString())) {
-                    raised++;
-                }
-            }
+        List<NotificationPublisher.Item> items = new ArrayList<>();
+        for (CaseReviewers.Late late : reviewers.lateWithReviewers(days)) {
+            items.add(new NotificationPublisher.Item(late.reviewer(), NotificationTypes.CASE_REVIEW_LATE, late.caseId(),
+                    "CASE:" + late.caseId(), Map.of("caseReferenceNo", late.referenceNo()), late.reviewId().toString()));
         }
-        return raised;
+        return notifications.publishAll(items);
     }
 }
