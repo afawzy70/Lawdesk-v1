@@ -131,6 +131,7 @@ def public_evidence(report, release, current):
     if "backup" in report.facts:
         lines.append("backup=%s sha256=%s" % (Path(report.facts["backup"]["file"]).name, report.facts["backup"]["sha256"]))
     lines += ["%s %s [%ds]" % ("PASS" if c["ok"] else "FAIL", c["check"], c.get("seconds", 0)) for c in report.checks]
+    lines += ["WARN " + w for w in getattr(report, "warnings", [])]
     lines += getattr(report, "steps", [])
     lines.append("-----END LAWDESK EVIDENCE-----")
     return "\n".join(lines) + "\n"
@@ -291,12 +292,12 @@ def run(args, report, work, cleanup):
           select u.id, r.id from lawdesk.app_user u, lawdesk.app_role r where u.username = '%s' and r.code = 'ADMIN';
     """ % (ADMIN, hashed, ADMIN))
     candidate = backend("candidate", image, current_env)
-    workflow.workflow(candidate, report, 7001, admin_name=ADMIN)
+    workflow.workflow(candidate, report, 7001, admin_name=ADMIN, running=args.current)
     candidate.remove()
     if not split_before:
         copy.psql((sql / "app-role.sql").read_text(), "postgres")  # what a rollback to the running release runs
     rollback = backend("rollbackRelease", running_image, previous_env)
-    workflow.workflow(rollback, report, 7002, admin_name=ADMIN)
+    workflow.workflow(rollback, report, 7002, admin_name=ADMIN, running=args.current)
     rollback.remove()
 
     # ---- recovery after the deployment: a backup of the migrated database restores
