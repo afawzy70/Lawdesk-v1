@@ -39,6 +39,19 @@ public class AuditLog {
         insert(action, outcome, actorId, actorUsername, targetType, targetId, reason);
     }
 
+    /** A refused sign-in: the user name as typed and the address of the caller, whether or not the account exists. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void recordRefusedLogin(UUID accountId, String accountUsername, String attemptedLogin, String clientAddress,
+            String reason) {
+        jdbc.update("""
+                insert into audit_event (actor_id, actor_username, action, target_type, target_id, outcome, reason, request_id,
+                                         attempted_login, client_address)
+                values (?, ?, 'LOGIN', 'USER', ?, 'FAILURE', ?, ?, ?, ?)""", accountId,
+                truncate(accountUsername != null ? accountUsername : attemptedLogin, USERNAME_LENGTH),
+                accountId == null ? null : accountId.toString(), reason, MDC.get(RequestCorrelationFilter.MDC_KEY),
+                truncate(attemptedLogin, 128), truncate(clientAddress, 64));
+    }
+
     private void insert(String action, Outcome outcome, UUID actorId, String actorUsername, String targetType,
             String targetId, String reason) {
         jdbc.update("""
