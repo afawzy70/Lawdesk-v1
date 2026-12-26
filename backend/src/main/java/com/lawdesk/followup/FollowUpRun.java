@@ -41,9 +41,13 @@ public class FollowUpRun {
     private final MemoReminders memos;
     private final FollowUpPhases phases;
 
+    private final int maxRunSeconds;
+
     FollowUpRun(JdbcClient jdbc, NotificationPublisher notifications, TaskFollowUp tasks, DateReminders dates,
-            CaseReviewReminders reviews, MemoReminders memos, FollowUpPhases phases) {
+            CaseReviewReminders reviews, MemoReminders memos, FollowUpPhases phases,
+            @org.springframework.beans.factory.annotation.Value("${lawdesk.followup.max-run-seconds:1200}") int maxRunSeconds) {
         this.phases = phases;
+        this.maxRunSeconds = maxRunSeconds;
         this.memos = memos;
         this.reviews = reviews;
         this.jdbc = jdbc;
@@ -122,6 +126,9 @@ public class FollowUpRun {
             phases.refused();
             throw new com.lawdesk.api.ConflictException("A follow-up run is already in progress.");
         }
+        // The lock goes with the transaction: when the run ends, fails, or the connection is lost. A run that outlasts the longest
+        // it may take is ended by the database itself, which frees the lock, so a stuck run never blocks the next ones for good.
+        jdbc.sql("select set_config('transaction_timeout', :limit, true)").param("limit", maxRunSeconds + "s").query().singleValue();
         phases.begin(jdbc.sql("select pg_backend_pid()").query(Integer.class).single());
         try {
             return runPhases();

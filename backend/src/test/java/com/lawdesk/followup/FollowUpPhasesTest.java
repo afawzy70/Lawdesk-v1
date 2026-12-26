@@ -93,4 +93,31 @@ class FollowUpPhasesTest extends ArchiveTestSupport {
         phases.end();
         assertThat(phases.snapshot().database()).isNull();
     }
+
+    @Test
+    void theLockIsFreedWhenTheHolderIsEndedByTheDatabaseAfterItsLimit() throws Exception {
+        // the run sets transaction_timeout for its own transaction; a holder that outlasts it is ended and the lock is free again
+        java.sql.Connection holder = dataSource.getConnection();
+        try {
+            holder.setAutoCommit(false);
+            try (var st = holder.createStatement()) {
+                st.execute("select set_config('transaction_timeout', '1s', true)");
+                st.execute("select pg_advisory_xact_lock(" + FollowUpRun.LOCK_KEY + ")");
+            }
+            Thread.sleep(2500);
+            run.run();
+        } finally {
+            try {
+                holder.close(); // the database already ended this session
+            } catch (java.sql.SQLException ended) {
+                // expected
+            }
+        }
+        assertThat(phases.snapshot().finishedAt()).isNotNull();
+    }
+
+    @Test
+    void aRunLeavesTheLimitOfItsTransactionAtTheConfiguredSeconds() {
+        assertThat(jdbc.queryForObject("select current_setting('transaction_timeout')", String.class)).isEqualTo("0");
+    }
 }
