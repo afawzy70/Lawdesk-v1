@@ -20,8 +20,8 @@ RANGES = {2: (100, 199, range(7, 12)), 3: (200, 299, range(12, 18)), 4: (300, 39
           # LD-064 prosecution complaints, LD-065 complaint alert periods, LD-066 former case parties, LD-067 case assignments, LD-068 case review,
           # LD-069 hearing assignee requests, LD-070 judgment attendance and memo filing,
           # LD-075 case types and the procedural position of a case, LD-076 case statuses and their history,
-          # LD-077 to LD-089 the changes of the follow-up and administration round (LD-082 refused sign-ins).
-          7: (600, 999, range(50, 90))}
+          # LD-082 the name typed and the address of a refused sign-in.
+          7: (600, 999, range(50, 83))}
 
 _MIGRATION_RE = re.compile(r"V(?P<version>\d+)__(?:LD-(?P<story>\d{3})_)?[a-z0-9_]+\.sql")
 
