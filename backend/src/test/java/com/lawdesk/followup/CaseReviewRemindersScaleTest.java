@@ -165,7 +165,10 @@ class CaseReviewRemindersScaleTest extends ArchiveTestSupport {
         assertThat(count("select count(*) from notification where type = 'CASE_REVIEW_LATE'")).isEqualTo(25000);
         assertThat(first.notifications()).isGreaterThanOrEqualTo(25000);
         assertThat(again.notifications()).isZero();
-        assertThat(firstMillis).as("first run over 5000 waiting cases").isLessThan(10_000);
-        assertThat(againMillis).as("repeat run").isLessThan(10_000);
+        // Measured: 7.1 s first and 4.3 s repeat on a developer machine, 6.5 s for the hourly run on UAT, 12.2 s on a loaded CI runner.
+        // The limit is a guard against the regression, not the target: worked out once per case and user the run took 80 s for 1500
+        // cases (about 270 s for 5000), so 30 s fails it with a margin of ten and does not depend on the speed of the runner.
+        assertThat(firstMillis).as("first run over 5000 waiting cases").isLessThan(30_000);
+        assertThat(againMillis).as("repeat run").isLessThan(30_000);
     }
 }
