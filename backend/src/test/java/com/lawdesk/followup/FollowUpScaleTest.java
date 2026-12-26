@@ -49,4 +49,44 @@ class FollowUpScaleTest extends ArchiveTestSupport {
         assertThat(firstMillis).as("first run").isLessThan(6000);
         assertThat(againMillis).as("repeat run").isLessThan(4000);
     }
+
+    @Test
+    void sixThousandHearingsWithoutANextDateDoNotMakeTheRunSlow() {
+        UUID specialist = user("Specialist");
+        UUID alternate = user("Alternate");
+        jdbc.update("""
+                insert into legal_case (reference_no, title, case_type, opened_on, status, primary_member_id,
+                                        alternate_member_id, created_by, updated_by)
+                select 'SH-' || g, 'scale ' || g, 'COMMERCIAL', '2026-01-10', 'ACTIVE', ?, ?, ?, ?
+                from generate_series(1, 6000) g""", specialist, alternate, USER, USER);
+        UUID court = jdbc.queryForObject("""
+                insert into court (code, name_ar, name_en, level, created_by, updated_by)
+                values ('SCALE', 'scale', 'scale', 'FIRST_INSTANCE', ?, ?) returning id""", UUID.class, USER, USER);
+        jdbc.update("""
+                insert into proceeding (case_id, stage, court_id, court_case_number, court_case_year, filing_date, created_by, updated_by)
+                select id, 'FIRST_INSTANCE', ?, reference_no, 2026, '2026-01-10', ?, ? from legal_case where reference_no like 'SH-%'""",
+                court, USER, USER);
+        jdbc.update("""
+                insert into hearing (case_id, proceeding_id, hearing_date, purpose, status, no_next_date, no_next_date_reason,
+                                     follow_up_flag, responsible_member_id, result_recorded_at, result_recorded_by, created_by, updated_by)
+                select p.case_id, p.id, '2026-02-01', 'OTHER', 'ADJOURNED', true, 'no date', true, ?, now(), ?, ?, ?
+                from proceeding p join legal_case c on c.id = p.case_id where c.reference_no like 'SH-%'""",
+                specialist, USER, USER, USER);
+        jdbc.update("""
+                insert into hearing (case_id, proceeding_id, hearing_date, purpose, status, created_by, updated_by)
+                select p.case_id, p.id, '2026-03-01', 'OTHER', 'SCHEDULED', ?, ?
+                from proceeding p join legal_case c on c.id = p.case_id where c.reference_no like 'SH-%'""", USER, USER);
+
+        long started = System.currentTimeMillis();
+        run.run();
+        long firstMillis = System.currentTimeMillis() - started;
+        started = System.currentTimeMillis();
+        FollowUpRun.Result again = run.run();
+        long againMillis = System.currentTimeMillis() - started;
+        assertThat(again.notifications()).isZero();
+        // six thousand hearings flagged for follow-up took 20 s the first time and 11 s again, one statement set each
+        assertThat(firstMillis).as("first run").isLessThan(8000);
+        assertThat(againMillis).as("repeat run").isLessThan(4000);
+        assertThat(count("select count(*) from notification where type = 'HEARING_NO_NEXT_DATE'")).isEqualTo(6000);
+    }
 }
