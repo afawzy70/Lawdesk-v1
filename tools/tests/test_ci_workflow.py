@@ -70,6 +70,7 @@ class RequiredGatesTest(unittest.TestCase):
         self.assertIn("repo_policy.py pr", commands)
         self.assertIn("repo_policy.py commit-msg", commands)
         self.assertIn("repo_policy.py layout", commands)
+        self.assertIn("migration_order.py", commands)
         self.assertIn("actionlint", commands)
         self.assertIn("shellcheck", commands)
 
