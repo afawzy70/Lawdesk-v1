@@ -47,6 +47,12 @@ jobs:
         run: python -I -m unittest discover -s deploy/tests -v
       - name: Required repository files
         run: python -I tools/repo_policy.py layout
+      - name: New migrations are numbered above the base branch (LD-090)
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python -I tools/migration_order.py "$BASE_SHA" "$HEAD_SHA"
       - name: Branch flow and commit messages
         env:
           EVENT: ${{ github.event_name }}
