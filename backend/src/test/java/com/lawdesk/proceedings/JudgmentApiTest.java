@@ -175,7 +175,7 @@ class JudgmentApiTest extends JudicialApiTestSupport {
         UUID court = createCourt("FI-J9", "FIRST_INSTANCE");
         UUID proceeding = recordProceeding(caseId, proceeding("FIRST_INSTANCE", court, "1", 2025, "2025-01-10", null));
         recordJudgment(proceeding, "2025-02-01");
-        mvc.perform(put("/api/v1/proceedings/" + proceeding).with(as(Permission.PROCEEDING_MANAGE)).with(csrf())
+        mvc.perform(put("/api/v1/proceedings/" + proceeding).with(as(Permission.PROCEEDING_MANAGE, Permission.ROLE_MANAGE)).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"courtId":"%s","courtCaseNumber":"1","courtCaseYear":2025,"filingDate":"2025-03-01",

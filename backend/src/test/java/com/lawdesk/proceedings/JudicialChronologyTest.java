@@ -285,7 +285,7 @@ class JudicialChronologyTest extends JudicialApiTestSupport {
 
     private MockHttpServletRequestBuilder putProceeding(UUID id, UUID court, String number, String filingDate,
             long version) {
-        return put("/api/v1/proceedings/" + id).with(as(CLERK, "clerk", Permission.PROCEEDING_MANAGE)).with(csrf())
+        return put("/api/v1/proceedings/" + id).with(as(CLERK, "clerk", Permission.PROCEEDING_MANAGE, Permission.ROLE_MANAGE)).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"courtId":"%s","courtCaseNumber":"%s","courtCaseYear":2026,"filingDate":"%s","version":%d}"""

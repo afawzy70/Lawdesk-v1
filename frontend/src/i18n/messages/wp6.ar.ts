@@ -143,4 +143,8 @@ export const wp6Ar: Record<Keys, string> = {
   'wp6.notification.TASK_DUE_SOON': 'المهمة «{taskTitle}» موعدها {dueDate}.',
   'wp6.notification.type.MEMO_DUE': 'مواعيد تقديم المذكرات',
   'wp6.notification.type.JUDGMENT_CORRECTED': 'تصحيح حكم بواسطة مدير النظام',
+  'wp6.notification.type.CHANGE_REQUEST_NEW': 'طلب تعديل أو حذف جديد',
+  'wp6.notification.type.CHANGE_REQUEST_APPROVED': 'اعتماد طلب',
+  'wp6.notification.type.CHANGE_REQUEST_REJECTED': 'رفض طلب',
+  'wp6.notification.type.CHANGE_REQUEST_LATE': 'طلب معلّق منذ أكثر من ثلاثة أيام عمل',
 };

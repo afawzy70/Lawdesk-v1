@@ -65,3 +65,61 @@ describe('case API calls', () => {
     expect(body).toEqual({ title: 'T', caseType: 'LABOR', subject: 'S', openedOn: '2026-01-05', version: 3 });
   });
 });
+
+describe('the readers pass an abort signal on when they are given one (LD-073 coverage)', () => {
+  it('sends the signal with every read, and nothing extra without it', async () => {
+    const api = await import('./api');
+    const signal = new AbortController().signal;
+    const readers: [string, (s?: AbortSignal) => Promise<unknown>][] = [
+      ['parties', (s) => api.getCaseParties('c1', s)],
+      ['former', (s) => api.getFormerParties('c1', s)],
+      ['involvements', (s) => api.listInvolvements('c1', s)],
+      ['counsel', (s) => api.listCounsel('c1', s)],
+      ['party cases', (s) => api.listPartyCases('p1', s)],
+      ['litigation reference', (s) => api.getLitigationReference(s)],
+      ['litigation history', (s) => api.getLitigationHistory('c1', s)],
+    ];
+    for (const [, read] of readers) {
+      const withSignal = stubFetch([]);
+      await read(signal);
+      expect(call(withSignal).init.signal).toBeDefined();
+      const without = stubFetch([]);
+      await read();
+      expect(without).toHaveBeenCalledTimes(1);
+    }
+  });
+});
+
+describe('registerCase, changeStatus and assignCase turn empty choices into nulls (LD-073 coverage)', () => {
+  it('sends an empty case type, position, impact and circuit as nothing, and a filled one as it is', async () => {
+    const api = await import('./api');
+    const blank = {
+      automatedNo: '', title: 'T', caseType: '', subject: '', openedOn: '', courtId: '', courtCaseNumber: '', courtCaseYear: '',
+      filingDate: '', authorityPosition: '', parties: [], primaryMemberId: 'm1', alternateMemberId: '', financialImpact: '',
+      financialAmount: '', details: api.EMPTY_DETAILS,
+    } as unknown as Parameters<typeof api.registerCase>[0];
+    const first = stubFetch({});
+    await api.registerCase(blank);
+    const empty = call(first).body as Record<string, unknown>;
+    expect(empty.caseType).toBeNull();
+    expect(empty.authorityPosition).toBeNull();
+    expect(empty.financialImpact).toBeNull();
+    const second = stubFetch({});
+    await api.registerCase({ ...blank, caseType: 'CIVIL', authorityPosition: 'PLAINTIFF', financialImpact: 'NO', courtCaseYear: '2026',
+      circuitId: 'c9', confirmDistinct: true, distinctNote: ' other ' } as never);
+    const filled = call(second).body as Record<string, unknown>;
+    expect(filled.caseType).toBe('CIVIL');
+    expect(filled.authorityPosition).toBe('PLAINTIFF');
+    expect(JSON.stringify(filled)).toContain('"circuitId":"c9"');
+    expect(JSON.stringify(filled)).toContain('"confirmDistinct":true');
+    const third = stubFetch({});
+    await api.changeStatus('c1', '', ' ', 3, true);
+    expect(call(third).body).toEqual({ status: null, reason: null, version: 3, acknowledgeOpenItems: true });
+    const fourth = stubFetch({});
+    await api.assignCase('c1', 'm1', '', 2);
+    expect((call(fourth).body as { alternateMemberId: unknown }).alternateMemberId).toBeNull();
+    const fifth = stubFetch({});
+    await api.assignCase('c1', 'm1', 'm2', 2);
+    expect((call(fifth).body as { alternateMemberId: unknown }).alternateMemberId).toBe('m2');
+  });
+});

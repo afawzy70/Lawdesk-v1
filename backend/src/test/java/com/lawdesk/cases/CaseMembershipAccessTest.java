@@ -76,7 +76,10 @@ class CaseMembershipAccessTest extends GovernmentIntakeTestSupport {
 
     @Test
     void aMemberStillNeedsThePermissionForWhatTheyDo() throws Exception {
-        mvc.perform(putCase(by(specialist, Permission.CASE_VIEW), caseId, edit(0))).andExpect(status().isForbidden());
+        // LD-073: even the assigned specialist edits the case through a request; the direct edit is the administrator's
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/cases/" + caseId)
+                .with(by(specialist, STAFF)).with(csrf()).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(edit(0))).andExpect(status().isForbidden());
     }
 
     @Test

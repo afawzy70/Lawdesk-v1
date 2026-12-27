@@ -60,6 +60,7 @@ public final class OperationsTestData {
         jdbc.update("delete from access_scope where subject_type = 'USER'");
         // Phase 5, children before parents.
         jdbc.update("delete from case_note");
+        jdbc.execute("truncate change_request_event, change_request"); // LD-073: history rows
         ArchiveTestData.deleteDocuments(jdbc);
         jdbc.update("delete from task");
         jdbc.update("delete from expert_session");

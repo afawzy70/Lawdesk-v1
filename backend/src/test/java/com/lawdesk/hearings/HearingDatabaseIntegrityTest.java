@@ -175,6 +175,7 @@ class HearingDatabaseIntegrityTest extends HearingTestSupport {
         assertThat(rows("hearing")).isEqualTo(1);
         jdbc.execute("truncate hearing_assignee_request"); // LD-069: history rows
         jdbc.execute("truncate case_status_history"); // LD-076: history rows
+        jdbc.execute("truncate change_request_event, change_request"); // LD-073: history rows
         jdbc.execute("truncate judgment_attendance, legal_document_filing, legal_document_plan, legal_document_claim, legal_document_defense, memo_alert_setting"); // LD-070
         jdbc.update("delete from hearing");
 
@@ -216,7 +217,7 @@ class HearingDatabaseIntegrityTest extends HearingTestSupport {
         UUID hearing = schedule(proceeding, "2025-01-11");
         UUID court = jdbc.queryForObject("select court_id from proceeding where id = ?", UUID.class, proceeding);
 
-        mvc.perform(put("/api/v1/proceedings/" + proceeding).with(as(Permission.PROCEEDING_MANAGE)).with(csrf())
+        mvc.perform(put("/api/v1/proceedings/" + proceeding).with(as(Permission.PROCEEDING_MANAGE, Permission.ROLE_MANAGE)).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"courtId":"%s","courtCaseNumber":"816","courtCaseYear":2025,"filingDate":"2025-01-12",
@@ -229,7 +230,7 @@ class HearingDatabaseIntegrityTest extends HearingTestSupport {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.rule").value("HEARING_BEFORE_FILING"));
         // The same-day edit through the API still works.
-        mvc.perform(put("/api/v1/proceedings/" + proceeding).with(as(Permission.PROCEEDING_MANAGE)).with(csrf())
+        mvc.perform(put("/api/v1/proceedings/" + proceeding).with(as(Permission.PROCEEDING_MANAGE, Permission.ROLE_MANAGE)).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"courtId":"%s","courtCaseNumber":"816","courtCaseYear":2025,"filingDate":"2025-01-11",

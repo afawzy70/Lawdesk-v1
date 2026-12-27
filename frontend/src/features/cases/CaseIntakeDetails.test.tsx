@@ -97,8 +97,8 @@ describe('the case page after the intake', () => {
   });
 
   it('groups the parties by side, marks the authority and does not offer to remove it', async () => {
-    serve(registered());
-    renderCases(`/cases/${ID}`);
+    serve(registered(), PARTIES, (url) => (url.pathname.endsWith('/parties/former') ? jsonResponse([]) : undefined));
+    renderCases(`/cases/${ID}`, undefined, ['ROLE_MANAGE']);
     const table = await screen.findByRole('table', { name: 'Parties' });
     const [authority, defendant] = within(table).getAllByRole('row').slice(1) as [HTMLElement, HTMLElement];
     expect(within(authority).getByText('The authority')).toBeInTheDocument();

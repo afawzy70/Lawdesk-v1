@@ -186,7 +186,7 @@ class LegalDocumentApiTest extends ArchiveTestSupport {
 
         upload(author(), "/api/v1/documents/" + document + "/versions", pdfFile("v2.pdf", ArchiveFiles.pdfWithText("changed after approval")))
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.rule").value("LEGAL_DOCUMENT_LOCKED"));
-        post(author(), "/api/v1/documents/" + document + "/withdraw", "{\"reason\":\"x\",\"version\":" + jdbc.queryForObject("select version from case_document where id = ?", Long.class, document) + "}")
+        post(com.lawdesk.security.TestActors.administering(author()), "/api/v1/documents/" + document + "/withdraw", "{\"reason\":\"x\",\"version\":" + jdbc.queryForObject("select version from case_document where id = ?", Long.class, document) + "}")
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.rule").value("LEGAL_DOCUMENT_LOCKED"));
         post(author(), BASE + id + "/reopen", note("x", id)).andExpect(status().isForbidden());
         post(approver(), BASE + id + "/reopen", note("", id)).andExpect(status().isBadRequest());

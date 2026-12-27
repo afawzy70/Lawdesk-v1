@@ -125,7 +125,7 @@ class SpecialDecisionChronologyTest extends JudicialApiTestSupport {
     }
 
     private MockHttpServletRequestBuilder putProceeding(Filed f, String filingDate, long version) {
-        return put("/api/v1/proceedings/" + f.proceeding()).with(as(CLERK, "clerk", Permission.PROCEEDING_MANAGE))
+        return put("/api/v1/proceedings/" + f.proceeding()).with(as(CLERK, "clerk", Permission.PROCEEDING_MANAGE, Permission.ROLE_MANAGE))
                 .with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"courtId":"%s","courtCaseNumber":"%s","courtCaseYear":2026,"filingDate":"%s","version":%d}"""

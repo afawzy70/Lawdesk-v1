@@ -139,4 +139,8 @@ export const wp6En = {
   'wp6.notification.TASK_DUE_SOON': 'The task "{taskTitle}" is due on {dueDate}.',
   'wp6.notification.type.MEMO_DUE': 'Memo due dates',
   'wp6.notification.type.JUDGMENT_CORRECTED': 'Judgment corrected by an administrator',
+  'wp6.notification.type.CHANGE_REQUEST_NEW': 'New change request',
+  'wp6.notification.type.CHANGE_REQUEST_APPROVED': 'Change request approved',
+  'wp6.notification.type.CHANGE_REQUEST_REJECTED': 'Change request rejected',
+  'wp6.notification.type.CHANGE_REQUEST_LATE': 'Change request waiting too long',
 } as const;

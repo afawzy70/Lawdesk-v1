@@ -1,4 +1,5 @@
 import { useI18n } from '../../i18n/I18nContext';
+import { usePermissions } from './usePermissions';
 import type { CaseDocument } from '../operations/documents/documentsApi';
 import { useLoad } from '../pleadings/useLoad';
 import { listProceedings } from '../proceedings/proceedingsApi';
@@ -17,6 +18,8 @@ interface Props {
 /** Everything the archive keeps about one document besides the file: classification, versions with their text state, links. */
 export function DocumentArchivePanel({ doc, canManage, formats, onChanged }: Props) {
   const { t } = useI18n();
+  // LD-073: editing the classification directly is the system administrator's; others ask through the approval cycle.
+  const administrator = usePermissions().has('ROLE_MANAGE');
   const categories = useLoad((signal) => listCategories(signal), []);
   const stages = useLoad((signal) => listProceedings(doc.caseId, signal), [doc.caseId]);
   return (
@@ -29,7 +32,7 @@ export function DocumentArchivePanel({ doc, canManage, formats, onChanged }: Pro
         doc={doc}
         categories={asList(categories.data)}
         stages={asList(stages.data)}
-        canManage={canManage}
+        canManage={canManage && administrator}
         onSaved={onChanged}
       />
       <DocumentVersions documentId={doc.id} title={doc.title} canManage={canManage} formats={formats} onChanged={onChanged} />
