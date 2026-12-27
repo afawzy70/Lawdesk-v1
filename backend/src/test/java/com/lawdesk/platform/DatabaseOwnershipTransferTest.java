@@ -162,7 +162,7 @@ class DatabaseOwnershipTransferTest {
                 case "legal_case" -> "(to_jsonb(t) - 'litigation_status')::text";
                 case "proceeding" -> "(to_jsonb(t) - 'authority_capacities' - 'earlier_stages_unrecorded')::text";
                 case "judgment" -> "(to_jsonb(t) - 'effect_on_authority')::text";
-                // LD-073 (V976) adds the empty direct_supervisor_id column to app_user.
+                // LD-073 (V978) adds the empty direct_supervisor_id column to app_user.
                 case "app_user" -> "(to_jsonb(t) - 'direct_supervisor_id')::text";
                 default -> "t::text";
             };

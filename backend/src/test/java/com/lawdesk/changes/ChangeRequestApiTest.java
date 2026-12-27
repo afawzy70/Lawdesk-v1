@@ -279,4 +279,31 @@ class ChangeRequestApiTest extends ArchiveTestSupport {
         get(administrator(admin), "/api/v1/change-requests-log").andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1))
                 .andExpect(jsonPath("$.items[0].event").value("SUBMITTED"));
     }
+
+    @Test
+    void theReasonOfARequestAndOfARejectionIsFromTenToFiveHundredCharacters() throws Exception {
+        UUID researcher = user("Researcher");
+        UUID admin = user("Admin");
+        UUID caseId = newCase(researcher);
+        UUID first = attach(member(researcher), caseId, pdfFile("a.pdf", ArchiveFiles.pdfWithText("first filing")));
+        UUID second = attach(member(researcher), caseId, pdfFile("b.pdf", ArchiveFiles.pdfWithText("second filing")));
+        // the request: 9 and 501 characters are refused, 10 and 500 are accepted
+        post(researcher(researcher), "/api/v1/change-requests", submit(caseId, "HIDE", "DOCUMENT", first, null).replace(WHY, "a".repeat(9)))
+                .andExpect(status().isBadRequest());
+        post(researcher(researcher), "/api/v1/change-requests", submit(caseId, "HIDE", "DOCUMENT", first, null).replace(WHY, "a".repeat(501)))
+                .andExpect(status().isBadRequest());
+        assertThat(count("select count(*) from change_request where case_id = ?", caseId)).isZero();
+        String ten = id(post(researcher(researcher), "/api/v1/change-requests",
+                submit(caseId, "HIDE", "DOCUMENT", first, null).replace(WHY, "a".repeat(10))).andExpect(status().isCreated()));
+        String fiveHundred = id(post(researcher(researcher), "/api/v1/change-requests",
+                submit(caseId, "HIDE", "DOCUMENT", second, null).replace(WHY, "b".repeat(500))).andExpect(status().isCreated()));
+        // the rejection: the same limits
+        post(administrator(admin), "/api/v1/change-requests/" + ten + "/reject", "{\"reason\":\"" + "c".repeat(9) + "\"}").andExpect(status().isBadRequest());
+        post(administrator(admin), "/api/v1/change-requests/" + ten + "/reject", "{\"reason\":\"" + "c".repeat(501) + "\"}").andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select status from change_request where id = ?::uuid", String.class, ten)).isEqualTo("PENDING");
+        post(administrator(admin), "/api/v1/change-requests/" + ten + "/reject", "{\"reason\":\"" + "c".repeat(10) + "\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REJECTED"));
+        post(administrator(admin), "/api/v1/change-requests/" + fiveHundred + "/reject", "{\"reason\":\"" + "d".repeat(500) + "\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REJECTED"));
+    }
 }

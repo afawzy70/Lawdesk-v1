@@ -12,7 +12,7 @@ import org.springframework.stereotype.Repository;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
-/** SQL of the change requests and their events (V976__LD-073_change_requests.sql). */
+/** SQL of the change requests and their events (V978__LD-073_change_requests.sql). */
 @Repository
 class ChangeRequestStore {
 
