@@ -135,7 +135,7 @@ creates the bare repository with a read-only GitHub deploy key, binds the CI key
 gh repo deploy-key add ~/lawdesk_github_ro.pub --repo afawzy70/Lawdesk-v1 --title lawdesk-staging-fetch   # read-only by default
 gh secret   set LAWDESK_STAGING_KNOWN_HOSTS --repo afawzy70/Lawdesk-v1 \
   --body "167.86.90.174 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIuOMmfI7IkVf7qyBWoDOJZW6u4QNRMbBQY37jXpLI+s"
-gh variable set LAWDESK_STAGING_SSH_TARGET --repo afawzy70/Lawdesk-v1 --body "devops@167.86.90.174"
+gh secret   set LAWDESK_STAGING_SSH_TARGET --repo afawzy70/Lawdesk-v1 --body "<account>@<server>"   # a secret: logs mask it
 # leave LAWDESK_STAGING_DEPLOY and LAWDESK_STAGING_URL unset until step 8
 ```
 
@@ -188,7 +188,7 @@ persisting the file (QAD-019) or any Matbakhy host check fails. Besides the live
 ### 8. Enable automatic deployment
 
 ```bash
-gh variable set LAWDESK_STAGING_URL    --repo afawzy70/Lawdesk-v1 --body "https://lawdesk.167-86-90-174.sslip.io"
+gh secret   set LAWDESK_STAGING_URL    --repo afawzy70/Lawdesk-v1 --body "https://<staging host>"
 gh variable set LAWDESK_STAGING_DEPLOY --repo afawzy70/Lawdesk-v1 --body enabled
 ```
 

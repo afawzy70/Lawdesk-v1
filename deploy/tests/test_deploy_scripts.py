@@ -63,7 +63,7 @@ FAKE_PYTHON = textwrap.dedent("""\
       *" verify --release ${FAKE_FAIL_VERIFY_TAG:-none} "*) exit 1 ;;
     esac
     case "$*" in *recovery.py*) exit 0 ;; esac
-    case " $* " in *" --release ${FAKE_FAIL_PREFLIGHT_TAG:-none} "*) exit 1 ;; esac
+    case " $* " in *" --release ${FAKE_FAIL_PREFLIGHT_TAG:-none} "*) exit "${FAKE_PREFLIGHT_EXIT:-1}" ;; esac
     exit 0
     """)
 
@@ -634,6 +634,20 @@ class PreflightGateTest(DeployScriptTestCase):
         self.assertEqual(1, result.returncode)
         self.assertIn(f"rolled back to {SHA_A}", self.history())
         self.assertEqual(1, len(self.preflights()))
+
+    def test_its_duration_and_limit_are_logged_and_running_out_of_time_is_named(self):
+        self.run_script(DEPLOY, SHA_A)
+        passed = self.run_script(DEPLOY, SHA_B)
+        self.assertRegex(passed.stderr, r"preflight took \d+ s of the 1800 s limit \(exit 0\)")
+        self.assertNotIn("exceeded", self.history())
+
+        for code in ["124", "137"]:
+            with self.subTest(code=code):
+                result = self.run_script(DEPLOY, SHA_C, FAKE_FAIL_PREFLIGHT_TAG=SHA_C, FAKE_PREFLIGHT_EXIT=code)
+
+                self.assertEqual(1, result.returncode)
+                self.assertIn("preflight exceeded its 1800 s limit", self.history())
+                self.assertIn(f"refused {SHA_C}: preflight failed; {SHA_B} keeps running", self.history())
 
     def test_only_an_explicit_switch_skips_it_and_the_log_says_so(self):
         self.run_script(DEPLOY, SHA_A)

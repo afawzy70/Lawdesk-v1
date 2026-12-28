@@ -48,6 +48,13 @@ on the host (`state/preflight/`); only verdicts, versions and hashes are publish
   red and **never rolls back or restores by itself** (users may already have written).
 - Published: one aggregate verdict for the inspection, backup names and hashes. The individual checks, row counts and role
   detail stay in `state/recovery/` (0700) on the host.
+**What the public log may say.** Staging's account, address and URL are GitHub *secrets*, and every line the host sends passes
+through a filter in `deploy-staging.yml` that replaces paths (keeping the file name), accounts, addresses and host names. No
+line is dropped. The unfiltered log stays on the host (`logs/`, deploying account only).
+
+**Limits** (measured on staging 2026-11-29: preflight 906 s, protect 61 s, verify 40 s, whole job 20 min): preflight 1800 s,
+each recovery phase 900 s, the CI job 75 min. `deploy.sh` logs how long each took and warns above three quarters.
+
 - A legitimate deletion by a user during the deployment shows as "fewer rows": investigate the host report before acting.
 
 `deploy.sh` then runs, in this order: `database.sql` → `roles.sql` → `ownership.sql` → `passwords.sql`, the `migrate` job,
